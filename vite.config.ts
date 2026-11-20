@@ -1,0 +1,174 @@
+import { defineConfig } from "vite-plus";
+import { recommended } from "@effect/tsgo/oxlint-presets";
+import effect from "@enfect/oxlint";
+
+export default defineConfig({
+  // Lint without fixes, so no type-aware autofix lands unverified.
+  staged: {
+    "*.{js,ts,css,json,md}": [
+      "vp check --fix --no-lint",
+      "vp check --no-fmt --no-error-on-unmatched-pattern",
+    ],
+  },
+  fmt: {
+    ignorePatterns: ["**/dist/**", "packages/*/docs/**", "**/coverage/**"],
+    overrides: [
+      {
+        files: ["**/*.md"],
+        options: {
+          proseWrap: "never",
+        },
+      },
+    ],
+  },
+  lint: {
+    ignorePatterns: ["**/dist/**", "packages/*/docs/**", "**/coverage/**", "**/node_modules/**"],
+    extends: [recommended, effect.configs.recommended],
+    // oxlint's default plugins plus `import`, `promise`, `vitest` and `jsdoc`.
+    plugins: ["eslint", "typescript", "unicorn", "oxc", "import", "promise", "vitest", "jsdoc"],
+    categories: {
+      correctness: "error",
+      suspicious: "error",
+      perf: "error",
+    },
+    rules: {
+      "eslint/no-unused-vars": [
+        "error",
+        {
+          argsIgnorePattern: "^_",
+          varsIgnorePattern: "^_",
+        },
+      ],
+      "eslint/prefer-const": "error",
+      // `_tag` is the discriminant of every Effect tagged value and error.
+      "eslint/no-underscore-dangle": ["error", { allow: ["_tag"] }],
+      // Effect code builds its operations, handlers and layers as closures
+      // over their factory's arguments, and the tests build their fixtures
+      // inside the `describe` they read as part of.
+      "unicorn/consistent-function-scoping": "off",
+      "eslint/no-shadow": "error",
+      // `@effect/vitest`'s runners are test blocks too.
+      "vitest/no-standalone-expect": [
+        "error",
+        { additionalTestBlockFunctions: ["it.effect", "it.live", "it.layer"] },
+      ],
+      // The `Buffer` global is typed `any` wherever a consumer loads
+      // @cloudflare/workers-types next to @types/node, so every call on it is
+      // unchecked there. The library never reaches for it: bytes are `Uint8Array`.
+      "eslint/no-restricted-globals": [
+        "error",
+        {
+          name: "Buffer",
+          message:
+            "The `Buffer` global is typed `any` wherever @cloudflare/workers-types is loaded. Use Uint8Array/DataView.",
+        },
+      ],
+      // Effect's doc tags (docgen reads `@category`) and the Effect language
+      // service's directives.
+      "jsdoc/check-tag-names": [
+        "error",
+        { definedTags: ["category", "effect-leakable-service", "effect-expect-leaking"] },
+      ],
+      // In no enabled category, so raised by name.
+      "typescript/no-explicit-any": "error",
+      "typescript/no-empty-object-type": "error",
+      "typescript/ban-ts-comment": "error",
+      "vite-plus/prefer-vite-plus-imports": "error",
+    },
+    overrides: [
+      // The type-level test slot: an expected-error directive IS the assertion
+      // there (each paired with its positive control), so the rule that bans
+      // suppressions has nothing to protect in these files.
+      {
+        files: ["**/tests/**/*.types.ts"],
+        rules: {
+          "effect/avoid-ts-ignore": "off",
+        },
+      },
+      // A test is the entry point where its layer is provided, and
+      // `@effect/vitest`, which the pinned Effect marks unstable, is the
+      // runner every Effect suite uses.
+      {
+        files: ["**/tests/**/*.ts"],
+        rules: {
+          "effecttsgo/strict-effect-provide": "off",
+          "effecttsgo/unstable-api-usage": "off",
+        },
+      },
+      // Build/test configs are evaluated by Vite and Vitest in bare Node,
+      // before any Effect runtime exists: `process.env` is the only thing
+      // that works there.
+      {
+        files: ["**/vite.config.ts", "**/vitest.config.ts", "vite.package.ts"],
+        rules: {
+          "effect/avoid-process-env": "off",
+        },
+      },
+    ],
+    // Type-aware linting through oxlint-tsgolint (bundled with Vite+, patched
+    // by `effect-tsgo patch --oxlint`). The `check` tasks (native,
+    // Effect-patched tsc) stay the type gate of record. Each package's
+    // `tsconfig.json` covers `src/` and `tests/`, and the package names
+    // resolve through `exports` to `src/`, so no build is needed first.
+    options: {
+      typeAware: true,
+      typeCheck: true,
+    },
+    jsPlugins: [
+      {
+        name: "vite-plus",
+        specifier: "vite-plus/oxlint-plugin",
+      },
+    ],
+  },
+  run: {
+    tasks: {
+      // Everything CI runs, in order.
+      ci: {
+        command: [
+          "vp check",
+          "vp run check",
+          "vp run -r test:unit",
+          "vp run -r build",
+          "vp run -r docgen",
+          "pnpm audit --audit-level high",
+          "vp run -r test:coverage",
+        ],
+        cache: false,
+      },
+      // Every package's `check` and the dist-consumer declaration check; list a new package here.
+      check: {
+        command: "echo 'check: every type gate green'",
+        dependsOn: ["@thomasfosterau/effect-domain#check", "@effect-domain/dist-consumer#check"],
+        cache: false,
+      },
+      // The change-set audit, run by the pre-commit hook; fallow reads the coverage map.
+      "fallow:audit": {
+        command: "vp exec fallow audit --base origin/trunk --quiet",
+        dependsOn: ["test:coverage"],
+        cache: false,
+      },
+      fallow: {
+        command: "vp exec fallow --summary",
+        cache: false,
+      },
+      // One Istanbul map at coverage/coverage-final.json for fallow; thresholds are per package.
+      "test:coverage": {
+        command: "vp test run --coverage",
+        cache: false,
+      },
+    },
+  },
+  test: {
+    // One entry per package: each package's own vite.config.ts is a vitest
+    // project, so the root run and the root coverage map cover them all.
+    projects: ["packages/*/vite.config.ts"],
+    coverage: {
+      provider: "istanbul",
+      reporter: ["text-summary", "json-summary", "json"],
+      reportsDirectory: "./coverage",
+      include: ["packages/*/src/**/*.ts"],
+      exclude: ["**/*.d.ts"],
+    },
+  },
+});

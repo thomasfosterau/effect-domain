@@ -1,0 +1,11 @@
+# Run with `uvx zizmor --offline .github`.
+rules:
+  dependabot-cooldown:
+    config:
+      # Matches Dependabot's cooldown; pnpm's minimumReleaseAge is 1 day too.
+      days: 1
+  unpinned-uses:
+    config:
+      # Exact release tags; .github/workflows/actions.lock pins their commits.
+      policies:
+        "*": ref-pin

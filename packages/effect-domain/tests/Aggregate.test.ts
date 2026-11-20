@@ -1,0 +1,191 @@
+import { it } from "@effect/vitest";
+import { describe, expect } from "vite-plus/test";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import { Aggregate, Transaction } from "@thomasfosterau/effect-domain";
+import * as Testing from "@thomasfosterau/effect-domain/Testing";
+import {
+  AddMember,
+  AlreadyMember,
+  CreateList,
+  EnsureMember,
+  ListId,
+  MemberAdded,
+  SharedList,
+} from "./fixtures/SharedList.ts";
+
+const l1 = ListId.make("l-1");
+const l2 = ListId.make("l-2");
+
+const withList = (given: ReadonlyArray<readonly [ListId, typeof SharedList.state.Type]> = []) =>
+  Testing.repository(SharedList, { given }).pipe(Layer.provideMerge(Testing.layer));
+
+const seeded = withList([[l1, { owner: "u-1", members: ["u-1"] }]]);
+
+const load = (id: ListId) =>
+  Transaction.atomically(
+    Effect.gen(function* () {
+      const repository = yield* SharedList.Repository;
+      return yield* repository.load(id);
+    }),
+  );
+
+describe("execute", () => {
+  it.effect("creates an instance at version 0 and records its events", () =>
+    Effect.gen(function* () {
+      const executed = yield* Transaction.atomically(
+        Aggregate.execute(SharedList, l1, new CreateList({ owner: "u-1" })),
+      );
+      expect(executed.version).toBe(0n);
+      expect(executed.state).toEqual({ owner: "u-1", members: ["u-1"] });
+      expect(yield* Testing.recorded).toEqual([
+        {
+          aggregate: "SharedList",
+          id: "l-1",
+          version: 0n,
+          events: [
+            { _tag: "ListCreated", payload: { _tag: "ListCreated", listId: "l-1", owner: "u-1" } },
+          ],
+        },
+      ]);
+    }).pipe(Effect.provide(withList())),
+  );
+
+  it.effect("appends the next version on an update", () =>
+    Effect.gen(function* () {
+      const executed = yield* Transaction.atomically(
+        Aggregate.execute(SharedList, l1, new AddMember({ userId: "u-2" })),
+      );
+      expect(executed.version).toBe(1n);
+      expect(executed.events).toEqual([new MemberAdded({ listId: l1, userId: "u-2" })]);
+      const stored = yield* load(l1);
+      expect(Option.map(stored, (s) => s.state.members)).toEqual(Option.some(["u-1", "u-2"]));
+    }).pipe(Effect.provide(seeded)),
+  );
+
+  it.effect("fails with the handler's rejection and writes nothing", () =>
+    Effect.gen(function* () {
+      const error = yield* Transaction.atomically(
+        Aggregate.execute(SharedList, l1, new AddMember({ userId: "u-1" })),
+      ).pipe(Effect.flip);
+      expect(error).toEqual(new AlreadyMember({ userId: "u-1" }));
+      expect(Option.map(yield* load(l1), (s) => s.version)).toEqual(Option.some(0n));
+      expect(yield* Testing.recorded).toEqual([]);
+    }).pipe(Effect.provide(seeded)),
+  );
+
+  it.effect("writes no version and records nothing when the decision is unchanged", () =>
+    Effect.gen(function* () {
+      const executed = yield* Transaction.atomically(
+        Aggregate.execute(SharedList, l1, new EnsureMember({ userId: "u-1" })),
+      );
+      expect(executed.version).toBe(0n);
+      expect(executed.events).toEqual([]);
+      expect(yield* Testing.recorded).toEqual([]);
+    }).pipe(Effect.provide(seeded)),
+  );
+
+  it.effect("saves a change with no events without touching the outbox", () =>
+    Effect.gen(function* () {
+      const executed = yield* Transaction.atomically(
+        Aggregate.execute(SharedList, l1, new EnsureMember({ userId: "u-2" })),
+      );
+      expect(executed.version).toBe(1n);
+      expect(yield* Testing.recorded).toEqual([]);
+    }).pipe(Effect.provide(seeded)),
+  );
+
+  it.effect("fails AggregateNotFound for an update on a missing instance", () =>
+    Effect.gen(function* () {
+      const error = yield* Transaction.atomically(
+        Aggregate.execute(SharedList, l2, new AddMember({ userId: "u-2" })),
+      ).pipe(Effect.flip);
+      expect(error._tag).toBe("AggregateNotFound");
+      expect(error).toMatchObject({ aggregate: "SharedList", id: "l-2" });
+    }).pipe(Effect.provide(seeded)),
+  );
+
+  it.effect("fails AggregateAlreadyExists for a create on a taken id", () =>
+    Effect.gen(function* () {
+      const error = yield* Transaction.atomically(
+        Aggregate.execute(SharedList, l1, new CreateList({ owner: "u-9" })),
+      ).pipe(Effect.flip);
+      expect(error._tag).toBe("AggregateAlreadyExists");
+    }).pipe(Effect.provide(seeded)),
+  );
+});
+
+describe("Transaction.atomically", () => {
+  it.effect("rolls back every command of a batch when one is rejected", () =>
+    Effect.gen(function* () {
+      const error = yield* Transaction.atomically(
+        Effect.gen(function* () {
+          yield* Aggregate.execute(SharedList, l2, new CreateList({ owner: "u-2" }));
+          yield* Aggregate.execute(SharedList, l1, new AddMember({ userId: "u-3" }));
+          yield* Aggregate.execute(SharedList, l1, new AddMember({ userId: "u-1" }));
+        }),
+      ).pipe(Effect.flip);
+      expect(error._tag).toBe("AlreadyMember");
+      expect(yield* load(l2)).toEqual(Option.none());
+      expect(Option.map(yield* load(l1), (s) => s.state.members)).toEqual(Option.some(["u-1"]));
+      expect(yield* Testing.recorded).toEqual([]);
+    }).pipe(Effect.provide(seeded)),
+  );
+
+  it.effect("rolls back a nested transaction alone, so the outer work can recover", () =>
+    Effect.gen(function* () {
+      yield* Transaction.atomically(
+        Effect.gen(function* () {
+          yield* Aggregate.execute(SharedList, l1, new AddMember({ userId: "u-2" }));
+          yield* Transaction.atomically(
+            Effect.gen(function* () {
+              yield* Aggregate.execute(SharedList, l2, new CreateList({ owner: "u-2" }));
+              yield* Aggregate.execute(SharedList, l1, new AddMember({ userId: "u-2" }));
+            }),
+          ).pipe(Effect.ignore);
+        }),
+      );
+      expect(yield* load(l2)).toEqual(Option.none());
+      expect(Option.map(yield* load(l1), (s) => s.version)).toEqual(Option.some(1n));
+      expect((yield* Testing.recorded).map((entry) => entry.id)).toEqual(["l-1"]);
+    }).pipe(Effect.provide(seeded)),
+  );
+
+  it.effect("rolls back on a defect", () =>
+    Effect.gen(function* () {
+      yield* Transaction.atomically(
+        Effect.gen(function* () {
+          yield* Aggregate.execute(SharedList, l1, new AddMember({ userId: "u-2" }));
+          return yield* Effect.die("boom");
+        }),
+      ).pipe(Effect.exit);
+      expect(Option.map(yield* load(l1), (s) => s.version)).toEqual(Option.some(0n));
+    }).pipe(Effect.provide(seeded)),
+  );
+});
+
+describe("Testing.repository", () => {
+  it.effect("fails VersionConflict when the stored version moved", () =>
+    Effect.gen(function* () {
+      const repository = yield* SharedList.Repository;
+      const state = { owner: "u-1", members: ["u-1"] };
+      const save = (expected: Option.Option<bigint>) =>
+        Transaction.atomically(repository.save({ id: l1, expected, state }));
+      expect(yield* save(Option.some(0n))).toBe(1n);
+      expect((yield* save(Option.some(0n)).pipe(Effect.flip))._tag).toBe("VersionConflict");
+      expect((yield* save(Option.none()).pipe(Effect.flip))._tag).toBe("VersionConflict");
+      expect((yield* save(Option.some(7n)).pipe(Effect.flip))._tag).toBe("VersionConflict");
+    }).pipe(Effect.provide(seeded)),
+  );
+
+  it.effect("serialises concurrent transactions, so the second decides on the first's result", () =>
+    Effect.gen(function* () {
+      const add = (userId: string) =>
+        Transaction.atomically(Aggregate.execute(SharedList, l1, new AddMember({ userId })));
+      const [a, b] = yield* Effect.all([add("u-2"), add("u-3")], { concurrency: "unbounded" });
+      expect([a.version, b.version].toSorted((x, y) => Number(x - y))).toEqual([1n, 2n]);
+      expect(Option.map(yield* load(l1), (s) => s.state.members.length)).toEqual(Option.some(3));
+    }).pipe(Effect.provide(seeded)),
+  );
+});

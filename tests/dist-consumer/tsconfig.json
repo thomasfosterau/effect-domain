@@ -1,0 +1,13 @@
+{
+  // The tsconfig oxlint-tsgolint reads for type-aware lint. It maps the
+  // package name to its `src/`, so `vp check` needs no build first (CI lints
+  // before it builds). The declaration-emit gate itself is
+  // tsconfig.check.json, which this package's `check` task runs.
+  "extends": "./tsconfig.check.json",
+  "compilerOptions": {
+    "paths": {
+      "@thomasfosterau/effect-domain": ["../../packages/effect-domain/src/index.ts"],
+      "@thomasfosterau/effect-domain/*": ["../../packages/effect-domain/src/*.ts"]
+    }
+  }
+}

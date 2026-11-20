@@ -1,3 +1,67 @@
 # effect-domain
 
-Domain-driven design on Effect. The workspace lands in its first pull request.
+Domain-driven design on [Effect](https://effect.website): aggregates whose commands are decided by pure Effects and committed through an all-or-nothing transaction onto tables the application defines. The database is the source of truth; events are an outbox by-product. The kernel imports only `effect`, so the same `decide` runs offline in the browser and again on the server.
+
+> [!CAUTION]
+> Experimental and pre-1.0, largely written with Claude Code. The API may change in any release.
+
+## Install
+
+```bash
+pnpm add @thomasfosterau/effect-domain effect
+```
+
+Node.js 22 or newer.
+
+## Example
+
+```ts
+import { Aggregate, Decision, Transaction } from "@thomasfosterau/effect-domain";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+
+class MemberAdded extends Schema.TaggedClass<MemberAdded>()("MemberAdded", {
+  userId: Schema.String,
+}) {}
+class AddMember extends Schema.TaggedClass<AddMember>()("AddMember", { userId: Schema.String }) {}
+class AlreadyMember extends Schema.TaggedError<AlreadyMember>()("AlreadyMember", {
+  userId: Schema.String,
+}) {}
+
+const SharedList = Aggregate.make("SharedList", {
+  id: Schema.String,
+  state: Schema.Struct({ members: Schema.Array(Schema.String) }),
+  events: [MemberAdded],
+}).handles(AddMember, (state, { userId }) =>
+  state.members.includes(userId)
+    ? Effect.fail(new AlreadyMember({ userId }))
+    : Effect.succeed(
+        Decision.accept({ members: [...state.members, userId] }, [new MemberAdded({ userId })]),
+      ),
+);
+
+// One command per transaction, or a whole JSON:API atomic request in one.
+const program = Transaction.atomically(
+  Aggregate.execute(SharedList, "l-1", new AddMember({ userId: "u-2" })),
+);
+```
+
+Provide `Transaction`, `Outbox` and `SharedList.Repository` from an adapter, or from `@thomasfosterau/effect-domain/Testing` in tests.
+
+## Packages
+
+| Package | What it is |
+| --- | --- |
+| [`@thomasfosterau/effect-domain`](packages/effect-domain/README.md) | The kernel: aggregates, decisions, the `Transaction`, `Repository` and `Outbox` ports, and an in-memory backend (`./Testing`). |
+
+Planned: `-drizzle-pg` (a transaction over effect-drizzle-ext's `transact`, repositories over versioned trees), `-jsonapi` (commands and atomic operations from effect-jsonapi endpoints) and `-legation` (commands as legation mutations). See [docs/](docs/README.md).
+
+## Documentation
+
+- [docs/](docs/README.md): the model, each port's contract, and the adapter plan. Each export's doc comment is its reference.
+- [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md): workflow, toolchain, coding guidelines, gates.
+- [docs/PUBLISHING.md](docs/PUBLISHING.md) and [docs/SECURITY.md](docs/SECURITY.md): releases, vulnerability reports, invariant IDs.
+
+## License
+
+[MIT](LICENSE.md)
