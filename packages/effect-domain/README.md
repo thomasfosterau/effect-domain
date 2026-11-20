@@ -5,6 +5,8 @@ The domain-driven design kernel: aggregates, commands decided by pure Effects, a
 > [!CAUTION]
 > Experimental and pre-1.0. The API may change in any release.
 
+Its model of commands, events, rejections and pure `decide` functions follows [Alchemy](https://alchemy.run/)'s Domain library; the [workspace README](../../README.md#inspiration) says where it departs.
+
 ## Modules
 
 | Import | What it is |

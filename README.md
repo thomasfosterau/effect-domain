@@ -5,6 +5,10 @@ Domain-driven design on [Effect](https://effect.website): aggregates whose comma
 > [!CAUTION]
 > Experimental and pre-1.0, largely written with Claude Code. The API may change in any release.
 
+## Inspiration
+
+effect-domain is inspired by [Alchemy](https://alchemy.run/)'s Domain library ([`@alchemy.run/domain`](https://www.npmjs.com/package/@alchemy.run/domain)). It borrows Domain's vocabulary and model shape (commands, events and typed rejections decided by pure functions) and its given/when/then style of testing over an in-memory host. It differs where the applications it serves need something else: the consistency boundary is a transaction on the application's own database rather than a single-writer actor, so several commands on several aggregates can commit together; state lives in tables the application defines; and nothing depends on Alchemy's runtime.
+
 ## Install
 
 ```bash
