@@ -1,0 +1,32 @@
+.DS_Store
+node_modules
+.env
+.env.*
+!.env.example
+.tmp
+.tools
+.fallow
+fallow.sarif
+.claude/settings.local.json
+.claude/worktrees/
+.claude/scheduled_tasks.lock
+.pnpm-store
+vite.config.*.timestamp*
+*.log
+
+# Vitest coverage reports (the `test:coverage` task).
+coverage/
+
+# TypeScript incremental build cache. Regenerated; never committed.
+*.tsbuildinfo
+
+# Built package output (`vp run -r build`); published to npm, never committed.
+dist/
+
+# The Vite+ task cache and vitest scratch dirs.
+.vite/
+# The generated git-hook runner; the editable hook itself is committed.
+.vite-hooks/_/
+
+# Generated API documentation (`vp run -r docgen`). Regenerated; never committed.
+packages/*/docs/

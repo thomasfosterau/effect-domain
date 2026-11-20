@@ -1,0 +1,43 @@
+{
+  "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/rule-pack-schema.json",
+  "version": 1,
+  "name": "effect-domain",
+  "description": "Workspace import rules the boundary zones can't express.",
+  "rules": [
+    {
+      "id": "kernel-stays-backend-free",
+      "kind": "banned-import",
+      "specifiers": [
+        "node:assert",
+        "node:async_hooks",
+        "node:buffer",
+        "node:child_process",
+        "node:crypto",
+        "node:events",
+        "node:fs",
+        "node:http",
+        "node:https",
+        "node:net",
+        "node:os",
+        "node:path",
+        "node:process",
+        "node:stream",
+        "node:url",
+        "node:util",
+        "node:worker_threads",
+        "drizzle-orm",
+        "@effect/sql",
+        "@effect/sql-pg",
+        "@effect/platform-node",
+        "@effect/platform-browser",
+        "@thomasfosterau/effect-drizzle-ext",
+        "@thomasfosterau/effect-drizzle-ext-pg",
+        "@thomasfosterau/effect-jsonapi",
+        "@thomasfosterau/legation"
+      ],
+      "files": ["packages/effect-domain/src/**"],
+      "message": "The kernel imports only `effect`: it runs in the browser (decide runs offline against a client replica), and every backend, transport and sync engine sits behind an adapter package. See packages/effect-domain/AGENTS.md \u2192 Boundary.",
+      "severity": "error"
+    }
+  ]
+}

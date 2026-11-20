@@ -1,0 +1,42 @@
+{
+  "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
+  "entry": [
+    "packages/effect-domain/tests/**/*.test.ts",
+    "packages/effect-domain/tests/**/*.types.ts",
+    "tests/dist-consumer/src/*.ts",
+    "**/vite.config.ts"
+  ],
+  "ignoreDependencies": ["@effect/docgen", "@effect/language-service"],
+  "rulePacks": ["fallow-rules.json"],
+  "rules": {
+    "unused-files": "error",
+    "unused-exports": "error",
+    "unused-types": "error",
+    "unused-dependencies": "error",
+    "unused-dev-dependencies": "warn",
+    "unused-enum-members": "error",
+    "unused-class-members": "warn",
+    "unresolved-imports": "error",
+    "unlisted-dependencies": "error",
+    "duplicate-exports": "error",
+    "circular-dependencies": "error",
+    "boundary-violation": "error",
+    "stale-suppressions": "warn"
+  },
+  "boundaries": {
+    "zones": [
+      { "name": "effect-domain", "patterns": ["packages/effect-domain/**"] },
+      { "name": "dist-consumer", "patterns": ["tests/dist-consumer/**"] }
+    ],
+    "rules": [
+      { "from": "effect-domain", "allow": [] },
+      { "from": "dist-consumer", "allow": ["effect-domain"] }
+    ]
+  },
+  "health": {
+    "maxCyclomatic": 20,
+    "maxCognitive": 15,
+    "maxCrap": 30,
+    "coverage": "coverage/coverage-final.json"
+  }
+}
