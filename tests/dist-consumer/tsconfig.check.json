@@ -10,7 +10,13 @@
     // TypeScript 7 removed `baseUrl`.
     "paths": {
       "@thomasfosterau/effect-domain": ["../../packages/effect-domain/dist/index.d.ts"],
-      "@thomasfosterau/effect-domain/*": ["../../packages/effect-domain/dist/*.d.ts"]
+      "@thomasfosterau/effect-domain/*": ["../../packages/effect-domain/dist/*.d.ts"],
+      "@thomasfosterau/effect-domain-drizzle-pg": [
+        "../../packages/effect-domain-drizzle-pg/dist/index.d.ts"
+      ],
+      "@thomasfosterau/effect-domain-drizzle-pg/*": [
+        "../../packages/effect-domain-drizzle-pg/dist/*.d.ts"
+      ]
     }
   },
   "include": ["src"]

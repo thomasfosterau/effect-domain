@@ -123,7 +123,8 @@ export default defineConfig({
   },
   run: {
     tasks: {
-      // Everything CI runs, in order.
+      // Everything CI runs, in order. `test:integration` needs PostgreSQL
+      // (the `PG*` variables, or `DATABASE_URL_TEST`).
       ci: {
         command: [
           "vp check",
@@ -133,13 +134,18 @@ export default defineConfig({
           "vp run -r docgen",
           "pnpm audit --audit-level high",
           "vp run -r test:coverage",
+          "vp run -r test:integration",
         ],
         cache: false,
       },
       // Every package's `check` and the dist-consumer declaration check; list a new package here.
       check: {
         command: "echo 'check: every type gate green'",
-        dependsOn: ["@thomasfosterau/effect-domain#check", "@effect-domain/dist-consumer#check"],
+        dependsOn: [
+          "@thomasfosterau/effect-domain#check",
+          "@thomasfosterau/effect-domain-drizzle-pg#check",
+          "@effect-domain/dist-consumer#check",
+        ],
         cache: false,
       },
       // The change-set audit, run by the pre-commit hook; fallow reads the coverage map.

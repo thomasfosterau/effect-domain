@@ -20,6 +20,20 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+    # The drizzle-pg adapter's integration suite; provisioning makes a fresh
+    # database on it per run.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     strategy:
       fail-fast: false
       matrix:
@@ -28,6 +42,10 @@ jobs:
       NODE_OPTIONS: --max-old-space-size=2048
       VITEST_MAX_WORKERS: 2
       VP_RUN_CONCURRENCY_LIMIT: 2
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
     steps:
       - uses: actions/checkout@v7.0.1
         with:

@@ -7,7 +7,10 @@ export default defineConfig({
       // `vp run check` at the root always exercises fresh `dist/` output.
       check: {
         command: "tsc -p tsconfig.check.json",
-        dependsOn: ["@thomasfosterau/effect-domain#build"],
+        dependsOn: [
+          "@thomasfosterau/effect-domain#build",
+          "@thomasfosterau/effect-domain-drizzle-pg#build",
+        ],
         cache: {
           input: [
             { auto: true },
@@ -15,6 +18,10 @@ export default defineConfig({
             // `tsc` probes for `packages/*/node_modules` while resolving the
             // emitted declarations' imports; vitest creates it (`.vite`).
             { pattern: "!packages/effect-domain/node_modules", base: "workspace" as const },
+            {
+              pattern: "!packages/effect-domain-drizzle-pg/node_modules",
+              base: "workspace" as const,
+            },
             { pattern: "packages/*/dist/**", base: "workspace" as const },
             { pattern: "pnpm-lock.yaml", base: "workspace" as const },
           ],

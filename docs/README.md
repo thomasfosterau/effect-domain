@@ -1,6 +1,6 @@
 # effect-domain guide
 
-How the kernel models a domain, what each port promises, and how the adapters will fill them. Each export's doc comment is its reference.
+How the kernel models a domain, what each port promises, and how the adapters fill them. Each export's doc comment is its reference.
 
 ## The rules the design follows
 
@@ -42,10 +42,15 @@ Any failure rolls back everything the enclosing `atomically` wrote.
 
 `@thomasfosterau/effect-domain/Testing` fills all three in memory: `Testing.layer` provides `Transaction` and `Outbox`, `Testing.repository(aggregate, { given })` provides a repository, and `Testing.recorded` reads the outbox.
 
-## Adapters (planned)
+## Adapters
 
 | Package | Fills |
 | --- | --- |
-| `@thomasfosterau/effect-domain-drizzle-pg` | `Transaction` over effect-drizzle-ext's `transact` (SAVEPOINT nesting); repositories over version chains and trees, where `save` appends version N+1 and a concurrent writer's `(id, version)` primary-key collision becomes `VersionConflict`; a mapping from database constraints to typed rejections. The outbox table itself goes into `effect-drizzle-ext-pg`. |
+| [`@thomasfosterau/effect-domain-drizzle-pg`](../packages/effect-domain-drizzle-pg/README.md) | `Transaction` over effect-drizzle-ext's `transact` (SAVEPOINT nesting); repositories on version-chain leaves, where `save` appends version N+1 and a moved head or a concurrent writer's `(id, version)` collision is `VersionConflict`; `Outbox` over effect-drizzle-ext-pg's outbox table. Mapping database constraints to typed rejections is still to come. |
+
+### Planned
+
+| Package | Fills |
+| --- | --- |
 | `@thomasfosterau/effect-domain-jsonapi` | Maps effect-jsonapi create, update, delete and atomic operations to commands, and an aggregate's state to a hand-written resource. |
 | `@thomasfosterau/effect-domain-legation` | Wraps a command as a legation mutation: `decide` runs offline against the replica, then authoritatively on the server; a rejection is a permanent rejection, `VersionConflict` and `TransientFailure` transient ones. |

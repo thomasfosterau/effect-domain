@@ -1,12 +1,15 @@
 {
   "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
   "entry": [
-    "packages/effect-domain/tests/**/*.test.ts",
-    "packages/effect-domain/tests/**/*.types.ts",
+    "packages/*/tests/**/*.test.ts",
+    "packages/*/tests/**/*.types.ts",
+    "packages/*/tests/integration/global-setup.ts",
+    "packages/*/tests/fixtures/drizzle.config.ts",
     "tests/dist-consumer/src/*.ts",
-    "**/vite.config.ts"
+    "**/vite.config.ts",
+    "**/vitest.integration.config.ts"
   ],
-  "ignoreDependencies": ["@effect/docgen", "@effect/language-service"],
+  "ignoreDependencies": ["@effect/docgen", "@effect/language-service", "drizzle-kit"],
   "rulePacks": ["fallow-rules.json"],
   "rules": {
     "unused-files": "error",
@@ -25,12 +28,32 @@
   },
   "boundaries": {
     "zones": [
-      { "name": "effect-domain", "patterns": ["packages/effect-domain/**"] },
-      { "name": "dist-consumer", "patterns": ["tests/dist-consumer/**"] }
+      {
+        "name": "effect-domain",
+        "patterns": ["packages/effect-domain/**"]
+      },
+      {
+        "name": "effect-domain-drizzle-pg",
+        "patterns": ["packages/effect-domain-drizzle-pg/**"]
+      },
+      {
+        "name": "dist-consumer",
+        "patterns": ["tests/dist-consumer/**"]
+      }
     ],
     "rules": [
-      { "from": "effect-domain", "allow": [] },
-      { "from": "dist-consumer", "allow": ["effect-domain"] }
+      {
+        "from": "effect-domain",
+        "allow": []
+      },
+      {
+        "from": "effect-domain-drizzle-pg",
+        "allow": ["effect-domain"]
+      },
+      {
+        "from": "dist-consumer",
+        "allow": ["effect-domain", "effect-domain-drizzle-pg"]
+      }
     ]
   },
   "health": {
