@@ -1,0 +1,87 @@
+{
+  "name": "@thomasfosterau/effect-domain-drizzle-pg",
+  "version": "0.0.0",
+  "private": true,
+  "description": "PostgreSQL ports for @thomasfosterau/effect-domain over effect-drizzle-ext: a Transaction over transact (SAVEPOINT nesting), aggregate repositories on version chains, and the outbox.",
+  "keywords": [
+    "aggregate",
+    "ddd",
+    "drizzle",
+    "effect",
+    "outbox",
+    "postgres"
+  ],
+  "homepage": "https://github.com/thomasfosterau/effect-domain/tree/trunk/packages/effect-domain-drizzle-pg#readme",
+  "bugs": {
+    "url": "https://github.com/thomasfosterau/effect-domain/issues"
+  },
+  "license": "MIT",
+  "author": "Thomas Foster <me@thomasfoster.au>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/thomasfosterau/effect-domain.git",
+    "directory": "packages/effect-domain-drizzle-pg"
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./ChainRepository": "./src/ChainRepository.ts",
+    "./Outbox": "./src/Outbox.ts",
+    "./Transaction": "./src/Transaction.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./ChainRepository": {
+        "types": "./dist/ChainRepository.d.ts",
+        "default": "./dist/ChainRepository.js"
+      },
+      "./Outbox": {
+        "types": "./dist/Outbox.d.ts",
+        "default": "./dist/Outbox.js"
+      },
+      "./Transaction": {
+        "types": "./dist/Transaction.d.ts",
+        "default": "./dist/Transaction.js"
+      }
+    }
+  },
+  "dependencies": {
+    "@thomasfosterau/effect-drizzle-ext": "catalog:",
+    "@thomasfosterau/effect-drizzle-ext-pg": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/docgen": "catalog:",
+    "@effect/language-service": "catalog:",
+    "@effect/platform-node": "catalog:",
+    "@effect/sql-pg": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@thomasfosterau/effect-domain": "workspace:*",
+    "@types/node": "catalog:",
+    "@vitest/coverage-istanbul": "catalog:",
+    "drizzle-kit": "catalog:",
+    "drizzle-orm": "catalog:",
+    "effect": "catalog:",
+    "tsx": "catalog:"
+  },
+  "peerDependencies": {
+    "@effect/sql-pg": "catalog:peers",
+    "@thomasfosterau/effect-domain": "workspace:^",
+    "drizzle-orm": "catalog:peers",
+    "effect": "catalog:peers"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

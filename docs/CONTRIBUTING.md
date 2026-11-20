@@ -24,7 +24,8 @@ A pnpm workspace: the kernel (`packages/effect-domain`), its adapter packages as
 | `vp run -r build` | Every package's `dist/`. |
 | `vp run -r docgen` | Type-checks and runs every JSDoc `@example`; output under each package's gitignored `docs/`. |
 | `vp run fallow:audit` | Fallow's change-set audit, after `test:coverage` writes the map it reads. |
-| `vp run ci` | Everything CI runs, in order, stopping at the first failure. |
+| `vp run -r test:integration` | The PostgreSQL suites (the drizzle-pg adapter's): set the `PG*` variables for a local server, which gets a fresh database per run, or `DATABASE_URL_TEST`. |
+| `vp run ci` | Everything CI runs, in order, stopping at the first failure (needs the PostgreSQL above). |
 
 [Fallow](https://docs.fallow.tools) checks dead code, duplication, complexity and the package boundaries (`.fallowrc.json`, `fallow-rules.json`). `vp run fallow:audit` (which runs `test:coverage` first, for the CRAP scores) audits your change against `origin/trunk`; the pre-commit hook runs it and blocks on a failing verdict. Its findings are guidance, not dogma, and CI doesn't run it.
 
@@ -41,7 +42,7 @@ A pnpm workspace: the kernel (`packages/effect-domain`), its adapter packages as
 
 ## Before pushing
 
-Run `vp run ci` (CI runs exactly that, on Node LTS and latest), then the fallow audit (the pre-commit hook does). If a gate can't run where you are, say which and why in the PR body. `uvx zizmor --offline .github` audits the workflows; actions are pinned by exact tag and locked to commits by `.github/workflows/actions.lock` (run `gh actions-lock` after changing a `uses:`).
+Run `vp run ci` (CI runs exactly that, on Node LTS and latest, with a PostgreSQL service), then the fallow audit (the pre-commit hook does). If a gate can't run where you are, say which and why in the PR body. `uvx zizmor --offline .github` audits the workflows; actions are pinned by exact tag and locked to commits by `.github/workflows/actions.lock` (run `gh actions-lock` after changing a `uses:`).
 
 ## Dependencies
 

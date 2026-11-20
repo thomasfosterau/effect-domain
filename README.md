@@ -57,8 +57,9 @@ Provide `Transaction`, `Outbox` and `SharedList.Repository` from an adapter, or 
 | Package | What it is |
 | --- | --- |
 | [`@thomasfosterau/effect-domain`](packages/effect-domain/README.md) | The kernel: aggregates, decisions, the `Transaction`, `Repository` and `Outbox` ports, and an in-memory backend (`./Testing`). |
+| [`@thomasfosterau/effect-domain-drizzle-pg`](packages/effect-domain-drizzle-pg/README.md) | The ports on PostgreSQL over effect-drizzle-ext: `Transaction` over `transact`, repositories on version chains, and the outbox. Not yet published. |
 
-Planned: `-drizzle-pg` (a transaction over effect-drizzle-ext's `transact`, repositories over versioned trees), `-jsonapi` (commands and atomic operations from effect-jsonapi endpoints) and `-legation` (commands as legation mutations). See [docs/](docs/README.md).
+Planned: `-jsonapi` (commands and atomic operations from effect-jsonapi endpoints) and `-legation` (commands as legation mutations). See [docs/](docs/README.md).
 
 ## Documentation
 

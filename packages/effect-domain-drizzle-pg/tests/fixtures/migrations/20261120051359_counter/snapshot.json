@@ -1,0 +1,645 @@
+{
+  "type": "base",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "abed84f6-752a-43a7-892b-476b838bbdf3",
+  "prevIds": ["00000000-0000-0000-0000-000000000000"],
+  "footprints": [
+    {
+      "statementType": "create_schema",
+      "statementTarget": ["schema", "domain"],
+      "writes": ["s|sch|domain", "n|sch|domain", "e|sch|domain"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "domain", "counter"],
+      "writes": [
+        "s|tbl|domain.counter",
+        "n|tbl|domain.counter",
+        "e|tbl|domain.counter",
+        "n|rel|domain.counter",
+        "n|type|domain.counter",
+        "n|rel|domain.counter_pkey",
+        "n|rel|domain.counter_id_type_unique"
+      ],
+      "reads": ["n|sch|domain"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "domain", "counter_version"],
+      "writes": [
+        "s|tbl|domain.counter_version",
+        "n|tbl|domain.counter_version",
+        "e|tbl|domain.counter_version",
+        "n|rel|domain.counter_version",
+        "n|type|domain.counter_version",
+        "n|rel|domain.counter_version_pkey"
+      ],
+      "reads": ["n|sch|domain"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "domain", "node"],
+      "writes": [
+        "s|tbl|domain.node",
+        "n|tbl|domain.node",
+        "e|tbl|domain.node",
+        "n|rel|domain.node",
+        "n|type|domain.node",
+        "n|rel|domain.node_pkey",
+        "n|rel|domain.node_id_type_unique"
+      ],
+      "reads": ["n|sch|domain"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "domain", "node_version"],
+      "writes": [
+        "s|tbl|domain.node_version",
+        "n|tbl|domain.node_version",
+        "e|tbl|domain.node_version",
+        "n|rel|domain.node_version",
+        "n|type|domain.node_version",
+        "n|rel|domain.node_version_pkey"
+      ],
+      "reads": ["n|sch|domain"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "domain", "outbox"],
+      "writes": [
+        "s|tbl|domain.outbox",
+        "n|tbl|domain.outbox",
+        "e|tbl|domain.outbox",
+        "n|rel|domain.outbox",
+        "n|type|domain.outbox",
+        "n|rel|domain.outbox_pkey",
+        "n|rel|domain.outbox_stream_event_unique"
+      ],
+      "reads": ["n|sch|domain"]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "domain", "counter"],
+      "writes": [
+        "s|fk|domain.counter.counter_id_node_id_fkey",
+        "n|fk|domain.counter.counter_id_node_id_fkey",
+        "e|fk|domain.counter.counter_id_node_id_fkey",
+        "n|con|domain.counter.counter_id_node_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|domain.counter",
+        "n|sch|domain",
+        "n|tbl|domain.node",
+        "n|sch|domain",
+        "n|col|domain.counter.id",
+        "n|col|domain.node.id",
+        "e|uniqueness|domain.node.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "domain", "counter"],
+      "writes": [
+        "s|fk|domain.counter.counter_id_type_fk",
+        "n|fk|domain.counter.counter_id_type_fk",
+        "e|fk|domain.counter.counter_id_type_fk",
+        "n|con|domain.counter.counter_id_type_fk"
+      ],
+      "reads": [
+        "n|tbl|domain.counter",
+        "n|sch|domain",
+        "n|tbl|domain.node",
+        "n|sch|domain",
+        "n|col|domain.counter.id",
+        "n|col|domain.counter.type",
+        "n|col|domain.node.id",
+        "n|col|domain.node.type",
+        "e|uniqueness|domain.node.id.type"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "domain", "counter_version"],
+      "writes": [
+        "s|fk|domain.counter_version.counter_version_id_counter_id_fkey",
+        "n|fk|domain.counter_version.counter_version_id_counter_id_fkey",
+        "e|fk|domain.counter_version.counter_version_id_counter_id_fkey",
+        "n|con|domain.counter_version.counter_version_id_counter_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|domain.counter_version",
+        "n|sch|domain",
+        "n|tbl|domain.counter",
+        "n|sch|domain",
+        "n|col|domain.counter_version.id",
+        "n|col|domain.counter.id",
+        "e|uniqueness|domain.counter.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "domain", "counter_version"],
+      "writes": [
+        "s|fk|domain.counter_version.counter_version_node_version_fk",
+        "n|fk|domain.counter_version.counter_version_node_version_fk",
+        "e|fk|domain.counter_version.counter_version_node_version_fk",
+        "n|con|domain.counter_version.counter_version_node_version_fk"
+      ],
+      "reads": [
+        "n|tbl|domain.counter_version",
+        "n|sch|domain",
+        "n|tbl|domain.node_version",
+        "n|sch|domain",
+        "n|col|domain.counter_version.id",
+        "n|col|domain.counter_version.version",
+        "n|col|domain.node_version.id",
+        "n|col|domain.node_version.version",
+        "e|uniqueness|domain.node_version.id.version"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "domain", "node_version"],
+      "writes": [
+        "s|fk|domain.node_version.node_version_id_node_id_fkey",
+        "n|fk|domain.node_version.node_version_id_node_id_fkey",
+        "e|fk|domain.node_version.node_version_id_node_id_fkey",
+        "n|con|domain.node_version.node_version_id_node_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|domain.node_version",
+        "n|sch|domain",
+        "n|tbl|domain.node",
+        "n|sch|domain",
+        "n|col|domain.node_version.id",
+        "n|col|domain.node.id",
+        "e|uniqueness|domain.node.id"
+      ]
+    }
+  ],
+  "ddl": [
+    {
+      "name": "domain",
+      "entityType": "schemas"
+    },
+    {
+      "schema": "domain",
+      "name": "counter",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "domain",
+      "name": "counter_version",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "domain",
+      "name": "node",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "domain",
+      "name": "node_version",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "domain",
+      "name": "outbox",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "domain",
+      "table": "counter",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "domain",
+      "table": "counter",
+      "name": "type",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "domain",
+      "table": "counter_version",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "domain",
+      "table": "counter_version",
+      "name": "version",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "domain",
+      "table": "counter_version",
+      "name": "title",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "domain",
+      "table": "counter_version",
+      "name": "count",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "domain",
+      "table": "node",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "domain",
+      "table": "node",
+      "name": "type",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "domain",
+      "table": "node_version",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "domain",
+      "table": "node_version",
+      "name": "version",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "domain",
+      "table": "node_version",
+      "name": "action",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "domain",
+      "table": "node_version",
+      "name": "timestamp",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "domain",
+      "table": "node_version",
+      "name": "actor",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "domain",
+      "table": "outbox",
+      "name": "seq",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": {
+        "type": "always",
+        "name": "outbox_seq_seq",
+        "increment": "1",
+        "startWith": "1",
+        "minValue": "1",
+        "maxValue": "9223372036854775807",
+        "cache": 1,
+        "cycle": false
+      },
+      "entityType": "columns"
+    },
+    {
+      "schema": "domain",
+      "table": "outbox",
+      "name": "stream",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "domain",
+      "table": "outbox",
+      "name": "stream_version",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "domain",
+      "table": "outbox",
+      "name": "event_index",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "domain",
+      "table": "outbox",
+      "name": "type",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "domain",
+      "table": "outbox",
+      "name": "payload",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "domain",
+      "table": "outbox",
+      "name": "recorded_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "domain",
+      "table": "outbox",
+      "name": "published_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "domain",
+      "table": "counter",
+      "name": "counter_id_node_id_fkey",
+      "nameExplicit": false,
+      "columns": ["id"],
+      "schemaTo": "domain",
+      "tableTo": "node",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "domain",
+      "table": "counter",
+      "name": "counter_id_type_fk",
+      "nameExplicit": true,
+      "columns": ["id", "type"],
+      "schemaTo": "domain",
+      "tableTo": "node",
+      "columnsTo": ["id", "type"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "domain",
+      "table": "counter_version",
+      "name": "counter_version_id_counter_id_fkey",
+      "nameExplicit": false,
+      "columns": ["id"],
+      "schemaTo": "domain",
+      "tableTo": "counter",
+      "columnsTo": ["id"],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "domain",
+      "table": "counter_version",
+      "name": "counter_version_node_version_fk",
+      "nameExplicit": true,
+      "columns": ["id", "version"],
+      "schemaTo": "domain",
+      "tableTo": "node_version",
+      "columnsTo": ["id", "version"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "domain",
+      "table": "node_version",
+      "name": "node_version_id_node_id_fkey",
+      "nameExplicit": false,
+      "columns": ["id"],
+      "schemaTo": "domain",
+      "tableTo": "node",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "domain",
+      "table": "counter_version",
+      "name": "counter_version_pkey",
+      "columns": ["id", "version"],
+      "nameExplicit": true,
+      "entityType": "pks"
+    },
+    {
+      "schema": "domain",
+      "table": "node_version",
+      "name": "node_version_pkey",
+      "columns": ["id", "version"],
+      "nameExplicit": true,
+      "entityType": "pks"
+    },
+    {
+      "schema": "domain",
+      "table": "counter",
+      "name": "counter_pkey",
+      "columns": ["id"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "domain",
+      "table": "node",
+      "name": "node_pkey",
+      "columns": ["id"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "domain",
+      "table": "outbox",
+      "name": "outbox_pkey",
+      "columns": ["seq"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "domain",
+      "table": "counter",
+      "name": "counter_id_type_unique",
+      "nameExplicit": true,
+      "columns": ["id", "type"],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "domain",
+      "table": "node",
+      "name": "node_id_type_unique",
+      "nameExplicit": true,
+      "columns": ["id", "type"],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "domain",
+      "table": "outbox",
+      "name": "outbox_stream_event_unique",
+      "nameExplicit": true,
+      "columns": ["stream", "stream_version", "event_index"],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "domain",
+      "table": "counter",
+      "name": "counter_type_valid",
+      "value": "\"type\" IN ('counter')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "domain",
+      "table": "node_version",
+      "name": "node_version_action_valid",
+      "value": "\"action\" IN ('create', 'update', 'delete')",
+      "entityType": "checks"
+    }
+  ]
+}
