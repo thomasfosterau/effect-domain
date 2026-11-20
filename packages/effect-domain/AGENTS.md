@@ -1,0 +1,25 @@
+# packages/effect-domain — `@thomasfosterau/effect-domain`
+
+The kernel. The adapter packages build on it; it never imports them. Invariant IDs are defined in [docs/SECURITY.md](../../docs/SECURITY.md#invariant-ids).
+
+## Boundary
+
+- Import only `effect` (a peer). Never `node:*`, a driver, Drizzle, effect-jsonapi or legation: the kernel runs in the browser, where `decide` runs against a client replica. The rule `effect-domain/kernel-stays-backend-free` in `fallow-rules.json` enforces it.
+- The in-memory backend is public as `./Testing`, one copy shared by the kernel's suites, the adapters' parity suites and the applications' stories. It is off the root barrel and imported by no other kernel module. It enforces exactly the port contracts in [docs/README.md](../../docs/README.md#the-ports): change a contract and the fake together.
+
+## Invariants
+
+- **A transaction is all or nothing, and nesting is a savepoint** (`TX-001`). Never add a write path that bypasses `Transaction.atomically`, and never add change tracking or a deferred flush: writes go to the backend as they happen.
+- **Ports require `InTransaction`** (`TX-002`). Every repository and outbox operation keeps it in its requirements.
+- **The expected version is the one the decision was made on** (`AGG-001`). `execute` saves with the loaded version; don't add a read between the load and the save.
+- **Events record only an accepted change, in the same transaction** (`AGG-002`). A rejection, a conflict or `Unchanged` records nothing.
+- **Handlers have no requirements.** `decide` is an `Effect<_, Rejection, never>`, so it runs identically offline and on the server. Anything that needs a service belongs outside the handler.
+
+## Terms
+
+- **Aggregate**: one consistency unit, defined by `Aggregate.make` with an id schema (encoding to a string), a state schema and its event schemas.
+- **Instance**: one aggregate value, named by its id, stored at a **version** (`0n` when created, +1 per accepted change).
+- **Command**: a tagged value an aggregate handles; **creating** (`.creates`) or **updating** (`.handles`).
+- **Decision**: a handler's result, `Accepted` (next state and events) or `Unchanged`.
+- **Rejection**: a handler's typed failure, a `Schema.TaggedError` of the application's.
+- **Outbox entry**: one accepted command's encoded events, keyed by aggregate, id and version.

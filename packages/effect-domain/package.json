@@ -1,0 +1,95 @@
+{
+  "name": "@thomasfosterau/effect-domain",
+  "version": "0.0.0",
+  "description": "A domain-driven design kernel on Effect: commands, events and rejections decided by pure functions, committed through an all-or-nothing Transaction port onto the application's own tables. Backend-free and browser-safe.",
+  "keywords": [
+    "aggregate",
+    "cqrs",
+    "ddd",
+    "domain-driven-design",
+    "effect",
+    "outbox",
+    "typescript"
+  ],
+  "homepage": "https://github.com/thomasfosterau/effect-domain/tree/trunk/packages/effect-domain#readme",
+  "bugs": {
+    "url": "https://github.com/thomasfosterau/effect-domain/issues"
+  },
+  "license": "MIT",
+  "author": "Thomas Foster <me@thomasfoster.au>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/thomasfosterau/effect-domain.git",
+    "directory": "packages/effect-domain"
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./Aggregate": "./src/Aggregate.ts",
+    "./Decision": "./src/Decision.ts",
+    "./Errors": "./src/Errors.ts",
+    "./Outbox": "./src/Outbox.ts",
+    "./Repository": "./src/Repository.ts",
+    "./Transaction": "./src/Transaction.ts",
+    "./Testing": "./src/Testing.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./Aggregate": {
+        "types": "./dist/Aggregate.d.ts",
+        "default": "./dist/Aggregate.js"
+      },
+      "./Decision": {
+        "types": "./dist/Decision.d.ts",
+        "default": "./dist/Decision.js"
+      },
+      "./Errors": {
+        "types": "./dist/Errors.d.ts",
+        "default": "./dist/Errors.js"
+      },
+      "./Outbox": {
+        "types": "./dist/Outbox.d.ts",
+        "default": "./dist/Outbox.js"
+      },
+      "./Repository": {
+        "types": "./dist/Repository.d.ts",
+        "default": "./dist/Repository.js"
+      },
+      "./Transaction": {
+        "types": "./dist/Transaction.d.ts",
+        "default": "./dist/Transaction.js"
+      },
+      "./Testing": {
+        "types": "./dist/Testing.d.ts",
+        "default": "./dist/Testing.js"
+      }
+    }
+  },
+  "devDependencies": {
+    "@effect/docgen": "catalog:",
+    "@effect/language-service": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "@vitest/coverage-istanbul": "catalog:",
+    "effect": "catalog:",
+    "tsx": "catalog:"
+  },
+  "peerDependencies": {
+    "effect": "catalog:peers"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

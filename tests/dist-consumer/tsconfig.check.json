@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "skipLibCheck": true,
+    // Resolve the package name to the EMITTED declarations rather than the
+    // workspace `exports` (which point at `src/`). This package declares no
+    // dependency on it, so a subpath missing from `dist/` can't fall through
+    // to a `node_modules` link and on to `src/`. Relative to this file;
+    // TypeScript 7 removed `baseUrl`.
+    "paths": {
+      "@thomasfosterau/effect-domain": ["../../packages/effect-domain/dist/index.d.ts"],
+      "@thomasfosterau/effect-domain/*": ["../../packages/effect-domain/dist/*.d.ts"]
+    }
+  },
+  "include": ["src"]
+}

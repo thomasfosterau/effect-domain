@@ -1,0 +1,25 @@
+# Security Policy
+
+## Reporting a vulnerability
+
+Please report security vulnerabilities privately via GitHub's [**Report a vulnerability**](https://github.com/thomasfosterau/effect-domain/security/advisories/new) button (Security → Advisories), **not** through public issues.
+
+You can expect an initial response within a few days. Please include a description, reproduction steps, and the affected version.
+
+## Supply chain
+
+- Publishing is npm trusted publishing (OIDC) from the protected `release` environment, which needs the owner's approval; only that job holds `id-token: write`. See [PUBLISHING.md](PUBLISHING.md).
+- Release jobs install with `--ignore-scripts` and run only the workspace's own `prepare`; CI runs only the install scripts `allowBuilds` names.
+- Actions are pinned by exact tag and locked to commits by `.github/workflows/actions.lock`. Workflows default to `permissions: {}`, and CI holds no secret, so Dependabot PRs run it safely.
+- `minimumReleaseAge` holds new third-party versions for 24 hours; Dependabot's cooldown is 1 day.
+
+## Invariant IDs
+
+Code comments, tests and the agent guidance cite these IDs. Paths are under `packages/effect-domain/`.
+
+| ID | Rule | Enforced by |
+| --- | --- | --- |
+| `TX-001` | A transaction is all or nothing. If the work given to `Transaction.atomically` succeeds, every repository and outbox write in it commits; if it fails, dies or is interrupted, none does. A nested `atomically` is a savepoint: its failure undoes only its own writes. | The `Transaction` contract in `src/Transaction.ts`; `Testing.layer` in `src/Testing.ts`; `tests/Aggregate.test.ts` ("Transaction.atomically") |
+| `TX-002` | Repository and outbox operations run only inside a transaction: each requires `InTransaction`, which only `atomically` provides, so a write outside one fails to type-check. | `src/Repository.ts`, `src/Outbox.ts`; `tests/Aggregate.types.ts` |
+| `AGG-001` | A save is checked against the version the decision was made on. Two writers deciding on the same version cannot both commit; the loser fails `VersionConflict` and nothing it wrote survives (`TX-001`). | `Aggregate.execute` in `src/Aggregate.ts` (the expected version is the loaded one); the `Repository` contract; `Testing.repository`; `tests/Aggregate.test.ts` ("fails VersionConflict when the stored version moved") |
+| `AGG-002` | Events are recorded in the same transaction as the state they explain, and only for an accepted change: a rejection, a conflict or an `Unchanged` decision records nothing. | `Aggregate.execute`; `tests/Aggregate.test.ts` ("fails with the handler's rejection and writes nothing", "writes no version and records nothing …") |
