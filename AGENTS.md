@@ -4,7 +4,7 @@ Read [README.md](README.md) and [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) fir
 
 ## Process
 
-- You may open PRs in this repository (draft first, ready once the gates pass) and keep the body current. Never merge, version or publish.
+- You may open PRs in this repository and keep the body current. Never merge, version or publish.
 - Out-of-scope work you spot: file an issue here and move on.
 - Use the GitHub MCP tools or `gh` (with `-R thomasfosterau/effect-domain` when the cwd may be another checkout). Write only to this repository.
 - The issue is the spec; re-verify its claims against current `trunk` before editing.
@@ -19,6 +19,12 @@ Read [README.md](README.md) and [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) fir
 - `vp run -r docgen` executes every `@example`; a missing `@since` fails it.
 - `vp run -r test:integration` (part of `vp run ci`) needs PostgreSQL: the `PG*` variables or `DATABASE_URL_TEST`. If none is reachable, say so in the PR body.
 - There is no root `CLAUDE.md`; `.claude/CLAUDE.md` imports this file.
+
+## Pull requests
+
+- **Write the PR body with the `pr` skill** from Matt Pocock's skills (`mattpocock-skills:pr`), filling in the repository's pull request template where there is one.
+- **Resolve merge conflicts before you hand a PR over.** Rebase onto `origin/trunk` and push; a PR that conflicts with `trunk` isn't finished.
+- **Mark the PR ready for review as soon as the initial draft is finished.** Don't wait for CI to run, for reviews, or for the owner to do it. Keep fixing CI failures and review findings on the ready PR.
 
 ## Fallow
 
