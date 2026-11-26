@@ -3,7 +3,7 @@
  * EMITTED declarations: the layers keep their exact service types. Never
  * executed; type-checked only.
  */
-import { makePgDatabase } from "@thomasfosterau/effect-drizzle-ext-pg";
+import { makePgDatabase } from "@thomasfosterau/effect-drizzle-ext-pg/PgDatabase";
 import type { Outbox as OutboxPort } from "@thomasfosterau/effect-domain/Outbox";
 import type { Transaction as TransactionPort } from "@thomasfosterau/effect-domain/Transaction";
 import * as Effect from "effect/Effect";

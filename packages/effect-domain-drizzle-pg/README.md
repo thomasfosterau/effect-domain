@@ -16,8 +16,8 @@ The `@thomasfosterau/effect-domain` ports on PostgreSQL, over [effect-drizzle-ex
 ## Usage
 
 ```ts skip-type-checking
-import { makePgDatabase } from "@thomasfosterau/effect-drizzle-ext-pg";
-import { makeVersionChain } from "@thomasfosterau/effect-drizzle-ext-pg/chain";
+import { makePgDatabase } from "@thomasfosterau/effect-drizzle-ext-pg/PgDatabase";
+import { makeVersionChain } from "@thomasfosterau/effect-drizzle-ext-pg/Chain";
 import { makeOutbox } from "@thomasfosterau/effect-drizzle-ext-pg/Outbox";
 import { ChainRepository, Outbox, Transaction } from "@thomasfosterau/effect-domain-drizzle-pg";
 

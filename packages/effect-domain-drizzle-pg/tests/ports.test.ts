@@ -14,7 +14,7 @@ import {
   StaleVersion,
   VersionConflict as ChainVersionConflict,
   type LeafChain,
-} from "@thomasfosterau/effect-drizzle-ext-pg/chain";
+} from "@thomasfosterau/effect-drizzle-ext-pg/Chain";
 import { Aggregate, Decision, Transaction } from "@thomasfosterau/effect-domain";
 import { Outbox as OutboxPort } from "@thomasfosterau/effect-domain/Outbox";
 import * as Arr from "effect/Array";
@@ -163,6 +163,9 @@ const makeFakeChain = Effect.fnUntraced(function* () {
       }),
     restoreVersion: unused,
     history: unused,
+    refine: unused,
+    load: unused,
+    setPointer: unused,
   };
   return { chain, fail: (failure: Failure) => Ref.set(fail, Option.some(failure)) };
 });

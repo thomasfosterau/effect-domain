@@ -8,9 +8,9 @@
  * @module packages/effect-domain-drizzle-pg/tests/fixtures/schema
  */
 
-import { dbColumn, defineTree } from "@thomasfosterau/effect-drizzle-ext";
-import type { ColumnBuilders } from "@thomasfosterau/effect-drizzle-ext/derive";
-import { makeTreeTables } from "@thomasfosterau/effect-drizzle-ext/versioned-chain";
+import { dbColumn, defineTree } from "@thomasfosterau/effect-drizzle-ext/Annotation";
+import type { ColumnBuilders } from "@thomasfosterau/effect-drizzle-ext/Derive";
+import { makeTreeTables } from "@thomasfosterau/effect-drizzle-ext/VersionedChain";
 import { bigint, integer, jsonb, pgSchema, text, timestamp, unique } from "drizzle-orm/pg-core";
 import * as Schema from "effect/Schema";
 
