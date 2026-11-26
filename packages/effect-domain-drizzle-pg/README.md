@@ -10,7 +10,7 @@ The `@thomasfosterau/effect-domain` ports on PostgreSQL, over [effect-drizzle-ex
 | Import | What it is |
 | --- | --- |
 | `./Transaction` | `layer(database)`: `Transaction` over `makePgDatabase`'s `transact`, one transaction per `atomically` and a SAVEPOINT for a nested one. `fromDriverError` maps a driver failure to `TransientFailure` or a defect. |
-| `./ChainRepository` | `layer(aggregate, { chain, CurrentTransaction, fromRow, toRow })`: the aggregate's repository on one leaf of `makeVersionChain`. The head version is the concurrency token, and a taken id, a moved head or a concurrent writer is `VersionConflict`. |
+| `./ChainRepository` | `layer(aggregate, { chain, CurrentTransaction, fromRow, toRow })`: the aggregate's repository on one leaf of `makeVersionChain`. The head version is the concurrency token, and a taken id, a moved head or a concurrent writer is `VersionConflict`; a named constraint violation is `ConstraintViolated`, which the aggregate maps to its own rejection. |
 | `./Outbox` | `layer({ outbox, CurrentTransaction })`: `Outbox` over effect-drizzle-ext-pg's `makeOutbox(...).append`, one stream per instance (`<aggregate>:<id>`). |
 
 ## Usage

@@ -17,6 +17,7 @@ import {
   CreateList,
   type EnsureMember,
   ListId,
+  type OwnerTaken,
   SharedList,
 } from "./fixtures/SharedList.ts";
 
@@ -26,9 +27,15 @@ export const executed = Aggregate.execute(
   new AddMember({ userId: "u" }),
 );
 
-// The error channel is the handlers' rejections plus the kernel's own failures.
+// The error channel is the handlers' and constraints' rejections plus the
+// kernel's own failures; `ConstraintViolated` itself never reaches it.
 expectTypeOf<Effect.Error<typeof executed>>().toEqualTypeOf<
-  AlreadyMember | AggregateNotFound | AggregateAlreadyExists | VersionConflict | TransientFailure
+  | AlreadyMember
+  | OwnerTaken
+  | AggregateNotFound
+  | AggregateAlreadyExists
+  | VersionConflict
+  | TransientFailure
 >();
 
 // It needs the aggregate's repository, the outbox and an open transaction.
@@ -39,7 +46,9 @@ expectTypeOf<Effect.Services<typeof executed>>().toEqualTypeOf<
 expectTypeOf<Aggregate.CommandOf<typeof SharedList>>().toEqualTypeOf<
   CreateList | AddMember | EnsureMember
 >();
-expectTypeOf<Aggregate.RejectionOf<typeof SharedList>>().toEqualTypeOf<AlreadyMember>();
+expectTypeOf<Aggregate.RejectionOf<typeof SharedList>>().toEqualTypeOf<
+  AlreadyMember | OwnerTaken
+>();
 
 // @ts-expect-error an id must be the aggregate's own id type
 export const unbranded = Aggregate.execute(SharedList, "l-1", new CreateList({ owner: "u" }));

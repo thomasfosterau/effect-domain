@@ -1,6 +1,7 @@
 import { it } from "@effect/vitest";
 import { describe, expect } from "vite-plus/test";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { Aggregate, Transaction } from "@thomasfosterau/effect-domain";
@@ -12,6 +13,8 @@ import {
   EnsureMember,
   ListId,
   MemberAdded,
+  OwnerTaken,
+  ownerKey,
   SharedList,
 } from "./fixtures/SharedList.ts";
 
@@ -20,6 +23,12 @@ const l2 = ListId.make("l-2");
 
 const withList = (given: ReadonlyArray<readonly [ListId, typeof SharedList.state.Type]> = []) =>
   Testing.repository(SharedList, { given }).pipe(Layer.provideMerge(Testing.layer));
+
+const withUniqueOwner = (unique: Record<string, ReadonlyArray<"owner" | "members">>) =>
+  Testing.repository(SharedList, {
+    given: [[l1, { owner: "u-1", members: ["u-1"] }]],
+    unique,
+  }).pipe(Layer.provideMerge(Testing.layer));
 
 const seeded = withList([[l1, { owner: "u-1", members: ["u-1"] }]]);
 
@@ -116,6 +125,41 @@ describe("execute", () => {
   );
 });
 
+describe("execute with a constraint", () => {
+  it.effect("fails with the declared rejection and writes nothing", () =>
+    Effect.gen(function* () {
+      const error = yield* Transaction.atomically(
+        Aggregate.execute(SharedList, l2, new CreateList({ owner: "u-1" })),
+      ).pipe(Effect.flip);
+      expect(error).toEqual(new OwnerTaken({ owner: "u-1" }));
+      expect(yield* load(l2)).toEqual(Option.none());
+      expect(yield* Testing.recorded).toEqual([]);
+    }).pipe(Effect.provide(withUniqueOwner({ [ownerKey]: ["owner"] }))),
+  );
+
+  it.effect("saves when no other instance holds the value", () =>
+    Effect.gen(function* () {
+      const created = yield* Transaction.atomically(
+        Aggregate.execute(SharedList, l2, new CreateList({ owner: "u-2" })),
+      );
+      const updated = yield* Transaction.atomically(
+        Aggregate.execute(SharedList, l1, new AddMember({ userId: "u-2" })),
+      );
+      expect([created.version, updated.version]).toEqual([0n, 1n]);
+    }).pipe(Effect.provide(withUniqueOwner({ [ownerKey]: ["owner"] }))),
+  );
+
+  it.effect("dies on a constraint the aggregate does not declare", () =>
+    Effect.gen(function* () {
+      const exit = yield* Transaction.atomically(
+        Aggregate.execute(SharedList, l2, new CreateList({ owner: "u-1" })),
+      ).pipe(Effect.exit);
+      expect(Exit.hasDies(exit)).toBe(true);
+      expect(yield* load(l2)).toEqual(Option.none());
+    }).pipe(Effect.provide(withUniqueOwner({ shared_list_other_key: ["owner"] }))),
+  );
+});
+
 describe("Transaction.atomically", () => {
   it.effect("rolls back every command of a batch when one is rejected", () =>
     Effect.gen(function* () {
@@ -187,5 +231,25 @@ describe("Testing.repository", () => {
       expect([a.version, b.version].toSorted((x, y) => Number(x - y))).toEqual([1n, 2n]);
       expect(Option.map(yield* load(l1), (s) => s.state.members.length)).toEqual(Option.some(3));
     }).pipe(Effect.provide(seeded)),
+  );
+
+  it.effect("fails ConstraintViolated when another instance holds a unique value", () =>
+    Effect.gen(function* () {
+      const repository = yield* SharedList.Repository;
+      const error = yield* Transaction.atomically(
+        repository.save({
+          id: l2,
+          expected: Option.none(),
+          state: { owner: "u-1", members: [] },
+        }),
+      ).pipe(Effect.flip);
+      expect(error).toMatchObject({
+        _tag: "ConstraintViolated",
+        aggregate: "SharedList",
+        id: "l-2",
+        constraint: ownerKey,
+        detail: Option.some("Key (owner) already exists."),
+      });
+    }).pipe(Effect.provide(withUniqueOwner({ [ownerKey]: ["owner"] }))),
   );
 });

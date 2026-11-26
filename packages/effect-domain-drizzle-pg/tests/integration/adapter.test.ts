@@ -54,6 +54,11 @@ class TooBig extends Schema.TaggedError<TooBig, { readonly brand: unique symbol 
   limit: Schema.Int,
 }) {}
 
+class Negative extends Schema.TaggedError<Negative, { readonly brand: unique symbol }>()(
+  "Negative",
+  { count: Schema.Int },
+) {}
+
 const LIMIT = 10;
 
 const Counter = Aggregate.make("Counter", {
@@ -70,6 +75,11 @@ const Counter = Aggregate.make("Counter", {
       : Effect.succeed(
           Decision.accept({ ...state, count: state.count + by }, [new Incremented({ by })]),
         ),
+  )
+  // The fixture's CHECK, not the handler, keeps the count from going below zero.
+  .onConstraint(
+    "counter_version_count_nonnegative",
+    (_violation, { state }) => new Negative({ count: state.count }),
   );
 
 // ── The backend ───────────────────────────────────────────────────────────
@@ -188,6 +198,18 @@ describe("execute", () => {
         yield* execute(new Open({ title: "Visitors" }));
         const exit = yield* Effect.exit(execute(new Increment({ by: LIMIT + 1 })));
         expect(Exit.findErrorOption(exit)).toEqual(Option.some(new TooBig({ limit: LIMIT })));
+        expect(Option.map(yield* load(), (loaded) => loaded.version)).toEqual(Option.some(0n));
+        expect(yield* readOutbox()).toHaveLength(1);
+      }),
+    );
+  });
+
+  it("fails with the rejection the aggregate declares for a broken constraint (AGG-003)", async () => {
+    await run(
+      Effect.gen(function* () {
+        yield* execute(new Open({ title: "Visitors" }));
+        const exit = yield* Effect.exit(execute(new Increment({ by: -1 })));
+        expect(Exit.findErrorOption(exit)).toEqual(Option.some(new Negative({ count: -1 })));
         expect(Option.map(yield* load(), (loaded) => loaded.version)).toEqual(Option.some(0n));
         expect(yield* readOutbox()).toHaveLength(1);
       }),

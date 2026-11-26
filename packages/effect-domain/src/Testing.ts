@@ -6,15 +6,18 @@
  * @since 0.1.0
  */
 import * as Context from "effect/Context";
+import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Eq from "effect/Equal";
 import * as HashMap from "effect/HashMap";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as R from "effect/Record";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import type { Aggregate, Tagged } from "./Aggregate.ts";
-import { VersionConflict } from "./Errors.ts";
+import { ConstraintViolated, VersionConflict } from "./Errors.ts";
 import { Outbox, type Entry } from "./Outbox.ts";
 import * as Repository from "./Repository.ts";
 import { InTransaction, Transaction } from "./Transaction.ts";
@@ -88,8 +91,26 @@ export const layer: Layer.Layer<Transaction | Outbox | MemoryBackend> = Layer.ef
 );
 
 /**
- * An in-memory repository for `aggregate`, keyed by the encoded id, with
- * optional instances already present (each at version `0n`).
+ * How {@link repository} seeds and constrains its instances.
+ *
+ * @category models
+ * @since 0.1.0
+ */
+export interface RepositoryOptions<Id, State> {
+  /** Instances already present, each at version `0n`. */
+  readonly given?: Iterable<readonly [Id, State]>;
+  /**
+   * Unique constraints to simulate, by constraint name: the state fields each
+   * covers. A save whose values for those fields equal another instance's
+   * fails `ConstraintViolated`, as a database's unique index would.
+   */
+  readonly unique?: R.ReadonlyRecord<string, ReadonlyArray<keyof State>>;
+}
+
+/**
+ * An in-memory repository for `aggregate`, keyed by the encoded id. It
+ * honours the `Repository` contract: `VersionConflict` for a moved version,
+ * and `ConstraintViolated` for a simulated unique constraint.
  *
  * @category layers
  * @since 0.1.0
@@ -103,7 +124,7 @@ export const repository = <
   Rejection,
 >(
   aggregate: Aggregate<Name, Id, State, Event, Command, Rejection>,
-  options: { readonly given?: Iterable<readonly [Id, State]> } = {},
+  options: RepositoryOptions<Id, State> = {},
 ): Layer.Layer<Repository.For<Name>, never, MemoryBackend> => {
   const encode = Schema.encodeSync(aggregate.id);
   const initial = HashMap.fromIterable(
@@ -121,6 +142,19 @@ export const repository = <
 
       const load = (id: Id) => Effect.map(Ref.get(rows), HashMap.get(encode(id)));
 
+      /** The first simulated unique constraint `state` shares with another instance. */
+      const violated = (key: string, state: State) =>
+        Effect.map(Ref.get(rows), (all) =>
+          Arr.findFirst(R.toEntries(options.unique ?? {}), ([, fields]) =>
+            HashMap.some(
+              all,
+              (other, otherKey) =>
+                otherKey !== key &&
+                Arr.every(fields, (field) => Eq.equals(other.state[field], state[field])),
+            ),
+          ),
+        );
+
       return aggregate.Repository.of({
         load,
         save: Effect.fn("Testing.repository.save")(function* ({ id, expected, state }) {
@@ -132,6 +166,17 @@ export const repository = <
           });
           if (!matches) {
             return yield* new VersionConflict({ aggregate: aggregate.name, id: key });
+          }
+          const constraint = yield* violated(key, state);
+          if (Option.isSome(constraint)) {
+            const [name, fields] = constraint.value;
+            return yield* new ConstraintViolated({
+              aggregate: aggregate.name,
+              id: key,
+              constraint: name,
+              table: Option.none(),
+              detail: Option.some(`Key (${fields.map(String).join(", ")}) already exists.`),
+            });
           }
           const version = Option.match(expected, {
             onNone: () => Repository.initialVersion,

@@ -60,3 +60,28 @@ export class TransientFailure extends Schema.TaggedError<
   message: Schema.String,
   cause: Schema.optional(Schema.Defect()),
 }) {}
+
+/**
+ * The write broke a constraint the backend enforces, other than the version
+ * key: a unique slug, a foreign key to a missing parent, a check. Adapters
+ * translate their driver's classified errors into this. `Aggregate.execute`
+ * turns it into the rejection the aggregate declares for `constraint` with
+ * `Aggregate.onConstraint`; an undeclared constraint is a defect.
+ *
+ * @category errors
+ * @since 0.1.0
+ */
+export class ConstraintViolated extends Schema.TaggedError<
+  ConstraintViolated,
+  { readonly brand: unique symbol }
+>()("ConstraintViolated", {
+  aggregate: Schema.String,
+  id: Schema.String,
+  /** The constraint's name, as the backend reports it. */
+  constraint: Schema.String,
+  /** The table the constraint is on, when the backend says. */
+  table: Schema.Option(Schema.String),
+  /** The backend's description of the offending values, when it gives one. */
+  detail: Schema.Option(Schema.String),
+  cause: Schema.optional(Schema.Defect()),
+}) {}

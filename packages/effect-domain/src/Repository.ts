@@ -7,7 +7,7 @@
  */
 import type * as Effect from "effect/Effect";
 import type * as Option from "effect/Option";
-import type { TransientFailure, VersionConflict } from "./Errors.ts";
+import type { ConstraintViolated, TransientFailure, VersionConflict } from "./Errors.ts";
 import type { InTransaction } from "./Transaction.ts";
 
 /**
@@ -58,7 +58,8 @@ export interface Save<out Id, out State> {
  * - `load` reads the current state and version, or `none`.
  * - `save` writes `state` as the next version, failing `VersionConflict`
  *   when the stored version is not `expected` (or, for a new instance, when
- *   one exists). It returns the version written.
+ *   one exists), and `ConstraintViolated` when the state breaks another
+ *   constraint the backend enforces. It returns the version written.
  *
  * Both run inside the caller's transaction; neither opens one.
  *
@@ -71,7 +72,11 @@ export interface Repository<in out Id, in out State> {
   ) => Effect.Effect<Option.Option<Loaded<State>>, TransientFailure, InTransaction>;
   readonly save: (
     write: Save<Id, State>,
-  ) => Effect.Effect<Version, VersionConflict | TransientFailure, InTransaction>;
+  ) => Effect.Effect<
+    Version,
+    VersionConflict | ConstraintViolated | TransientFailure,
+    InTransaction
+  >;
 }
 
 /**

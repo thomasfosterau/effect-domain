@@ -11,7 +11,17 @@
 import { dbColumn, defineTree } from "@thomasfosterau/effect-drizzle-ext/Annotation";
 import type { ColumnBuilders } from "@thomasfosterau/effect-drizzle-ext/Derive";
 import { makeTreeTables } from "@thomasfosterau/effect-drizzle-ext/VersionedChain";
-import { bigint, integer, jsonb, pgSchema, text, timestamp, unique } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  check,
+  integer,
+  jsonb,
+  pgSchema,
+  text,
+  timestamp,
+  unique,
+} from "drizzle-orm/pg-core";
 import * as Schema from "effect/Schema";
 
 /** The fixture's own Postgres schema, exported so drizzle-kit creates it. */
@@ -32,6 +42,12 @@ export const counterTables = makeTreeTables(counterTree, {
     text: (column: string) => text(column),
     integer: (column: string) => integer(column),
   } satisfies ColumnBuilders<"text" | "integer">,
+  levels: {
+    // A constraint the aggregate maps to its own rejection.
+    counter: {
+      extraConstraints: () => [check("counter_version_count_nonnegative", sql`"count" >= 0`)],
+    },
+  },
 });
 
 export const node = counterTables.root.identity;
