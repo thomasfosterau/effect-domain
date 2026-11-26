@@ -30,6 +30,7 @@ The language shared by effect-domain and the libraries it joins: an application'
 
 - An **Aggregate** covers one hierarchy of **Types**; each of its **Instances** has a **Concrete type** within it.
 - A **Type** has zero or more **Supertypes**; the **Ontology** is a directed acyclic graph, not a tree.
+- An **Instance** has at most one **Concrete type**; several types on one instance are expressed as a type with several **Supertypes**, never as multiple typing.
 - An **Entity** has at most one **Table encoding**, **Resource encoding** and **RDF encoding** each.
 - An **Encoding** is derived from its **Entity** by default and overridden only where the external form differs.
 
