@@ -83,8 +83,7 @@
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "@vitest/coverage-istanbul": "catalog:",
-    "effect": "catalog:",
-    "tsx": "catalog:"
+    "effect": "catalog:"
   },
   "peerDependencies": {
     "effect": "catalog:peers"

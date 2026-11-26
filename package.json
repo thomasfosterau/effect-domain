@@ -10,7 +10,7 @@
   "scripts": {
     "version": "changeset version && vp fmt && pnpm install --lockfile-only",
     "release": "pnpm -r --filter './packages/*' publish --access public --no-git-checks --ignore-scripts && changeset git-tag",
-    "prepare": "vp config && effect-tsgo patch --typescript --oxlint"
+    "prepare": "vp config && effect-tsgo patch --typescript --oxlint --tsrs"
   },
   "devDependencies": {
     "@changesets/changelog-github": "catalog:",
@@ -25,11 +25,5 @@
     "typescript": "catalog:",
     "vite-plus": "catalog:"
   },
-  "devEngines": {
-    "runtime": {
-      "name": "node",
-      "version": "lts"
-    }
-  },
-  "packageManager": "pnpm@11.18.0"
+  "packageManager": "pnpm@12.21.0"
 }

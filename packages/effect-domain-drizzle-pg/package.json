@@ -72,8 +72,7 @@
     "@vitest/coverage-istanbul": "catalog:",
     "drizzle-kit": "catalog:",
     "drizzle-orm": "catalog:",
-    "effect": "catalog:",
-    "tsx": "catalog:"
+    "effect": "catalog:"
   },
   "peerDependencies": {
     "@effect/sql-pg": "catalog:peers",

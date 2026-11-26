@@ -13,7 +13,7 @@ A pnpm workspace: the kernel (`packages/effect-domain`), its adapter packages as
 
 ## Toolchain
 
-[Vite+](https://viteplus.dev) (`vp`) manages Node, pnpm and the tools; use it rather than `npx` or bare `pnpm`. `vp install` installs dependencies and the git hooks (pre-commit runs `vp staged`, then `vp run fallow:audit`), and its `prepare` step patches the native `tsc` and oxlint with `@effect/tsgo`.
+[Vite+](https://viteplus.dev) (`vp`) manages Node, pnpm and the tools; use it rather than `npx` or bare `pnpm`. `vp install` installs dependencies and the git hooks (pre-commit runs `vp staged`, then `vp run fallow:audit`), and its `prepare` step patches the native `tsc`, oxlint and tsrs (Vite+'s type-aware lint backend) with `@effect/tsgo`.
 
 | Command | What it does |
 | --- | --- |
@@ -46,10 +46,12 @@ Run `vp run ci` (CI runs exactly that, on Node LTS and latest, with a PostgreSQL
 
 ## Dependencies
 
+Dependabot ([dependabot.yml](../.github/dependabot.yml)) opens `@thomasfosterau/*` updates daily and every other update weekly, on Wednesday morning Melbourne time: the named runtime sets (`effect` and the like) each in one PR, and every other development dependency in the single `toolchain` group. Security updates skip the schedule and open as soon as an advisory lands, one PR each. Vite+ selects Node.js from `.node-version` and pnpm from `packageManager`; pnpm's own switching is off (`runtimeOnFail` / `pmOnFail`), so one version of each is installed and used.
+
 Every external version lives in the `pnpm-workspace.yaml` catalog (`catalogMode: strict`); after editing it, run `vp install` and commit `pnpm-lock.yaml`. Dependabot groups the sets that must move together. By hand, on the matching PR:
 
 - The `vite` override in `pnpm-workspace.yaml` and the devcontainer image tag (both equal to `vite-plus`), and the npm aliases `typescript` and `@typescript/native`.
-- An `@effect/tsgo` whose `components` table covers the new oxlint and `@typescript/native`; `@vitest/coverage-istanbul` equal to vite-plus's `vitest`.
+- An `@effect/tsgo` whose `components` table covers the new oxlint, tsrs and `@typescript/native`; `@vitest/coverage-istanbul` equal to vite-plus's `vitest`.
 - `@effect/vitest` moves with `effect`.
 - `catalogs.peers`. The published `effect` peer is `^4.0.0` unless a dependency needs more; name the reason in the catalog comment.
 

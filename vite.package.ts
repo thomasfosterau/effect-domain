@@ -132,7 +132,7 @@ export const packageConfig = (dir: string, options: PackageOptions = {}) => {
         // rewrites no imports, and the name resolves through the package's
         // own `exports`, which point at `src/`.
         docgen: {
-          command: "docgen",
+          command: 'PATH="$(cd ../../scripts/bin && pwd):$PATH" docgen',
           dependsOn: ["build"],
           cache: false,
         },
