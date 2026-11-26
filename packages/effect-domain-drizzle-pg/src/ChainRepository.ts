@@ -13,7 +13,7 @@ import type {
   NodeNotFound,
   StaleVersion,
   VersionConflict as ChainVersionConflict,
-} from "@thomasfosterau/effect-drizzle-ext-pg/chain";
+} from "@thomasfosterau/effect-drizzle-ext-pg/Chain";
 import type { Aggregate, Tagged } from "@thomasfosterau/effect-domain/Aggregate";
 import { type TransientFailure, VersionConflict } from "@thomasfosterau/effect-domain/Errors";
 import type * as Repository from "@thomasfosterau/effect-domain/Repository";

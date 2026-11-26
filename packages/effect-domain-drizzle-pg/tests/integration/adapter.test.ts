@@ -7,12 +7,12 @@
  * @module packages/effect-domain-drizzle-pg/tests/integration/adapter
  */
 
-import { makePgDatabase } from "@thomasfosterau/effect-drizzle-ext-pg";
-import { makeVersionChain } from "@thomasfosterau/effect-drizzle-ext-pg/chain";
+import { makePgDatabase } from "@thomasfosterau/effect-drizzle-ext-pg/PgDatabase";
+import { makeVersionChain } from "@thomasfosterau/effect-drizzle-ext-pg/Chain";
 import {
   makeTestTransaction,
   testDatabaseLayer,
-} from "@thomasfosterau/effect-drizzle-ext-pg/testing";
+} from "@thomasfosterau/effect-drizzle-ext-pg/Testing";
 import { Aggregate, Decision, Transaction } from "@thomasfosterau/effect-domain";
 import * as Arr from "effect/Array";
 import * as Config from "effect/Config";

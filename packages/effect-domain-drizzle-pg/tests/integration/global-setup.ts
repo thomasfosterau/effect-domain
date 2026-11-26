@@ -8,7 +8,7 @@
  */
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { provisionTestDatabase } from "@thomasfosterau/effect-drizzle-ext-pg/testing";
+import { provisionTestDatabase } from "@thomasfosterau/effect-drizzle-ext-pg/Testing";
 import * as Exit from "effect/Exit";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Redacted from "effect/Redacted";

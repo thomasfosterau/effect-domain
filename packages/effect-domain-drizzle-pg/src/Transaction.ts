@@ -4,7 +4,7 @@
  *
  * @since 0.1.0
  */
-import { isRetryableTransactionFailure } from "@thomasfosterau/effect-drizzle-ext/errors";
+import { isRetryableTransactionFailure } from "@thomasfosterau/effect-drizzle-ext/Errors";
 import { TransientFailure } from "@thomasfosterau/effect-domain/Errors";
 import { InTransaction, Transaction } from "@thomasfosterau/effect-domain/Transaction";
 import type * as Context from "effect/Context";
@@ -98,7 +98,7 @@ export const fromDriverError = (cause: unknown): Effect.Effect<never, TransientF
  *
  * @example
  * ```ts skip-type-checking
- * import { makePgDatabase } from "@thomasfosterau/effect-drizzle-ext-pg";
+ * import { makePgDatabase } from "@thomasfosterau/effect-drizzle-ext-pg/PgDatabase";
  * import { Transaction } from "@thomasfosterau/effect-domain-drizzle-pg";
  *
  * const database = makePgDatabase({ relations, key: "Database" });
