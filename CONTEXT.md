@@ -19,6 +19,14 @@ The language shared by effect-domain and the libraries it joins: an application'
 - **Extent**: The instances of a type together with those of all its subtypes; what a type's collection lists. _Avoid_: Subtree, family
 - **Refinement**: An instance taking a subtype of its instance type while keeping its id and history; it never moves up or sideways. _Avoid_: Migration, cast, generalisation
 
+### Relationships
+
+- **Relationship**: A named, declared property linking an instance (its subject) to other instances, with a domain type, a range type and a cardinality. _Avoid_: Association, link, edge (outside legation), foreign key
+- **Domain** (of a relationship): The type whose extent may be a relationship's subject. _Avoid_: Source
+- **Range** (of a relationship): The type whose extent a relationship's targets must belong to. _Avoid_: Target type
+- **Inverse**: The same relationship read from its targets back to its subject; named, never stored. _Avoid_: Back-reference, reverse relation
+- **Reified relationship**: A relationship that has facts of its own (a start date, a role), modelled as an instance of its own type with relationships to each end. _Avoid_: Join table, through model, pivot
+
 ### Open data
 
 - **Declared field**: A field an instance has because its type declares it, typed and decided by commands. _Avoid_: Column, attribute
@@ -36,6 +44,7 @@ The language shared by effect-domain and the libraries it joins: an application'
 
 - An **Aggregate** covers one hierarchy of **Types**; each of its **Instances** has an **Instance type** within it.
 - A **Type** has zero or more **Supertypes**; the **Ontology** is a directed acyclic graph, not a tree.
+- A **Relationship** belongs to its subject: it is one of the subject's declared fields, holding target ids, and its **Inverse** is derived by each encoding.
 - An **Instance** has any number of **Open statements**, including **Asserted classes** that may contradict the **Ontology**.
 - An **Instance** has exactly one **Instance type**; several types on one instance are expressed as a type with several **Supertypes**, never as multiple typing.
 - An **Instance** is also an instance of every **Supertype** of its **Instance type**, so a supertype's address for it redirects to its **Instance type**'s.
