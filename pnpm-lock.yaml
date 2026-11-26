@@ -37,8 +37,8 @@ catalogs:
       specifier: ^0.7.0
       version: 0.7.0
     '@thomasfosterau/effect-drizzle-ext-pg':
-      specifier: ^0.7.0
-      version: 0.7.0
+      specifier: ^0.8.0
+      version: 0.8.0
     '@types/node':
       specifier: ^26.6.6
       version: 26.6.6
@@ -147,7 +147,7 @@ importers:
         version: 0.7.0(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.1.5(effect@4.1.5))(effect@4.1.5))(effect@4.1.5)
       '@thomasfosterau/effect-drizzle-ext-pg':
         specifier: 'catalog:'
-        version: 0.7.0(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@effect/sql-pg@4.1.5(effect@4.1.5))(drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.1.5(effect@4.1.5))(effect@4.1.5)))(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.1.5(effect@4.1.5))(effect@4.1.5))(effect@4.1.5)
+        version: 0.8.0(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@effect/sql-pg@4.1.5(effect@4.1.5))(drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.1.5(effect@4.1.5))(effect@4.1.5)))(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.1.5(effect@4.1.5))(effect@4.1.5))(effect@4.1.5)
     devDependencies:
       '@effect/docgen':
         specifier: 'catalog:'
@@ -193,7 +193,7 @@ importers:
         version: 4.1.5(effect@4.1.5)
       '@thomasfosterau/effect-drizzle-ext-pg':
         specifier: 'catalog:'
-        version: 0.7.0(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@effect/sql-pg@4.1.5(effect@4.1.5))(drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.1.5(effect@4.1.5))(effect@4.1.5)))(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.1.5(effect@4.1.5))(effect@4.1.5))(effect@4.1.5)
+        version: 0.8.0(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@effect/sql-pg@4.1.5(effect@4.1.5))(drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.1.5(effect@4.1.5))(effect@4.1.5)))(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.1.5(effect@4.1.5))(effect@4.1.5))(effect@4.1.5)
       drizzle-orm:
         specifier: 'catalog:'
         version: 1.0.0-rc.6(@effect/sql-pg@4.1.5(effect@4.1.5))(effect@4.1.5)
@@ -1103,8 +1103,8 @@ packages:
     peerDependencies:
       '@testing-library/dom': '>=7.21.4'
 
-  '@thomasfosterau/effect-drizzle-ext-pg@0.7.0':
-    resolution: {integrity: sha512-ga0k+9QOuhWYYSbj9bw0xILXf0lWKpk80njawTM4rVB4mhVXBcepl3IaaewnywTRepnVWIxG3d9+1X1HhX3Crg==}
+  '@thomasfosterau/effect-drizzle-ext-pg@0.8.0':
+    resolution: {integrity: sha512-zYFgGJ3b51b0Rcv4F0s234woaF6MNOApN7Zi+EE4DxVMGYsvxJ/6WjZKuHIdaU25sS9N84f3D3AIcYJ+i7/yMw==}
     engines: {node: '>=22.18'}
     peerDependencies:
       '@effect/sql-pg': ^4.0.0
@@ -1120,6 +1120,17 @@ packages:
 
   '@thomasfosterau/effect-drizzle-ext@0.7.0':
     resolution: {integrity: sha512-2pvq52acDgwsPZt55kIAskGSNuRsyrU6pcet+6/RtInineio2b4rt6/sspAjXeqhiWCfZob2JcQ6FTppIgxzfA==}
+    engines: {node: '>=22.18'}
+    peerDependencies:
+      '@thomasfosterau/effect-jsonapi': '>=0.16.0'
+      drizzle-orm: '>=1.0.0-rc.5'
+      effect: 4.1.5
+    peerDependenciesMeta:
+      '@thomasfosterau/effect-jsonapi':
+        optional: true
+
+  '@thomasfosterau/effect-drizzle-ext@0.8.0':
+    resolution: {integrity: sha512-WFBlSQWQOwoR6JPXurztLwq0rI0Hqqy4GgHL0DF/28pa3hu2iQ5O4fuMUM9ygXQKKfYqLKhCvJgFQ1mTh9O6Ag==}
     engines: {node: '>=22.18'}
     peerDependencies:
       '@thomasfosterau/effect-jsonapi': '>=0.16.0'
@@ -3080,10 +3091,10 @@ snapshots:
     dependencies:
       '@testing-library/dom': 10.4.2
 
-  '@thomasfosterau/effect-drizzle-ext-pg@0.7.0(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@effect/sql-pg@4.1.5(effect@4.1.5))(drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.1.5(effect@4.1.5))(effect@4.1.5)))(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.1.5(effect@4.1.5))(effect@4.1.5))(effect@4.1.5)':
+  '@thomasfosterau/effect-drizzle-ext-pg@0.8.0(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(@effect/sql-pg@4.1.5(effect@4.1.5))(drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.1.5(effect@4.1.5))(effect@4.1.5)))(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.1.5(effect@4.1.5))(effect@4.1.5))(effect@4.1.5)':
     dependencies:
       '@effect/sql-pg': 4.1.5(effect@4.1.5)
-      '@thomasfosterau/effect-drizzle-ext': 0.7.0(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.1.5(effect@4.1.5))(effect@4.1.5))(effect@4.1.5)
+      '@thomasfosterau/effect-drizzle-ext': 0.8.0(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.1.5(effect@4.1.5))(effect@4.1.5))(effect@4.1.5)
       drizzle-orm: 1.0.0-rc.6(@effect/sql-pg@4.1.5(effect@4.1.5))(effect@4.1.5)
       effect: 4.1.5
     optionalDependencies:
@@ -3095,6 +3106,16 @@ snapshots:
       - '@thomasfosterau/effect-parse'
 
   '@thomasfosterau/effect-drizzle-ext@0.7.0(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.1.5(effect@4.1.5))(effect@4.1.5))(effect@4.1.5)':
+    dependencies:
+      '@thomasfosterau/effect-ext': 0.3.1(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(effect@4.1.5)
+      drizzle-orm: 1.0.0-rc.6(@effect/sql-pg@4.1.5(effect@4.1.5))(effect@4.1.5)
+      effect: 4.1.5
+    transitivePeerDependencies:
+      - '@effect/platform-browser'
+      - '@effect/platform-node'
+      - '@thomasfosterau/effect-parse'
+
+  '@thomasfosterau/effect-drizzle-ext@0.8.0(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.1.5(effect@4.1.5))(effect@4.1.5))(effect@4.1.5)':
     dependencies:
       '@thomasfosterau/effect-ext': 0.3.1(@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1))(effect@4.1.5)
       drizzle-orm: 1.0.0-rc.6(@effect/sql-pg@4.1.5(effect@4.1.5))(effect@4.1.5)

@@ -25,7 +25,7 @@ catalog:
   drizzle-kit: 1.0.0-rc.6
   drizzle-orm: 1.0.0-rc.6
   "@thomasfosterau/effect-drizzle-ext": ^0.7.0
-  "@thomasfosterau/effect-drizzle-ext-pg": ^0.7.0
+  "@thomasfosterau/effect-drizzle-ext-pg": ^0.8.0
   fallow: 3.48.0
   # Only for @effect/docgen, which spawns it.
   tsx: ^4.23.13
