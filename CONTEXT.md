@@ -40,6 +40,13 @@ The language shared by effect-domain and the libraries it joins: an application'
 - **Resource encoding**: The encoding of an entity as a JSON:API resource: its type, attributes and relationships. _Avoid_: Resource model, API model
 - **RDF encoding**: The encoding of an entity as RDF: its types as classes and its fields as properties of one subject.
 
+### Reads
+
+- **Read**: A declared, persistence-neutral way to fetch instances of a type's extent: its parameters, result schema, computed fields and the `Query` it accepts. _Avoid_: Repository method, view, endpoint
+- **Read implementation**: The code that answers a **Read** for one backend (in memory, SQL, a legation replica); every one agrees with the in-memory implementation derived from the declaration. _Avoid_: Resolver, handler (outside HTTP)
+- **Computed field**: A field of a **Read**'s result defined by a pure function of the instance's state, never stored or decided. _Avoid_: Virtual column, derived attribute
+- **Query**: effect-ext's filter, sort and window as data (an `Expr` tree), which a **Read** accepts and each **Read implementation** compiles. _Avoid_: Criteria, predicate (outside legation)
+
 ## Relationships
 
 - An **Aggregate** covers one hierarchy of **Types**; each of its **Instances** has an **Instance type** within it.
@@ -50,6 +57,7 @@ The language shared by effect-domain and the libraries it joins: an application'
 - An **Instance** is also an instance of every **Supertype** of its **Instance type**, so a supertype's address for it redirects to its **Instance type**'s.
 - An **Entity** has at most one **Table encoding**, **Resource encoding** and **RDF encoding** each.
 - An **Encoding** is derived from its **Entity** by default and overridden only where the external form differs.
+- A **Read** on a **Type** is the composition of the **Reads** on its **Supertypes** with its own declared fields, keyed by id.
 
 ## Example dialogue
 
