@@ -8,4 +8,4 @@ We considered making every instance type its own consistency unit, with no aggre
 
 ## Consequences
 
-WEMI-style levels are separate instances linked by relationships (a performance realises a work), so by ADR-0005 the links are checked at commit and each level changes on its own.
+Each WEMI level, and each occurrent such as a performance, is its own aggregate, linked to the others by relationships (a performance realises a work) that ADR-0005 checks at commit; each changes on its own and conflicts only with edits to itself. A rule spanning instances becomes a relationship constraint, or a command on the instance that owns the limit. We considered one aggregate per work holding its whole tree, for richer invariants, and rejected it: every edit to any item would contend with every other edit to the work.
