@@ -45,7 +45,7 @@ The language shared by effect-domain and the libraries it joins: an application'
 - **Read**: A declared, persistence-neutral way to fetch instances of a type's extent: its parameters, result schema, computed fields and the `Query` it accepts. _Avoid_: Repository method, view, endpoint
 - **Read implementation**: The code that answers a **Read** for one backend (in memory, SQL, a legation replica); every one agrees with the in-memory implementation derived from the declaration. _Avoid_: Resolver, handler (outside HTTP)
 - **Computed field**: A field of a **Read**'s result defined by a pure function of the instance's state, never stored or decided. _Avoid_: Virtual column, derived attribute
-- **Query**: effect-ext's filter, sort and window as data (an `Expr` tree), which a **Read** accepts and each **Read implementation** compiles. _Avoid_: Criteria, predicate (outside legation)
+- **Query**: effect-ext's filter, sort and window as data (an `Expr` tree): the one filter language, which a **Read** accepts and each **Read implementation** compiles. _Avoid_: Criteria, filter grammar, predicate (outside legation)
 
 ## Relationships
 
@@ -71,3 +71,4 @@ The language shared by effect-domain and the libraries it joins: an application'
 - "at most one concrete type" was read as allowing an instance with only a general type. Resolved: every type is instantiable, so every instance has exactly one **Instance type**, however general.
 
 - "model" meant the `Resource.make` definition in the apps and the aggregate state in the kernel. Resolved: the **Entity** is the model; a resource is one of its **Encodings**.
+- "filter grammar" named both effect-jsonapi's `Filter.Ast` and legation's `Predicate`. Resolved: the domain's filter language is **Query**; both are translation targets for now and are expected to give way to it.
