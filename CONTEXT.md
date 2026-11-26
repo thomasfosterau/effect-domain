@@ -15,15 +15,14 @@ The language shared by effect-domain and the libraries it joins: an application'
 - **Ontology**: The application's declared hierarchy of types and the relationships between them: a well-defined subset, not free-form. _Avoid_: Schema, taxonomy
 - **Type**: A class of entities in the ontology, the same notion as an RDF class. _Avoid_: Kind, level, resource type
 - **Supertype**: A type another type specialises; a type may have several. _Avoid_: Parent level, base
-- **Abstract type**: A type with no instances of its own, only through its subtypes. _Avoid_: Marker
-- **Concrete type**: A type that instances can have. _Avoid_: Leaf
-- **Refinement**: An instance taking a subtype of its current type while keeping its id and history; it never moves up or sideways. _Avoid_: Migration, cast, generalisation
+- **Instance type**: The one most specific type an instance currently has; any type in the ontology can be one. _Avoid_: Concrete type, leaf, abstract type
+- **Refinement**: An instance taking a subtype of its instance type while keeping its id and history; it never moves up or sideways. _Avoid_: Migration, cast, generalisation
 
 ### Open data
 
 - **Declared field**: A field an instance has because its type declares it, typed and decided by commands. _Avoid_: Column, attribute
 - **Open statement**: A property and value attached to an instance beyond its declared fields, as imported (from Wikidata, say), carried but never interpreted by the domain. _Avoid_: Extra field, custom field, metadata
-- **Asserted class**: A class an imported source states an instance belongs to, kept as an open statement; never the instance's concrete type. _Avoid_: Secondary type
+- **Asserted class**: A class an imported source states an instance belongs to, kept as an open statement; never its instance type. _Avoid_: Secondary type
 
 ### Encodings
 
@@ -34,10 +33,11 @@ The language shared by effect-domain and the libraries it joins: an application'
 
 ## Relationships
 
-- An **Aggregate** covers one hierarchy of **Types**; each of its **Instances** has a **Concrete type** within it.
+- An **Aggregate** covers one hierarchy of **Types**; each of its **Instances** has an **Instance type** within it.
 - A **Type** has zero or more **Supertypes**; the **Ontology** is a directed acyclic graph, not a tree.
 - An **Instance** has any number of **Open statements**, including **Asserted classes** that may contradict the **Ontology**.
-- An **Instance** has at most one **Concrete type**; several types on one instance are expressed as a type with several **Supertypes**, never as multiple typing.
+- An **Instance** has exactly one **Instance type**; several types on one instance are expressed as a type with several **Supertypes**, never as multiple typing.
+- An **Instance** is also an instance of every **Supertype** of its **Instance type**, so a supertype's address for it redirects to its **Instance type**'s.
 - An **Entity** has at most one **Table encoding**, **Resource encoding** and **RDF encoding** each.
 - An **Encoding** is derived from its **Entity** by default and overridden only where the external form differs.
 
@@ -49,6 +49,7 @@ The language shared by effect-domain and the libraries it joins: an application'
 
 ## Flagged ambiguities
 
-- "level", "leaf" and "marker" (effect-drizzle-ext's tree) name the table encoding of **Supertype**, **Concrete type** and **Abstract type**. Resolved: the domain says type; the tree's words stay in the table encoding.
+- "level", "leaf" and "marker" (effect-drizzle-ext's tree) name the table encoding of **Type** and **Instance type**. Resolved: the domain says type; the tree's words stay in the table encoding, and there is no abstract type: every type can be an instance type.
+- "at most one concrete type" was read as allowing an instance with only a general type. Resolved: every type is instantiable, so every instance has exactly one **Instance type**, however general.
 
 - "model" meant the `Resource.make` definition in the apps and the aggregate state in the kernel. Resolved: the **Entity** is the model; a resource is one of its **Encodings**.
