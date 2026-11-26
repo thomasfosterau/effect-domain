@@ -34,6 +34,14 @@ The language shared by effect-domain and the libraries it joins: an application'
 - **Correspondence**: A declared link from an app's type, field or relationship to a term of a published ontology, with a strength: equivalent, narrower or close. _Avoid_: Mapping, alignment, sameAs
 - **Asserted class**: A class an imported source states an instance belongs to, kept as an open statement; never its instance type. _Avoid_: Secondary type
 
+### Traits and locales
+
+- **Trait**: A declaration of fields, relationships, commands and reads that a type includes, shipped by a library or an app; never a type, so it has no instances. _Avoid_: Mixin, capability, abstract type
+- **Translatable field**: A declared field held once per locale rather than once per instance. _Avoid_: Localised column, i18n field
+- **Shared field**: A declared field held once for every locale of an instance.
+- **Locale facet**: An instance's translatable fields in one locale, with that locale's lineage. _Avoid_: Translation row, locale level (outside the table encoding)
+- **Lineage**: The source locale, source version and method (human or machine) a locale facet records. _Avoid_: Provenance
+
 ### Encodings
 
 - **Encoding**: A mapping of an entity to and from one external form (a table row, a JSON:API resource object); never a second definition of the entity. _Avoid_: Model, schema (for the external form)
@@ -62,6 +70,8 @@ The language shared by effect-domain and the libraries it joins: an application'
 - An **Instance** is also an instance of every **Supertype** of its **Instance type**, so a supertype's address for it redirects to its **Instance type**'s.
 - An **Entity** has at most one **Table encoding**, **Resource encoding** and **RDF encoding** each.
 - An **Encoding** is derived from its **Entity** by default and overridden only where the external form differs.
+- A **Type** includes any number of **Traits**; a trait's commands join the type's own **Aggregate**.
+- An **Instance**'s **Locale facets** share its version: a write to any locale appends one version of the whole instance.
 - A **Read** on a **Type** is the composition of the **Reads** on its **Supertypes** with its own declared fields, keyed by id.
 
 ## Example dialogue
