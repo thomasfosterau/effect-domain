@@ -31,6 +31,7 @@ The language shared by effect-domain and the libraries it joins: an application'
 
 - **Declared field**: A field an instance has because its type declares it, typed and decided by commands. _Avoid_: Column, attribute
 - **Open statement**: A property and value attached to an instance beyond its declared fields, as imported (from Wikidata, say), carried but never interpreted by the domain. _Avoid_: Extra field, custom field, metadata
+- **Correspondence**: A declared link from an app's type, field or relationship to a term of a published ontology, with a strength: equivalent, narrower or close. _Avoid_: Mapping, alignment, sameAs
 - **Asserted class**: A class an imported source states an instance belongs to, kept as an open statement; never its instance type. _Avoid_: Secondary type
 
 ### Encodings
