@@ -11,11 +11,13 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
+import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Decision from "./Decision.ts";
 import {
   AggregateAlreadyExists,
   AggregateNotFound,
+  type ConstraintViolated,
   type TransientFailure,
   type VersionConflict,
 } from "./Errors.ts";
@@ -52,6 +54,29 @@ export type MessageSchema<T extends Tagged> = Schema.Codec<T, unknown>;
 export interface HandlerContext<out Id> {
   readonly id: Id;
 }
+
+/**
+ * What a constraint rejection receives beside the violation: the instance and
+ * the state whose save broke the constraint.
+ *
+ * @category models
+ * @since 0.1.0
+ */
+export interface ConstraintContext<out Id, out State> {
+  readonly id: Id;
+  readonly state: State;
+}
+
+/**
+ * Builds an aggregate's own rejection from a constraint violation.
+ *
+ * @category models
+ * @since 0.1.0
+ */
+export type ConstraintRejection<in Id, in State, out Rejection> = (
+  violation: ConstraintViolated,
+  context: ConstraintContext<Id, State>,
+) => Rejection;
 
 /** An `Unchanged` decision, carrying the instance it left as it was. */
 interface Kept<State> {
@@ -103,6 +128,8 @@ export interface Aggregate<
   readonly Repository: Context.Service<Repository.For<Name>, Repository.Repository<Id, State>>;
   /** The registered handlers, tried in order. */
   readonly handlers: ReadonlyArray<Handler<Id, State, Event, Rejection>>;
+  /** The declared constraint rejections, by constraint name. */
+  readonly constraints: R.ReadonlyRecord<string, ConstraintRejection<Id, State, Rejection>>;
 
   /**
    * Register a command that creates an instance. It fails
@@ -128,6 +155,18 @@ export interface Aggregate<
       context: HandlerContext<Id>,
     ) => Effect.Effect<Decision.Decision<State, Event>, R>,
   ): Aggregate<Name, Id, State, Event, Command | C, Rejection | R>;
+
+  /**
+   * Declare the rejection for a database constraint, named as the backend
+   * reports it. When a save fails `ConstraintViolated` for `constraint`,
+   * `execute` fails with what `reject` builds instead; a violation of an
+   * undeclared constraint is a defect. A later declaration for the same
+   * constraint replaces an earlier one.
+   */
+  onConstraint<R>(
+    constraint: string,
+    reject: ConstraintRejection<Id, State, R>,
+  ): Aggregate<Name, Id, State, Event, Command, Rejection | R>;
 }
 
 /**
@@ -140,7 +179,8 @@ export type CommandOf<A> =
   A extends Aggregate<infer _N, infer _I, infer _S, infer _E, infer C, infer _R> ? C : never;
 
 /**
- * The rejections an aggregate's handlers can fail with.
+ * The rejections an aggregate's handlers and constraint declarations can fail
+ * with.
  *
  * @category type-level
  * @since 0.1.0
@@ -162,10 +202,12 @@ const build = <
   >,
   commands: ReadonlyArray<Schema.Top>,
   handlers: ReadonlyArray<Handler<Id, State, Event, Rejection>>,
+  constraints: R.ReadonlyRecord<string, ConstraintRejection<Id, State, Rejection>>,
 ): Aggregate<Name, Id, State, Event, Command, Rejection> => ({
   ...definition,
   commands,
   handlers,
+  constraints,
   creates: (command, decide) => {
     const is = Schema.is(command);
     const handler: Handler<
@@ -181,7 +223,7 @@ const build = <
               : decide(input, { id }),
           )
         : Option.none();
-    return build(definition, [...commands, command], [...handlers, handler]);
+    return build(definition, [...commands, command], [...handlers, handler], constraints);
   },
   handles: (command, decide) => {
     const is = Schema.is(command);
@@ -204,8 +246,13 @@ const build = <
             }),
           )
         : Option.none();
-    return build(definition, [...commands, command], [...handlers, handler]);
+    return build(definition, [...commands, command], [...handlers, handler], constraints);
   },
+  onConstraint: <Rejects>(constraint: string, reject: ConstraintRejection<Id, State, Rejects>) =>
+    build<Name, Id, State, Event, Command, Rejection | Rejects>(definition, commands, handlers, {
+      ...constraints,
+      [constraint]: reject,
+    }),
 });
 
 /**
@@ -260,6 +307,7 @@ export const make = <
     },
     [],
     [],
+    {},
   );
 
 /**
@@ -281,7 +329,9 @@ export interface Executed<out Id, out State, out Event> {
  * load the instance, decide, save at the expected version, and record the
  * events in the outbox (`AGG-001`, `AGG-002`). A rejection, a `VersionConflict` or a backend failure
  * fails the effect, and the enclosing `Transaction.atomically` rolls back
- * everything in it.
+ * everything in it. A save that breaks a constraint fails with the rejection
+ * declared for it by {@link Aggregate.onConstraint} (`AGG-003`), and dies
+ * when none is.
  *
  * @example
  * ```ts
@@ -345,11 +395,20 @@ export const execute = <
       const { state, version } = decision.loaded;
       return { id, state, version, events: [] };
     }
-    const version = yield* repository.save({
-      id,
-      expected: Option.map(current, (loaded) => loaded.version),
-      state: decision.state,
-    });
+    const version = yield* repository
+      .save({
+        id,
+        expected: Option.map(current, (loaded) => loaded.version),
+        state: decision.state,
+      })
+      .pipe(
+        Effect.catchTag("ConstraintViolated", (violation) =>
+          Option.match(R.get(aggregate.constraints, violation.constraint), {
+            onNone: () => Effect.die(violation),
+            onSome: (reject) => Effect.fail(reject(violation, { id, state: decision.state })),
+          }),
+        ),
+      );
     if (Arr.isReadonlyArrayNonEmpty(decision.events)) {
       const outbox = yield* Outbox;
       const events = yield* encodeEvents(aggregate.events, decision.events);

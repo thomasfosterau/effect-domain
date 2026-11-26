@@ -1,0 +1,36 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "241688e1-e17f-4666-a0bd-7feb5645e9ee",
+  "prevIds": ["abed84f6-752a-43a7-892b-476b838bbdf3"],
+  "footprints": [
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "domain", "counter_version"],
+      "writes": [
+        "s|ck|domain.counter_version.counter_version_count_nonnegative",
+        "n|ck|domain.counter_version.counter_version_count_nonnegative",
+        "e|ck|domain.counter_version.counter_version_count_nonnegative",
+        "n|con|domain.counter_version.counter_version_count_nonnegative"
+      ],
+      "reads": [
+        "n|tbl|domain.counter_version",
+        "n|sch|domain",
+        "n|col|domain.counter_version.count"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "domain",
+        "table": "counter_version",
+        "name": "counter_version_count_nonnegative",
+        "value": "\"count\" >= 0",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

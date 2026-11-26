@@ -50,6 +50,16 @@ export class AlreadyMember extends Schema.TaggedError<
   userId: Schema.String,
 }) {}
 
+/** Each owner has one list, which the database enforces with a unique index. */
+export class OwnerTaken extends Schema.TaggedError<OwnerTaken, { readonly brand: unique symbol }>()(
+  "OwnerTaken",
+  {
+    owner: Schema.String,
+  },
+) {}
+
+export const ownerKey = "shared_list_owner_key";
+
 export const ListState = Schema.Struct({
   owner: Schema.String,
   members: Schema.Array(Schema.String),
@@ -81,4 +91,5 @@ export const SharedList = Aggregate.make("SharedList", {
         ? Decision.unchanged
         : Decision.accept({ ...state, members: [...state.members, userId] }),
     ),
-  );
+  )
+  .onConstraint(ownerKey, (_violation, { state }) => new OwnerTaken({ owner: state.owner }));

@@ -12,12 +12,12 @@ Its model of commands, events, rejections and pure `decide` functions follows [A
 | Import | What it is |
 | --- | --- |
 | `@thomasfosterau/effect-domain` | Every module below except `Testing`, as a namespace. |
-| `./Aggregate` | `make`, `.creates`, `.handles`, `execute`. |
+| `./Aggregate` | `make`, `.creates`, `.handles`, `.onConstraint`, `execute`. |
 | `./Decision` | `accept`, `unchanged`: what a handler returns. |
 | `./Transaction` | The `Transaction` port, `atomically` and the `InTransaction` marker. |
 | `./Repository` | The repository port and `Version`. |
 | `./Outbox` | The outbox port and its `Entry`. |
-| `./Errors` | `AggregateNotFound`, `AggregateAlreadyExists`, `VersionConflict`, `TransientFailure`. |
+| `./Errors` | `AggregateNotFound`, `AggregateAlreadyExists`, `VersionConflict`, `ConstraintViolated`, `TransientFailure`. |
 | `./Testing` | An in-memory backend for every port. |
 
 The [guide](../../docs/README.md) explains the model and each port's contract.

@@ -14,12 +14,18 @@ import type {
   StaleVersion,
   VersionConflict as ChainVersionConflict,
 } from "@thomasfosterau/effect-drizzle-ext-pg/Chain";
+import { type ClassifiedError, classifyError } from "@thomasfosterau/effect-drizzle-ext/Errors";
 import type { Aggregate, Tagged } from "@thomasfosterau/effect-domain/Aggregate";
-import { type TransientFailure, VersionConflict } from "@thomasfosterau/effect-domain/Errors";
+import {
+  ConstraintViolated,
+  type TransientFailure,
+  VersionConflict,
+} from "@thomasfosterau/effect-domain/Errors";
 import type * as Repository from "@thomasfosterau/effect-domain/Repository";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
@@ -33,6 +39,24 @@ const isChainConflict = (error: unknown): error is ChainConflict =>
   P.isTagged(error, "NodeNotFound") ||
   P.isTagged(error, "StaleVersion") ||
   P.isTagged(error, "VersionConflict");
+
+/** What a classified violation says about the constraint it broke; a NOT NULL names none. */
+interface ViolationFacts {
+  readonly constraint: Option.Option<string>;
+  readonly table: Option.Option<string>;
+  readonly detail: Option.Option<string>;
+}
+
+const factsOf: (error: ClassifiedError) => Option.Option<ViolationFacts> =
+  Match.type<ClassifiedError>().pipe(
+    Match.tag("UniqueViolation", "ForeignKeyViolation", ({ constraint, table, detail }) =>
+      Option.some({ constraint, table, detail }),
+    ),
+    Match.tag("CheckViolation", "ExclusionViolation", ({ constraint, table }) =>
+      Option.some({ constraint, table, detail: Option.none() }),
+    ),
+    Match.orElse(() => Option.none()),
+  );
 
 /**
  * How {@link layer} maps between an aggregate's state and the leaf's columns.
@@ -66,6 +90,9 @@ export interface Options<Id, State, S, C, P, IE, VE, E, I, KL, KP, ST> {
  *   one, it appends the next version only if the head is still the expected
  *   one. A taken id, a moved head or a concurrent writer's collision on the
  *   chain's `(id, version)` key all fail `VersionConflict` (`AGG-001`).
+ * - A save that breaks another named unique, foreign key, check or exclusion
+ *   constraint fails `ConstraintViolated` with the constraint's name, table
+ *   and detail (`AGG-003`).
  * - A driver failure is `TransientFailure` when a retry may succeed, and a
  *   defect otherwise. Every operation requires `InTransaction` and runs on the
  *   open `CurrentTransaction`; called outside one, it dies.
@@ -102,6 +129,30 @@ export const layer = <
   const encode = Schema.encodeSync(aggregate.id);
   const conflict = (id: Id) => new VersionConflict({ aggregate: aggregate.name, id: encode(id) });
 
+  /** A write's driver failure: a named constraint violation, or whatever `fromDriverError` makes of it. */
+  const fromWriteError = (
+    id: Id,
+    error: E,
+  ): Effect.Effect<never, ConstraintViolated | TransientFailure> =>
+    classifyError(error).pipe(
+      Option.flatMap(factsOf),
+      Option.flatMap(({ constraint, table, detail }) =>
+        Option.map(
+          constraint,
+          (name) =>
+            new ConstraintViolated({
+              aggregate: aggregate.name,
+              id: encode(id),
+              constraint: name,
+              table,
+              detail,
+              cause: error,
+            }),
+        ),
+      ),
+      Option.match({ onNone: () => fromDriverError(error), onSome: Effect.fail }),
+    );
+
   /** Runs a chain operation on the open transaction. */
   const onTransaction = <A, E2>(operation: Effect.Effect<A, E2, I>) =>
     Effect.flatMap(currentTransaction(CurrentTransaction, `${aggregate.name} repository`), (open) =>
@@ -134,8 +185,9 @@ export const layer = <
       onSome: (expectedVersion) => chain.update({ id: key, patch: row, actor, expectedVersion }),
     });
     const written = yield* onTransaction(write).pipe(
-      Effect.catch((error): Effect.Effect<never, VersionConflict | TransientFailure> =>
-        isChainConflict(error) ? Effect.fail(conflict(id)) : fromDriverError(error),
+      Effect.catch(
+        (error): Effect.Effect<never, VersionConflict | ConstraintViolated | TransientFailure> =>
+          isChainConflict(error) ? Effect.fail(conflict(id)) : fromWriteError(id, error),
       ),
     );
     return written.version;

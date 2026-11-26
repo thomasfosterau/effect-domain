@@ -15,6 +15,12 @@ import {
   VersionConflict as ChainVersionConflict,
   type LeafChain,
 } from "@thomasfosterau/effect-drizzle-ext-pg/Chain";
+import {
+  CheckViolation,
+  ForeignKeyViolation,
+  NotNullViolation,
+  UniqueViolation,
+} from "@thomasfosterau/effect-drizzle-ext/Errors";
 import { Aggregate, Decision, Transaction } from "@thomasfosterau/effect-domain";
 import { Outbox as OutboxPort } from "@thomasfosterau/effect-domain/Outbox";
 import * as Arr from "effect/Array";
@@ -74,7 +80,16 @@ interface Row {
 
 type Action = "create" | "update" | "delete";
 
-type Failure = NodeAlreadyExists | NodeNotFound | StaleVersion | ChainVersionConflict | SqlError;
+type Failure =
+  | NodeAlreadyExists
+  | NodeNotFound
+  | StaleVersion
+  | ChainVersionConflict
+  | SqlError
+  | UniqueViolation
+  | ForeignKeyViolation
+  | NotNullViolation
+  | CheckViolation;
 
 type Versions = ReadonlyArray<{ readonly action: Action; readonly state: Row }>;
 
@@ -180,6 +195,10 @@ class Opened extends Schema.TaggedClass<Opened, { readonly brand: unique symbol 
 class Open extends Schema.TaggedClass<Open, { readonly brand: unique symbol }>()("Open", {
   title: Schema.String,
 }) {}
+class TitleTaken extends Schema.TaggedError<TitleTaken, { readonly brand: unique symbol }>()(
+  "TitleTaken",
+  { title: Schema.String },
+) {}
 class Bump extends Schema.TaggedClass<Bump, { readonly brand: unique symbol }>()("Bump", {}) {}
 
 const Counter = Aggregate.make("Counter", {
@@ -190,7 +209,11 @@ const Counter = Aggregate.make("Counter", {
   .creates(Open, ({ title }) =>
     Effect.succeed(Decision.accept({ title, count: 0 }, [new Opened({ title })])),
   )
-  .handles(Bump, (state) => Effect.succeed(Decision.accept({ ...state, count: state.count + 1 })));
+  .handles(Bump, (state) => Effect.succeed(Decision.accept({ ...state, count: state.count + 1 })))
+  .onConstraint(
+    "counter_title_key",
+    (_violation, { state }) => new TitleTaken({ title: state.title }),
+  );
 
 const ID = CounterId.make("c-1");
 
@@ -316,6 +339,94 @@ describe("ChainRepository.layer", () => {
       expect(yield* tagOf(run(execute(new Open({ title: "a" }))))).toEqual(
         Option.some("TransientFailure"),
       );
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("maps a declared constraint's violation to the aggregate's rejection", () =>
+    Effect.gen(function* () {
+      const { run, fail } = yield* setup();
+      yield* fail(
+        new UniqueViolation({
+          constraint: Option.some("counter_title_key"),
+          table: Option.some("counter_version"),
+          detail: Option.some("Key (title)=(a) already exists."),
+          cause: "23505",
+        }),
+      );
+      const exit = yield* Effect.exit(run(execute(new Open({ title: "a" }))));
+      expect(Exit.findErrorOption(exit)).toEqual(Option.some(new TitleTaken({ title: "a" })));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("maps a named foreign key or check violation to ConstraintViolated", () =>
+    Effect.gen(function* () {
+      const { run, fail } = yield* setup();
+      const save = run(
+        Transaction.atomically(
+          Counter.Repository.use((repository) =>
+            repository.save({ id: ID, expected: Option.none(), state: { title: "a", count: 0 } }),
+          ),
+        ),
+      );
+      const violations = yield* Effect.forEach(
+        [
+          new ForeignKeyViolation({
+            constraint: Option.some("counter_parent_fk"),
+            table: Option.some("counter"),
+            detail: Option.some("Key (parent)=(p) is not present."),
+            cause: "23503",
+          }),
+          new CheckViolation({
+            constraint: Option.some("counter_count_check"),
+            table: Option.some("counter_version"),
+            cause: "23514",
+          }),
+        ],
+        (failure) => Effect.andThen(fail(failure), Effect.flip(save)),
+        { concurrency: 1 },
+      );
+      expect(violations).toMatchObject([
+        {
+          _tag: "ConstraintViolated",
+          aggregate: "Counter",
+          id: "c-1",
+          constraint: "counter_parent_fk",
+          table: Option.some("counter"),
+          detail: Option.some("Key (parent)=(p) is not present."),
+        },
+        {
+          _tag: "ConstraintViolated",
+          constraint: "counter_count_check",
+          table: Option.some("counter_version"),
+          detail: Option.none(),
+        },
+      ]);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("dies on an undeclared, unnamed or NOT NULL violation", () =>
+    Effect.gen(function* () {
+      const { run, fail } = yield* setup();
+      const exits = yield* Effect.forEach(
+        [
+          new UniqueViolation({
+            constraint: Option.some("counter_other_key"),
+            table: Option.none(),
+            detail: Option.none(),
+            cause: "23505",
+          }),
+          new CheckViolation({ constraint: Option.none(), table: Option.none(), cause: "23514" }),
+          new NotNullViolation({
+            column: Option.some("title"),
+            table: Option.none(),
+            cause: "23502",
+          }),
+        ],
+        (failure) =>
+          Effect.andThen(fail(failure), Effect.exit(run(execute(new Open({ title: "a" }))))),
+        { concurrency: 1 },
+      );
+      expect(exits.map(Exit.hasDies)).toEqual([true, true, true]);
     }).pipe(Effect.scoped),
   );
 
