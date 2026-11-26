@@ -48,7 +48,7 @@ Run `vp run ci` (CI runs exactly that, on Node LTS and latest, with a PostgreSQL
 
 Every external version lives in the `pnpm-workspace.yaml` catalog (`catalogMode: strict`); after editing it, run `vp install` and commit `pnpm-lock.yaml`. Dependabot groups the sets that must move together. By hand, on the matching PR:
 
-- The npm aliases `vite` (equal to `vite-plus`), `typescript` and `@typescript/native`, and the devcontainer image tag (equal to `vite-plus`).
+- The `vite` override in `pnpm-workspace.yaml` and the devcontainer image tag (both equal to `vite-plus`), and the npm aliases `typescript` and `@typescript/native`.
 - An `@effect/tsgo` whose `components` table covers the new oxlint and `@typescript/native`; `@vitest/coverage-istanbul` equal to vite-plus's `vitest`.
 - `@effect/vitest` moves with `effect`.
 - `catalogs.peers`. The published `effect` peer is `^4.0.0` unless a dependency needs more; name the reason in the catalog comment.
