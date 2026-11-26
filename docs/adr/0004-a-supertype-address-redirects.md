@@ -5,3 +5,7 @@ A JSON:API resource lives at `/<type>/<id>`, and an instance is an instance of e
 ## Considered Options
 
 - **Serve the instance at every supertype's address.** One round trip fewer, but each instance has many URLs, which splits HTTP caches and makes `links.self` disagree with the URL requested.
+
+## Consequences
+
+A type's collection is its extent, a tagged union: `GET /agents` lists every agent, person and organization, each resource object under its own instance type with that type's full attributes. Filters and sorts on it may use only fields declared on the type or its supertypes. `POST /agents` with `"type": "people"` creates a person; a type outside the extent is a 409. A legation collection for a type and a relationship whose target is a type range over its extent in the same way. The redirect is `308 Permanent Redirect`.

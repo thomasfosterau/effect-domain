@@ -16,6 +16,7 @@ The language shared by effect-domain and the libraries it joins: an application'
 - **Type**: A class of entities in the ontology, the same notion as an RDF class. _Avoid_: Kind, level, resource type
 - **Supertype**: A type another type specialises; a type may have several. _Avoid_: Parent level, base
 - **Instance type**: The one most specific type an instance currently has; any type in the ontology can be one. _Avoid_: Concrete type, leaf, abstract type
+- **Extent**: The instances of a type together with those of all its subtypes; what a type's collection lists. _Avoid_: Subtree, family
 - **Refinement**: An instance taking a subtype of its instance type while keeping its id and history; it never moves up or sideways. _Avoid_: Migration, cast, generalisation
 
 ### Open data
