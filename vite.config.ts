@@ -105,14 +105,18 @@ export default defineConfig({
         },
       },
     ],
-    // Type-aware linting through oxlint-tsgolint (bundled with Vite+, patched
-    // by `effect-tsgo patch --oxlint`). The `check` tasks (native,
-    // Effect-patched tsc) stay the type gate of record. Each package's
-    // `tsconfig.json` covers `src/` and `tests/`, and the package names
-    // resolve through `exports` to `src/`, so no build is needed first.
+    // Type-aware linting through tsrs (bundled with Vite+, patched by
+    // `effect-tsgo patch --tsrs`): `typeAware` turns on the rules that need
+    // type information. `typeCheck` stays off: tsrs reports the Effect
+    // plugin's warnings (`unstableApiUsage`, `asyncFunction`, ...) as errors,
+    // bypassing their configured severity. The `check` tasks (native,
+    // Effect-patched tsc) are the type gate and report those diagnostics at
+    // their configured severity. Each package's `tsconfig.json` covers `src/`
+    // and `tests/`, and the package names resolve through `exports` to `src/`,
+    // so no build is needed first.
     options: {
       typeAware: true,
-      typeCheck: true,
+      typeCheck: false,
     },
     jsPlugins: [
       {
