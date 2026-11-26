@@ -47,6 +47,10 @@ The language shared by effect-domain and the libraries it joins: an application'
 - **Computed field**: A field of a **Read**'s result defined by a pure function of the instance's state, never stored or decided. _Avoid_: Virtual column, derived attribute
 - **Query**: effect-ext's filter, sort and window as data (an `Expr` tree): the one filter language, which a **Read** accepts and each **Read implementation** compiles. _Avoid_: Criteria, filter grammar, predicate (outside legation)
 
+### Enhancement
+
+- **Enhancement tier**: How far an app is enhanced beyond plain REST, set once for the whole app: REST, cached, live or offline-first. _Avoid_: Mode, level, sync tier
+
 ## Relationships
 
 - An **Aggregate** covers one hierarchy of **Types**; each of its **Instances** has an **Instance type** within it.
