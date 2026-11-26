@@ -32,10 +32,8 @@ catalog:
   # TS6 for JS-API consumers (docgen, editors); `@typescript/native` is TS7.
   typescript: "npm:@typescript/typescript6@6.0.2"
   "@typescript/native": "npm:typescript@7.0.2"
-  # `vite`, `vitest` and the devcontainer image tag follow vite-plus.
+  # The devcontainer image tag follows vite-plus, which pins its own `vite` and `vitest`.
   vite-plus: 1.6.0
-  vite: npm:@voidzero-dev/vite-plus-core@1.6.0
-  vitest: 5.1.0
 
 # Published peer ranges (the adapters peer on the kernel with `workspace:^`).
 catalogs:
@@ -44,10 +42,12 @@ catalogs:
     "@effect/sql-pg": ^4.0.0
     drizzle-orm: ">=1.0.0-rc.5"
 
+# `effect` stays a singleton (`@effect/docgen` depends on it rather than peering).
+# `vite` is vite-plus's core everywhere, else vitest's peer pulls in upstream vite;
+# it has no catalog entry because nothing depends on it directly, so it moves by hand with vite-plus.
 overrides:
   effect: "catalog:"
-  vite: "catalog:"
-  vitest: "catalog:"
+  vite: npm:@voidzero-dev/vite-plus-core@1.6.0
 nodeLinker: hoisted
 allowBuilds:
   esbuild: true
