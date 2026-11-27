@@ -14,6 +14,7 @@ import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Correspondence from "./Correspondence.ts";
 import { DeclarationError, InvalidRefinement } from "./Errors.ts";
+import * as FieldRole from "./FieldRole.ts";
 import * as OpenStatement from "./OpenStatement.ts";
 
 /**
@@ -192,7 +193,9 @@ const checkCorrespondences = (
  * inherited one (a compile error otherwise), and replaces it. Throws
  * `DeclarationError` when a supertype already descends from a type of this
  * name (a cycle), or when two supertypes declare one field with different
- * schemas and this type does not declare it itself (`TYPE-002`).
+ * schemas and this type does not declare it itself (`TYPE-002`), or when a
+ * field it declares again drops a field role the inherited one carries
+ * (`FIELD-004`).
  *
  * `correspondences` link the type to published classes (`Correspondence`);
  * its fields carry theirs as annotations (`Correspondence.annotate`). A
@@ -283,6 +286,18 @@ export function make(
       ({ field, schema }) => [field, schema] as const,
     ),
   );
+  const dropped = Arr.findFirst(R.toEntries(declared), ([field, schema]) =>
+    Option.flatMap(R.get(inherited, field), (from) =>
+      Arr.findFirst(FieldRole.rolesOf(from), (role) => !FieldRole.has(schema, role)),
+    ).pipe(Option.map((role) => [field, role] as const)),
+  );
+  if (Option.isSome(dropped)) {
+    const [field, role] = dropped.value;
+    throw new DeclarationError({
+      type: name,
+      message: `${name} redeclares ${field} without the ${role} role it inherits`,
+    });
+  }
   const fields: Schema.Struct.Fields = { ...inherited, ...declared };
   const schema = Schema.Struct(fields);
   return {

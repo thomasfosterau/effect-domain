@@ -24,6 +24,11 @@ export * as Errors from "./Errors.ts";
 /**
  * @since 0.1.0
  */
+export * as FieldRole from "./FieldRole.ts";
+
+/**
+ * @since 0.1.0
+ */
 export * as Outbox from "./Outbox.ts";
 
 /**

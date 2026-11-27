@@ -88,7 +88,8 @@ export class ConstraintViolated extends Schema.TaggedError<
 
 /**
  * A type, ontology or aggregate declaration is malformed: a supertype cycle, a
- * field two supertypes declare with different schemas, a duplicate type name,
+ * field two supertypes declare with different schemas, a field redeclared
+ * without a role it inherits, a duplicate type name,
  * a supertype missing from the ontology, a malformed correspondence
  * (`TYPE-003`), a type reaching two aggregate roots without being assigned to
  * one, or a command declared on a type outside its aggregate. Thrown when the
@@ -133,4 +134,22 @@ export class CommandNotApplicable extends Schema.TaggedError<
   command: Schema.String,
   /** The instance's instance type. */
   type: Schema.String,
+}) {}
+
+/**
+ * A command input or payload broke a field role (`FIELD-001`, `FIELD-002`): it
+ * carried a kernel-managed field, or changed a write-once one after create.
+ * Raised as the handler's rejection, so the command writes nothing.
+ *
+ * @category errors
+ * @since 0.1.0
+ */
+export class FieldRoleViolated extends Schema.TaggedError<
+  FieldRoleViolated,
+  { readonly brand: unique symbol }
+>()("FieldRoleViolated", {
+  type: Schema.String,
+  field: Schema.String,
+  role: Schema.Literals(["managed", "sensitive", "writeOnce"]),
+  message: Schema.String,
 }) {}
