@@ -378,3 +378,30 @@ export function refine(
     Effect.map((refined) => ({ type: to.name, fields: refined, statements: instance.statements })),
   );
 }
+
+/**
+ * `instance` with some of its declared fields replaced, keeping its instance
+ * type, so a handler declared on a supertype can change an inherited field
+ * of any instance in its extent. The values are taken as already valid, as
+ * {@link of}'s are.
+ *
+ * @example
+ * ```ts
+ * import { Type } from "@thomasfosterau/effect-domain"
+ * import * as Schema from "effect/Schema"
+ * import { deepStrictEqual } from "node:assert"
+ *
+ * const Work = Type.make("Work", { fields: { title: Schema.String } })
+ * const Book = Type.make("Book", { supertypes: [Work], fields: { isbn: Schema.String } })
+ *
+ * const emma = Type.of(Book, { title: "Emma", isbn: "1" })
+ * deepStrictEqual(Type.patch(emma, { title: "Persuasion" }).fields, { title: "Persuasion", isbn: "1" })
+ * ```
+ *
+ * @category constructors
+ * @since 0.1.0
+ */
+export const patch = <I extends Instance<Any>>(instance: I, fields: Partial<I["fields"]>): I => ({
+  ...instance,
+  fields: { ...instance.fields, ...fields },
+});

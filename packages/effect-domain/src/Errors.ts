@@ -87,11 +87,12 @@ export class ConstraintViolated extends Schema.TaggedError<
 }) {}
 
 /**
- * A type or ontology declaration is malformed: a supertype cycle, a field two
- * supertypes declare with different schemas, a duplicate type name, a
- * supertype missing from the ontology, or a malformed correspondence
- * (`TYPE-003`). Thrown when the declaration is built,
- * at module load, since no Effect runtime exists yet.
+ * A type, ontology or aggregate declaration is malformed: a supertype cycle, a
+ * field two supertypes declare with different schemas, a duplicate type name,
+ * a supertype missing from the ontology, a malformed correspondence
+ * (`TYPE-003`), a type reaching two aggregate roots without being assigned to
+ * one, or a command declared on a type outside its aggregate. Thrown when the
+ * declaration is built, at module load, since no Effect runtime exists yet.
  *
  * @category errors
  * @since 0.1.0
@@ -113,3 +114,23 @@ export class InvalidRefinement extends Schema.TaggedError<
   InvalidRefinement,
   { readonly brand: unique symbol }
 >()("InvalidRefinement", { from: Schema.String, to: Schema.String, message: Schema.String }) {}
+
+/**
+ * A command reached an instance whose instance type is outside the extent of
+ * every type that declares a handler for it: a command declared on `Book`
+ * sent to an instance that is only a `Work`. Nothing is written.
+ *
+ * @category errors
+ * @since 0.1.0
+ */
+export class CommandNotApplicable extends Schema.TaggedError<
+  CommandNotApplicable,
+  { readonly brand: unique symbol }
+>()("CommandNotApplicable", {
+  aggregate: Schema.String,
+  id: Schema.String,
+  /** The command's tag. */
+  command: Schema.String,
+  /** The instance's instance type. */
+  type: Schema.String,
+}) {}

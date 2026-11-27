@@ -9,6 +9,7 @@ The language shared by effect-domain and the libraries it joins: an application'
 - **Entity**: The canonical in-memory representation of one domain thing, as the program works with it: an id and a state schema, free of any storage or wire concern. _Avoid_: Model, resource, row, record
 - **Aggregate**: One consistency unit: a type hierarchy's entities plus the commands that change them, one instance per id for its whole life. _Avoid_: Actor, document
 - **Instance**: One entity value, named by its id and stored at a version.
+- **Root type**: The type an aggregate is declared on; the aggregate covers its extent, and a type reaching two roots is assigned to one. _Avoid_: Aggregate type, base type
 
 ### Types
 

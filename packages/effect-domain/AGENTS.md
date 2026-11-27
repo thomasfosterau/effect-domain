@@ -14,6 +14,7 @@ The kernel. The adapter packages build on it; it never imports them. Invariant I
 - **The expected version is the one the decision was made on** (`AGG-001`). `execute` saves with the loaded version; don't add a read between the load and the save.
 - **Events record only an accepted change, in the same transaction** (`AGG-002`). A rejection, a conflict or `Unchanged` records nothing.
 - **Refinement moves only downward** (`TYPE-001`), and **a type keeps every inherited field** (`TYPE-002`). Never add an upward or sideways move, or a way to drop a supertype's field; a malformed declaration (including a correspondence, `TYPE-003`) throws `DeclarationError` at module load.
+- **A type belongs to at most one aggregate** (`AGG-004`). `Aggregate.partition` places every type under exactly one root or none; never let a supertype outside the aggregate contribute commands, or a rooted aggregate store a type it does not cover.
 - **Handlers have no requirements.** `decide` is an `Effect<_, Rejection, never>`, so it runs identically offline and on the server. Anything that needs a service belongs outside the handler.
 
 ## Terms
@@ -27,4 +28,6 @@ The kernel. The adapter packages build on it; it never imports them. Invariant I
 - **Type**: a class of the ontology, declared by `Type.make` with its own fields and its supertypes; every type is instantiable.
 - **Extent**: a type and all its subtypes, from `Ontology.make(...).extent`; an aggregate over a type stores `ontology.instance(type)`.
 - **Correspondence**: a link from a type (`Type.make`'s `correspondences`) or a field (`Correspondence.annotate`) to a published term's IRI, equivalent, narrower or close; only the first two are emitted as classes (`TYPE-003`).
+- **Root type**: the type a rooted aggregate is declared on (`Aggregate.forRoot`); the aggregate covers its extent, less cross-root types assigned elsewhere, and its repository is keyed by the root.
+- **Partition**: an ontology divided into aggregates by their roots (`Aggregate.partition`), with each cross-root type's assignment.
 - **Open statement**: a property and value an instance carries beyond its declared fields (`OpenStatement`), versioned with it and never interpreted.
