@@ -14,15 +14,16 @@ Its model of commands, events, rejections and pure `decide` functions follows [A
 | `@thomasfosterau/effect-domain` | Every module below except `Testing`, as a namespace. |
 | `./Aggregate` | `make`, `.creates`, `.handles`, `.onConstraint`, `execute`. |
 | `./Type` | `make`, `of`, `refine`, `isSubtypeOf`: the types of an ontology and their instances. |
-| `./Ontology` | `make`: a closed set of types, with each type's extent and its instance schema. |
+| `./Ontology` | `make`: a closed set of types, with each type's extent, its instance schema, and its relationships and inverses. |
 | `./Correspondence` | `equivalent`, `narrower`, `close`, `annotate`: correspondences from types and fields to published ontologies, and `classesOf` and `fields` for encodings. |
 | `./FieldRole` | `managed`, `sensitive`, `writeOnce`: field roles every encoding honours, the create and update payloads derived from them, and `create` / `update` / `checkTransition` for handlers. |
+| `./Relationship` | `one`, `many`: relationship fields holding target ids; `declarationOf`; `rejectOutOfRange`. |
 | `./OpenStatement` | The open statements an instance carries beside its declared fields, `merge` and `assertedClasses`. |
 | `./Decision` | `accept`, `unchanged`: what a handler returns. |
 | `./Transaction` | The `Transaction` port, `atomically` and the `InTransaction` marker. |
 | `./Repository` | The repository port and `Version`. |
 | `./Outbox` | The outbox port and its `Entry`. |
-| `./Errors` | `AggregateNotFound`, `AggregateAlreadyExists`, `VersionConflict`, `ConstraintViolated`, `TransientFailure`, `DeclarationError`, `InvalidRefinement`. |
+| `./Errors` | `AggregateNotFound`, `AggregateAlreadyExists`, `VersionConflict`, `ConstraintViolated`, `TransientFailure`, `DeclarationError`, `InvalidRefinement`, `RelationshipOutOfRange`. |
 | `./Testing` | An in-memory backend for every port. |
 
 The [guide](../../docs/README.md) explains the model and each port's contract.

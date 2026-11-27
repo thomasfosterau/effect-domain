@@ -12,14 +12,17 @@ import * as Eq from "effect/Equal";
 import * as HashMap from "effect/HashMap";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as P from "effect/Predicate";
 import * as R from "effect/Record";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import type { Aggregate, Tagged } from "./Aggregate.ts";
 import { ConstraintViolated, VersionConflict } from "./Errors.ts";
+import type * as Ontology from "./Ontology.ts";
 import { Outbox, type Entry } from "./Outbox.ts";
 import * as Repository from "./Repository.ts";
+import type * as Type from "./Type.ts";
 import { InTransaction, Transaction } from "./Transaction.ts";
 
 /** Something a transaction must restore on failure: taking a snapshot yields its restore. */
@@ -28,9 +31,13 @@ type Participant = Effect.Effect<Effect.Effect<void>>;
 const snapshotOf = <A>(ref: Ref.Ref<A>): Participant =>
   Effect.map(Ref.get(ref), (saved) => Ref.set(ref, saved));
 
+/** The instance type of what a repository stores under an encoded id, if it stores an instance. */
+type Lookup = (key: string) => Effect.Effect<Option.Option<string>>;
+
 /**
- * The shared state behind {@link layer}: the outbox entries recorded so far
- * and the participants a transaction snapshots.
+ * The shared state behind {@link layer}: the outbox entries recorded so far,
+ * the participants a transaction snapshots, and every repository's rows, so
+ * a save can check the targets of its relationships.
  *
  * @category services
  * @since 0.1.0
@@ -40,6 +47,9 @@ export class MemoryBackend extends Context.Service<
   {
     readonly outbox: Ref.Ref<ReadonlyArray<Entry>>;
     readonly register: (participant: Participant) => Effect.Effect<void>;
+    readonly registerLookup: (lookup: Lookup) => Effect.Effect<void>;
+    /** The instance types of the instances, across every repository, held under `key`. */
+    readonly lookup: (key: string) => Effect.Effect<ReadonlyArray<string>>;
   }
 >()("effect-domain/Testing/MemoryBackend") {}
 
@@ -55,6 +65,7 @@ export const layer: Layer.Layer<Transaction | Outbox | MemoryBackend> = Layer.ef
     const outbox = yield* Ref.make<ReadonlyArray<Entry>>([]);
     const participants = yield* Ref.make<ReadonlyArray<Participant>>([snapshotOf(outbox)]);
     const writer = yield* Semaphore.make(1);
+    const lookups = yield* Ref.make<ReadonlyArray<Lookup>>([]);
 
     const run = Effect.fnUntraced(function* <A, E, R>(work: Effect.Effect<A, E, R>) {
       const restores = yield* Effect.flatMap(Ref.get(participants), (all) =>
@@ -71,6 +82,14 @@ export const layer: Layer.Layer<Transaction | Outbox | MemoryBackend> = Layer.ef
       MemoryBackend.of({
         outbox,
         register: (participant) => Ref.update(participants, (all) => [...all, participant]),
+        registerLookup: (lookup) => Ref.update(lookups, (all) => [...all, lookup]),
+        lookup: (key) =>
+          Effect.flatMap(Ref.get(lookups), (all) =>
+            Effect.map(
+              Effect.forEach(all, (lookup) => lookup(key), { concurrency: 1 }),
+              Arr.getSomes,
+            ),
+          ),
       }),
     ).pipe(
       Context.add(
@@ -105,6 +124,14 @@ export interface RepositoryOptions<Id, State> {
    * fails `ConstraintViolated`, as a database's unique index would.
    */
   readonly unique?: R.ReadonlyRecord<string, ReadonlyArray<keyof State>>;
+  /**
+   * The ontology the stored instances belong to. A save then checks every
+   * relationship of the instance, as a database's foreign keys would: each
+   * target must be held by some repository of the same {@link layer} with
+   * an instance type in the relationship's range, or the save fails
+   * `ConstraintViolated` naming the relationship's constraint (`REL-001`).
+   */
+  readonly ontology?: Pick<Ontology.Ontology<Type.Any>, "get" | "targets">;
 }
 
 /**
@@ -139,6 +166,13 @@ export const repository = <
       const rows = yield* Ref.make<HashMap.HashMap<string, Repository.Loaded<State>>>(initial);
       const memory = yield* MemoryBackend;
       yield* memory.register(snapshotOf(rows));
+      yield* memory.registerLookup((key) =>
+        Effect.map(Ref.get(rows), (all) =>
+          Option.flatMap(HashMap.get(all, key), ({ state }) =>
+            isInstance(state) ? Option.some(state.type) : Option.none(),
+          ),
+        ),
+      );
 
       const load = (id: Id) => Effect.map(Ref.get(rows), HashMap.get(encode(id)));
 
@@ -154,6 +188,26 @@ export const repository = <
             ),
           ),
         );
+
+      /** The first relationship target of `state` that is missing or outside its range. */
+      const outOfRange = (state: State) => {
+        const ontology = options.ontology;
+        if (ontology === undefined || !isInstance(state)) {
+          return Effect.succeedNone;
+        }
+        const inRange = (range: string) => (stored: string) =>
+          Option.exists(ontology.get(stored), (type) => Arr.contains(type.ancestors, range));
+        return Effect.findFirst(
+          Arr.flatMap(ontology.targets(state), ({ relationship, ids }) =>
+            Arr.map(ids, (target) => ({ relationship, target })),
+          ),
+          ({ relationship, target }) =>
+            Effect.map(
+              memory.lookup(target),
+              (held) => !Arr.some(held, inRange(relationship.range.name)),
+            ),
+        );
+      };
 
       return aggregate.Repository.of({
         load,
@@ -176,6 +230,19 @@ export const repository = <
               constraint: name,
               table: Option.none(),
               detail: Option.some(`Key (${fields.map(String).join(", ")}) already exists.`),
+            });
+          }
+          const target = yield* outOfRange(state);
+          if (Option.isSome(target)) {
+            const { relationship, target: missing } = target.value;
+            return yield* new ConstraintViolated({
+              aggregate: aggregate.name,
+              id: key,
+              constraint: relationship.constraint,
+              table: Option.none(),
+              detail: Option.some(
+                `Key (${relationship.name})=(${missing}) is not an instance of ${relationship.range.name}.`,
+              ),
             });
           }
           const version = Option.match(expected, {
@@ -201,3 +268,10 @@ export const recorded: Effect.Effect<
   never,
   MemoryBackend
 > = MemoryBackend.use((memory) => Ref.get(memory.outbox));
+
+/** Whether a stored state is an ontology instance, as `Ontology.instance` decodes one. */
+const isInstance = <A>(state: A): state is A & Type.Instance<Type.Any> =>
+  P.hasProperty(state, "type") &&
+  P.isString(state.type) &&
+  P.hasProperty(state, "fields") &&
+  P.isObject(state.fields);

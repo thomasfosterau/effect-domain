@@ -34,6 +34,11 @@ export * as Outbox from "./Outbox.ts";
 /**
  * @since 0.1.0
  */
+export * as Relationship from "./Relationship.ts";
+
+/**
+ * @since 0.1.0
+ */
 export * as Repository from "./Repository.ts";
 
 /**

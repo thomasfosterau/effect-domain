@@ -92,8 +92,11 @@ export class ConstraintViolated extends Schema.TaggedError<
  * without a role it inherits, a duplicate type name,
  * a supertype missing from the ontology, a malformed correspondence
  * (`TYPE-003`), a type reaching two aggregate roots without being assigned to
- * one, or a command declared on a type outside its aggregate. Thrown when the
- * declaration is built, at module load, since no Effect runtime exists yet.
+ * one, a command declared on a type outside its aggregate, or a relationship
+ * whose range is missing, which narrows its inherited relationship wrongly,
+ * or whose inverse clashes with another name on a type in its range
+ * (`REL-002`). Thrown when the declaration is built, at module load, since no
+ * Effect runtime exists yet.
  *
  * @category errors
  * @since 0.1.0
@@ -152,4 +155,28 @@ export class FieldRoleViolated extends Schema.TaggedError<
   field: Schema.String,
   role: Schema.Literals(["managed", "sensitive", "writeOnce"]),
   message: Schema.String,
+}) {}
+
+/**
+ * A command left a relationship naming a target that does not exist, or one
+ * whose instance type is outside the relationship's range (`REL-001`). The
+ * backend reports it at commit as a constraint violation, and
+ * `Relationship.rejectOutOfRange` declares this rejection for it.
+ *
+ * @category errors
+ * @since 0.1.0
+ */
+export class RelationshipOutOfRange extends Schema.TaggedError<
+  RelationshipOutOfRange,
+  { readonly brand: unique symbol }
+>()("RelationshipOutOfRange", {
+  aggregate: Schema.String,
+  /** The subject's encoded id. */
+  id: Schema.String,
+  /** The relationship's constraint name, `<domain>.<field>`. */
+  relationship: Schema.String,
+  /** The range type's name. */
+  range: Schema.String,
+  /** The backend's description of the offending target, when it gives one. */
+  detail: Schema.Option(Schema.String),
 }) {}
