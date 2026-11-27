@@ -34,6 +34,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./Aggregate": "./src/Aggregate.ts",
+    "./Correspondence": "./src/Correspondence.ts",
     "./Decision": "./src/Decision.ts",
     "./Errors": "./src/Errors.ts",
     "./Ontology": "./src/Ontology.ts",
@@ -53,6 +54,10 @@
       "./Aggregate": {
         "types": "./dist/Aggregate.d.ts",
         "default": "./dist/Aggregate.js"
+      },
+      "./Correspondence": {
+        "types": "./dist/Correspondence.d.ts",
+        "default": "./dist/Correspondence.js"
       },
       "./Decision": {
         "types": "./dist/Decision.d.ts",

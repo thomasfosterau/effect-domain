@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
+import * as Correspondence from "./Correspondence.ts";
 import { DeclarationError, InvalidRefinement } from "./Errors.ts";
 import * as OpenStatement from "./OpenStatement.ts";
 
@@ -51,6 +52,8 @@ export interface Type<
   readonly fields: Fields;
   /** This type's name and those of all its supertypes, transitively. */
   readonly ancestors: ReadonlyArray<Ancestors>;
+  /** This type's own correspondences to published classes, as declared. */
+  readonly correspondences: ReadonlyArray<Correspondence.Correspondence>;
   /** The declared fields of an instance of this type. */
   readonly schema: Schema.Struct<Fields>;
   /** An instance whose instance type is this type. */
@@ -69,6 +72,7 @@ export interface Any {
   readonly declared: Schema.Struct.Fields;
   readonly fields: Schema.Struct.Fields;
   readonly ancestors: ReadonlyArray<string>;
+  readonly correspondences: ReadonlyArray<Correspondence.Correspondence>;
   readonly schema: Schema.Struct<Schema.Struct.Fields>;
   readonly instance: Schema.Top;
 }
@@ -157,6 +161,31 @@ type NarrowingCheck<Own extends Schema.Struct.Fields, Inh> = [Widened<Own, Inh>]
   ? unknown
   : { readonly "~narrowing": `field ${Widened<Own, Inh> & string} must narrow its supertype's` };
 
+/** Throws `DeclarationError` for a malformed IRI, or one IRI named twice on one term (`TYPE-003`). */
+const checkCorrespondences = (
+  type: string,
+  term: string,
+  correspondences: ReadonlyArray<Correspondence.Correspondence>,
+): void => {
+  const malformed = Arr.findFirst(correspondences, ({ iri }) => !Correspondence.isIri(iri));
+  if (Option.isSome(malformed)) {
+    throw new DeclarationError({
+      type,
+      message: `${term} corresponds to "${malformed.value.iri}", which is not an absolute IRI`,
+    });
+  }
+  const twice = Arr.findFirst(
+    correspondences,
+    (c) => Arr.filter(correspondences, (other) => other.iri === c.iri).length > 1,
+  );
+  if (Option.isSome(twice)) {
+    throw new DeclarationError({
+      type,
+      message: `${term} corresponds to ${twice.value.iri} more than once; give it one strength`,
+    });
+  }
+};
+
 /**
  * Declare a type with its own `fields` and its `supertypes`. It inherits
  * every supertype's fields; a field it declares again must narrow the
@@ -164,6 +193,11 @@ type NarrowingCheck<Own extends Schema.Struct.Fields, Inh> = [Widened<Own, Inh>]
  * `DeclarationError` when a supertype already descends from a type of this
  * name (a cycle), or when two supertypes declare one field with different
  * schemas and this type does not declare it itself (`TYPE-002`).
+ *
+ * `correspondences` link the type to published classes (`Correspondence`);
+ * its fields carry theirs as annotations (`Correspondence.annotate`). A
+ * malformed IRI, or one IRI named twice on the type or on one field, also
+ * throws `DeclarationError` (`TYPE-003`).
  *
  * @example
  * ```ts
@@ -193,6 +227,7 @@ export function make<
   options?: {
     readonly supertypes?: Supertypes;
     readonly fields?: Own;
+    readonly correspondences?: ReadonlyArray<Correspondence.Correspondence>;
   } & NarrowingCheck<Own, Inherited<Supertypes>>,
 ): Type<Name, Merge<Inherited<Supertypes>, Own>, Name | Supertypes[number]["ancestors"][number]>;
 export function make(
@@ -200,10 +235,16 @@ export function make(
   options: {
     readonly supertypes?: ReadonlyArray<Any>;
     readonly fields?: Schema.Struct.Fields;
+    readonly correspondences?: ReadonlyArray<Correspondence.Correspondence>;
   } = {},
 ): Any {
   const supertypes = options.supertypes ?? [];
   const declared = options.fields ?? {};
+  const correspondences = options.correspondences ?? [];
+  checkCorrespondences(name, name, correspondences);
+  Arr.forEach(R.toEntries(declared), ([field, schema]) =>
+    checkCorrespondences(name, `${name}.${field}`, Correspondence.ofField(schema)),
+  );
   const cycle = Arr.findFirst(supertypes, (supertype) => Arr.contains(supertype.ancestors, name));
   if (Option.isSome(cycle)) {
     throw new DeclarationError({
@@ -250,6 +291,7 @@ export function make(
     declared,
     fields,
     ancestors: Arr.dedupe([name, ...Arr.flatMap(supertypes, (supertype) => supertype.ancestors)]),
+    correspondences,
     schema,
     instance: Schema.Struct({
       type: Schema.Literal(name),

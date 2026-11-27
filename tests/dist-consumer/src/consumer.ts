@@ -7,7 +7,14 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import { expectTypeOf } from "vite-plus/test";
-import { Aggregate, Decision, Ontology, Transaction, Type } from "@thomasfosterau/effect-domain";
+import {
+  Aggregate,
+  Correspondence,
+  Decision,
+  Ontology,
+  Transaction,
+  Type,
+} from "@thomasfosterau/effect-domain";
 import type {
   AggregateNotFound,
   TransientFailure,
@@ -76,3 +83,18 @@ export const refined = Type.refine(Type.of(Agent, { name: "Ada" }), Person, { bo
 expectTypeOf(refined).toEqualTypeOf<
   Effect.Effect<Type.Instance<typeof Person>, InvalidRefinement>
 >();
+
+// Correspondences keep their strength, and annotating a field keeps its schema's type.
+expectTypeOf(Correspondence.narrower("https://schema.org/Person")).toEqualTypeOf<
+  Correspondence.Correspondence<"narrower">
+>();
+const Named = Type.make("Named", {
+  correspondences: [Correspondence.equivalent("https://schema.org/Thing")],
+  fields: {
+    name: Schema.String.pipe(
+      Correspondence.annotate(Correspondence.close("https://schema.org/name")),
+    ),
+  },
+});
+expectTypeOf<Type.FieldsOf<typeof Named>>().toEqualTypeOf<{ readonly name: string }>();
+expectTypeOf(Correspondence.classesOf(Named)).toEqualTypeOf<ReadonlyArray<string>>();

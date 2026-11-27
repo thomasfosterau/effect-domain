@@ -50,3 +50,8 @@ export * as Ontology from "./Ontology.ts";
  * @since 0.1.0
  */
 export * as Type from "./Type.ts";
+
+/**
+ * @since 0.1.0
+ */
+export * as Correspondence from "./Correspondence.ts";

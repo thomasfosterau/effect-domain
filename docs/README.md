@@ -21,6 +21,12 @@ How the kernel models a domain, what each port promises, and how the adapters fi
 - **Refinement** (`Type.refine(instance, Subtype, addedFields)`) moves an instance to a strict subtype of its instance type, adding the fields the subtype declares; it fails `InvalidRefinement` for a move up, sideways or to the same type, or when the fields don't decode (`TYPE-001`). Deciding it as a command on the instance's aggregate keeps its id and appends to its history.
 - **Open statements** ([ADR-0003](adr/0003-open-statements-beside-declared-fields.md)) are the properties and values an import supplied beyond the declared fields, each an IRI-named property with a `Reference` or `Literal` value. They are versioned with the instance; a handler may replace or `OpenStatement.merge` them but never interprets them, and `OpenStatement.assertedClasses` lists the `rdf:type` classes they assert, which are never the instance type.
 
+### Correspondences
+
+Each type, field and relationship may declare correspondences to terms of published ontologies ([ADR-0009](adr/0009-the-ontology-is-written-in-each-app.md)), each an IRI with a strength: `Correspondence.equivalent` (`owl:equivalentClass` / `owl:equivalentProperty`), `Correspondence.narrower` (`rdfs:subClassOf` / `rdfs:subPropertyOf`) or `Correspondence.close` (`skos:closeMatch`). A type's go in `Type.make`'s `correspondences`; a field's (a relationship is a declared field) are an annotation on its schema, `Correspondence.annotate(...)`. `Type.make` throws `DeclarationError` for a malformed IRI or one IRI named twice on one term (`TYPE-003`).
+
+Encodings read them, never the kernel: `Correspondence.classesOf(type)` lists the published classes an instance of the type belongs to (every equivalent or narrower term of the type and its supertypes; never a close one), which the RDF encoding emits as `rdf:type`s beside the type's own; `Correspondence.fields(type)` gives each field's correspondences, inherited ones included; and `Correspondence.predicate` names the OWL, RDFS or SKOS term for publishing the ontology as RDFS. The kernel stores IRIs as strings and depends on no RDF library.
+
 ## Aggregates
 
 `Aggregate.make(name, { id, state, events })` defines an aggregate; `.creates(Command, decide)` and `.handles(Command, decide)` register its commands. Each handler is an Effect with no requirements:
