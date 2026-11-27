@@ -88,8 +88,9 @@ export class ConstraintViolated extends Schema.TaggedError<
 
 /**
  * A type or ontology declaration is malformed: a supertype cycle, a field two
- * supertypes declare with different schemas, a duplicate type name, or a
- * supertype missing from the ontology. Thrown when the declaration is built,
+ * supertypes declare with different schemas, a duplicate type name, a
+ * supertype missing from the ontology, or a malformed correspondence
+ * (`TYPE-003`). Thrown when the declaration is built,
  * at module load, since no Effect runtime exists yet.
  *
  * @category errors
