@@ -11,6 +11,16 @@ How the kernel models a domain, what each port promises, and how the adapters fi
 5. **legation can use the kernel but never depends on it.** A command is one more way to write a legation mutation.
 6. **Versioned, hierarchical models are first-class.** An aggregate can live on an effect-drizzle-ext version chain or tree, with the chain's head version as its concurrency token.
 
+## Types and the ontology
+
+`Type.make(name, { supertypes, fields })` declares a type ([ADR-0002](adr/0002-the-ontology-belongs-to-the-entity.md)). A type inherits every supertype's fields and may have several supertypes, so the ontology is a DAG; a field it declares again must narrow the inherited one, which the compiler checks, and a field two supertypes declare with different schemas is a `DeclarationError` unless the type declares it itself (`TYPE-002`). A supertype that already descends from a type of the same name is a cycle, also a `DeclarationError`. Every type is instantiable.
+
+`Ontology.make([...types])` collects the types, rejecting a duplicate name or a supertype that isn't listed. `ontology.extent(type)` is the type and every subtype; `ontology.instance(type)` is the schema of an instance anywhere in the extent, which is the state an aggregate over that type stores:
+
+- An **instance** is `{ type, fields, statements }`: its instance type's name, its declared fields, and its open statements.
+- **Refinement** (`Type.refine(instance, Subtype, addedFields)`) moves an instance to a strict subtype of its instance type, adding the fields the subtype declares; it fails `InvalidRefinement` for a move up, sideways or to the same type, or when the fields don't decode (`TYPE-001`). Deciding it as a command on the instance's aggregate keeps its id and appends to its history.
+- **Open statements** ([ADR-0003](adr/0003-open-statements-beside-declared-fields.md)) are the properties and values an import supplied beyond the declared fields, each an IRI-named property with a `Reference` or `Literal` value. They are versioned with the instance; a handler may replace or `OpenStatement.merge` them but never interprets them, and `OpenStatement.assertedClasses` lists the `rdf:type` classes they assert, which are never the instance type.
+
 ## Aggregates
 
 `Aggregate.make(name, { id, state, events })` defines an aggregate; `.creates(Command, decide)` and `.handles(Command, decide)` register its commands. Each handler is an Effect with no requirements:

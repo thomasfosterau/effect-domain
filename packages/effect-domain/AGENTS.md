@@ -13,6 +13,7 @@ The kernel. The adapter packages build on it; it never imports them. Invariant I
 - **Ports require `InTransaction`** (`TX-002`). Every repository and outbox operation keeps it in its requirements.
 - **The expected version is the one the decision was made on** (`AGG-001`). `execute` saves with the loaded version; don't add a read between the load and the save.
 - **Events record only an accepted change, in the same transaction** (`AGG-002`). A rejection, a conflict or `Unchanged` records nothing.
+- **Refinement moves only downward** (`TYPE-001`), and **a type keeps every inherited field** (`TYPE-002`). Never add an upward or sideways move, or a way to drop a supertype's field; a malformed declaration throws `DeclarationError` at module load.
 - **Handlers have no requirements.** `decide` is an `Effect<_, Rejection, never>`, so it runs identically offline and on the server. Anything that needs a service belongs outside the handler.
 
 ## Terms
@@ -23,3 +24,6 @@ The kernel. The adapter packages build on it; it never imports them. Invariant I
 - **Decision**: a handler's result, `Accepted` (next state and events) or `Unchanged`.
 - **Rejection**: a handler's typed failure, a `Schema.TaggedError` of the application's.
 - **Outbox entry**: one accepted command's encoded events, keyed by aggregate, id and version.
+- **Type**: a class of the ontology, declared by `Type.make` with its own fields and its supertypes; every type is instantiable.
+- **Extent**: a type and all its subtypes, from `Ontology.make(...).extent`; an aggregate over a type stores `ontology.instance(type)`.
+- **Open statement**: a property and value an instance carries beyond its declared fields (`OpenStatement`), versioned with it and never interpreted.

@@ -7,12 +7,13 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import { expectTypeOf } from "vite-plus/test";
-import { Aggregate, Decision, Transaction } from "@thomasfosterau/effect-domain";
+import { Aggregate, Decision, Ontology, Transaction, Type } from "@thomasfosterau/effect-domain";
 import type {
   AggregateNotFound,
   TransientFailure,
   VersionConflict,
   AggregateAlreadyExists,
+  InvalidRefinement,
 } from "@thomasfosterau/effect-domain/Errors";
 import * as Testing from "@thomasfosterau/effect-domain/Testing";
 
@@ -56,3 +57,22 @@ export const provided = program.pipe(
   Effect.provide(Testing.repository(Account).pipe(Layer.provideMerge(Testing.layer))),
 );
 expectTypeOf<Effect.Services<typeof provided>>().toEqualTypeOf<never>();
+
+// Types and ontologies: inherited fields, extents and refinement keep their exact types.
+const Agent = Type.make("Agent", { fields: { name: Schema.String } });
+const Person = Type.make("Person", { supertypes: [Agent], fields: { born: Schema.String } });
+const Organization = Type.make("Organization", { supertypes: [Agent] });
+const agents = Ontology.make([Agent, Person, Organization]);
+
+expectTypeOf<Type.FieldsOf<typeof Person>>().toEqualTypeOf<{
+  readonly name: string;
+  readonly born: string;
+}>();
+expectTypeOf<
+  Schema.Schema.Type<ReturnType<typeof agents.instance<typeof Agent>>>["type"]
+>().toEqualTypeOf<"Agent" | "Person" | "Organization">();
+
+export const refined = Type.refine(Type.of(Agent, { name: "Ada" }), Person, { born: "1815" });
+expectTypeOf(refined).toEqualTypeOf<
+  Effect.Effect<Type.Instance<typeof Person>, InvalidRefinement>
+>();
