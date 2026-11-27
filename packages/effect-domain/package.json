@@ -36,9 +36,12 @@
     "./Aggregate": "./src/Aggregate.ts",
     "./Decision": "./src/Decision.ts",
     "./Errors": "./src/Errors.ts",
+    "./Ontology": "./src/Ontology.ts",
+    "./OpenStatement": "./src/OpenStatement.ts",
     "./Outbox": "./src/Outbox.ts",
     "./Repository": "./src/Repository.ts",
     "./Transaction": "./src/Transaction.ts",
+    "./Type": "./src/Type.ts",
     "./Testing": "./src/Testing.ts"
   },
   "publishConfig": {
@@ -59,6 +62,14 @@
         "types": "./dist/Errors.d.ts",
         "default": "./dist/Errors.js"
       },
+      "./Ontology": {
+        "types": "./dist/Ontology.d.ts",
+        "default": "./dist/Ontology.js"
+      },
+      "./OpenStatement": {
+        "types": "./dist/OpenStatement.d.ts",
+        "default": "./dist/OpenStatement.js"
+      },
       "./Outbox": {
         "types": "./dist/Outbox.d.ts",
         "default": "./dist/Outbox.js"
@@ -70,6 +81,10 @@
       "./Transaction": {
         "types": "./dist/Transaction.d.ts",
         "default": "./dist/Transaction.js"
+      },
+      "./Type": {
+        "types": "./dist/Type.d.ts",
+        "default": "./dist/Type.js"
       },
       "./Testing": {
         "types": "./dist/Testing.d.ts",

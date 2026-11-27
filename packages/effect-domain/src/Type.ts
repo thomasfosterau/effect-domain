@@ -1,0 +1,338 @@
+/**
+ * Types: the classes of an application's ontology. A type declares fields
+ * and names its supertypes, so types form a directed acyclic graph; it
+ * inherits every supertype's fields, and every type is instantiable. An
+ * instance has exactly one instance type, which refinement moves only
+ * downward.
+ *
+ * @since 0.1.0
+ */
+import * as Arr from "effect/Array";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as R from "effect/Record";
+import * as Schema from "effect/Schema";
+import { DeclarationError, InvalidRefinement } from "./Errors.ts";
+import * as OpenStatement from "./OpenStatement.ts";
+
+/**
+ * The schema of one instance of a type: its instance type's name, its
+ * declared fields and its open statements.
+ *
+ * @category models
+ * @since 0.1.0
+ */
+export type InstanceSchema<
+  Name extends string,
+  Fields extends Schema.Struct.Fields,
+> = Schema.Struct<{
+  readonly type: Schema.Literal<Name>;
+  readonly fields: Schema.Struct<Fields>;
+  readonly statements: typeof OpenStatement.Statements;
+}>;
+
+/**
+ * A type of the ontology. Build one with {@link make}.
+ *
+ * @category models
+ * @since 0.1.0
+ */
+export interface Type<
+  Name extends string,
+  Fields extends Schema.Struct.Fields,
+  Ancestors extends string = Name,
+> {
+  readonly name: Name;
+  /** The types this one specialises, as declared. */
+  readonly supertypes: ReadonlyArray<Any>;
+  /** The fields this type declares itself, including the ones it narrows. */
+  readonly declared: Schema.Struct.Fields;
+  /** Every field an instance of this type has: its own and its supertypes'. */
+  readonly fields: Fields;
+  /** This type's name and those of all its supertypes, transitively. */
+  readonly ancestors: ReadonlyArray<Ancestors>;
+  /** The declared fields of an instance of this type. */
+  readonly schema: Schema.Struct<Fields>;
+  /** An instance whose instance type is this type. */
+  readonly instance: InstanceSchema<Name, Fields>;
+}
+
+/**
+ * Any type.
+ *
+ * @category models
+ * @since 0.1.0
+ */
+export interface Any {
+  readonly name: string;
+  readonly supertypes: ReadonlyArray<Any>;
+  readonly declared: Schema.Struct.Fields;
+  readonly fields: Schema.Struct.Fields;
+  readonly ancestors: ReadonlyArray<string>;
+  readonly schema: Schema.Struct<Schema.Struct.Fields>;
+  readonly instance: Schema.Top;
+}
+
+/**
+ * An instance whose instance type is `T`; distributes over a union of types.
+ *
+ * @category models
+ * @since 0.1.0
+ */
+export type Instance<T extends Any> = T extends Any
+  ? {
+      readonly type: T["name"];
+      readonly fields: Schema.Struct.Type<T["fields"]>;
+      readonly statements: OpenStatement.Statements;
+    }
+  : never;
+
+/**
+ * The encoded form of {@link Instance}, as a repository stores it.
+ *
+ * @category models
+ * @since 0.1.0
+ */
+export type InstanceEncoded<T extends Any> = T extends Any
+  ? {
+      readonly type: T["name"];
+      readonly fields: Schema.Struct.Encoded<T["fields"]>;
+      readonly statements: typeof OpenStatement.Statements.Encoded;
+    }
+  : never;
+
+/**
+ * The values of every field `T` declares or inherits.
+ *
+ * @category type-level
+ * @since 0.1.0
+ */
+export type FieldsOf<T extends Any> = Schema.Struct.Type<T["fields"]>;
+
+type UnionToIntersection<U> = (U extends unknown ? (u: U) => void : never) extends (
+  i: infer I,
+) => void
+  ? I
+  : never;
+
+/**
+ * The fields a type inherits from `Supertypes`.
+ *
+ * @category type-level
+ * @since 0.1.0
+ */
+export type Inherited<Supertypes extends ReadonlyArray<Any>> = UnionToIntersection<
+  Supertypes[number]["fields"]
+>;
+
+/**
+ * The fields of a type that inherits `Inh` and declares `Own`, its own
+ * replacing the inherited.
+ *
+ * @category type-level
+ * @since 0.1.0
+ */
+export type Merge<Inh, Own extends Schema.Struct.Fields> = {
+  readonly [K in keyof Inh | OwnKeys<Own>]: K extends OwnKeys<Own> & keyof Own
+    ? Own[K]
+    : K extends keyof Inh
+      ? Inh[K] & Schema.Top
+      : never;
+};
+
+/** The keys of `Own`, or none when no fields were given and `Own` is the bare constraint. */
+type OwnKeys<Own> = string extends keyof Own ? never : keyof Own;
+
+/** The keys of `Own` whose schema does not narrow the inherited field of the same name. */
+type Widened<Own extends Schema.Struct.Fields, Inh> = {
+  [K in OwnKeys<Own> & keyof Inh]: Inh[K] extends Schema.Top
+    ? Own[K]["Type"] extends Inh[K]["Type"]
+      ? never
+      : K
+    : never;
+}[OwnKeys<Own> & keyof Inh];
+
+/** An options bag that fails to type-check when an own field widens an inherited one. */
+type NarrowingCheck<Own extends Schema.Struct.Fields, Inh> = [Widened<Own, Inh>] extends [never]
+  ? unknown
+  : { readonly "~narrowing": `field ${Widened<Own, Inh> & string} must narrow its supertype's` };
+
+/**
+ * Declare a type with its own `fields` and its `supertypes`. It inherits
+ * every supertype's fields; a field it declares again must narrow the
+ * inherited one (a compile error otherwise), and replaces it. Throws
+ * `DeclarationError` when a supertype already descends from a type of this
+ * name (a cycle), or when two supertypes declare one field with different
+ * schemas and this type does not declare it itself (`TYPE-002`).
+ *
+ * @example
+ * ```ts
+ * import { Type } from "@thomasfosterau/effect-domain"
+ * import * as Schema from "effect/Schema"
+ * import { deepStrictEqual } from "node:assert"
+ *
+ * const Agent = Type.make("Agent", { fields: { name: Schema.String } })
+ * const Person = Type.make("Person", {
+ *   supertypes: [Agent],
+ *   fields: { birthDate: Schema.optionalKey(Schema.String) },
+ * })
+ *
+ * deepStrictEqual(Object.keys(Person.fields), ["name", "birthDate"])
+ * deepStrictEqual(Person.ancestors, ["Person", "Agent"])
+ * ```
+ *
+ * @category constructors
+ * @since 0.1.0
+ */
+export function make<
+  const Name extends string,
+  const Own extends Schema.Struct.Fields,
+  const Supertypes extends ReadonlyArray<Any> = readonly [],
+>(
+  name: Name,
+  options?: {
+    readonly supertypes?: Supertypes;
+    readonly fields?: Own;
+  } & NarrowingCheck<Own, Inherited<Supertypes>>,
+): Type<Name, Merge<Inherited<Supertypes>, Own>, Name | Supertypes[number]["ancestors"][number]>;
+export function make(
+  name: string,
+  options: {
+    readonly supertypes?: ReadonlyArray<Any>;
+    readonly fields?: Schema.Struct.Fields;
+  } = {},
+): Any {
+  const supertypes = options.supertypes ?? [];
+  const declared = options.fields ?? {};
+  const cycle = Arr.findFirst(supertypes, (supertype) => Arr.contains(supertype.ancestors, name));
+  if (Option.isSome(cycle)) {
+    throw new DeclarationError({
+      type: name,
+      message: `${name} cannot specialise ${cycle.value.name}, which already descends from ${name}`,
+    });
+  }
+  const offered = Arr.flatMap(supertypes, (supertype) =>
+    Arr.map(R.toEntries(supertype.fields), ([field, schema]) => ({
+      field,
+      schema,
+      from: supertype.name,
+    })),
+  );
+  const conflict = Arr.findFirst(offered, (first) =>
+    R.has(declared, first.field)
+      ? Option.none()
+      : Option.map(
+          Arr.findFirst(
+            offered,
+            (other) => other.field === first.field && other.schema !== first.schema,
+          ),
+          (other) => [first, other] as const,
+        ),
+  );
+  if (Option.isSome(conflict)) {
+    const [first, other] = conflict.value;
+    throw new DeclarationError({
+      type: name,
+      message: `${name} inherits ${first.field} from ${first.from} and ${other.from} with different schemas; declare it on ${name} to resolve`,
+    });
+  }
+  const inherited = R.fromEntries(
+    Arr.map(
+      Arr.dedupeWith(offered, (a, b) => a.field === b.field),
+      ({ field, schema }) => [field, schema] as const,
+    ),
+  );
+  const fields: Schema.Struct.Fields = { ...inherited, ...declared };
+  const schema = Schema.Struct(fields);
+  return {
+    name,
+    supertypes,
+    declared,
+    fields,
+    ancestors: Arr.dedupe([name, ...Arr.flatMap(supertypes, (supertype) => supertype.ancestors)]),
+    schema,
+    instance: Schema.Struct({
+      type: Schema.Literal(name),
+      fields: schema,
+      statements: OpenStatement.Statements,
+    }),
+  };
+}
+
+/**
+ * Whether `sub` is `sup` or one of its subtypes, so that `sub`'s instances
+ * belong to `sup`'s extent.
+ *
+ * @category predicates
+ * @since 0.1.0
+ */
+export const isSubtypeOf = (sub: Any, sup: Any): boolean => Arr.contains(sub.ancestors, sup.name);
+
+/**
+ * An instance of `type` with `fields` and, optionally, open statements. The
+ * fields are taken as already valid, as a handler's own values are.
+ *
+ * @category constructors
+ * @since 0.1.0
+ */
+export function of<T extends Any>(
+  type: T,
+  fields: FieldsOf<T>,
+  statements?: OpenStatement.Statements,
+): Instance<T>;
+export function of(
+  type: Any,
+  fields: FieldsOf<Any>,
+  statements: OpenStatement.Statements = OpenStatement.empty,
+): Instance<Any> {
+  return { type: type.name, fields, statements };
+}
+
+/**
+ * Refine `instance` to `to`, a strict subtype of its instance type, adding
+ * the fields `to` declares beyond it (and replacing any it narrows). Its open
+ * statements are kept; the caller keeps its id and history by deciding the
+ * refinement as a command on the instance's aggregate. Fails
+ * `InvalidRefinement` for a move up, sideways or to the same type, or when
+ * the result is not a valid instance of `to` (`TYPE-001`).
+ *
+ * @example
+ * ```ts
+ * import { Type } from "@thomasfosterau/effect-domain"
+ * import * as Effect from "effect/Effect"
+ * import * as Schema from "effect/Schema"
+ * import { strictEqual } from "node:assert"
+ *
+ * const Agent = Type.make("Agent", { fields: { name: Schema.String } })
+ * const Person = Type.make("Person", { supertypes: [Agent], fields: { birthDate: Schema.String } })
+ *
+ * const ada = Type.of(Agent, { name: "Ada Lovelace" })
+ * const person = Effect.runSync(Type.refine(ada, Person, { birthDate: "1815-12-10" }))
+ * strictEqual(person.type, "Person")
+ * ```
+ *
+ * @category refinement
+ * @since 0.1.0
+ */
+export function refine<I extends Instance<Any>, T extends Any>(
+  instance: I,
+  to: T,
+  fields: Omit<FieldsOf<T>, keyof I["fields"]> & Partial<FieldsOf<T>>,
+): Effect.Effect<Instance<T>, InvalidRefinement>;
+export function refine(
+  instance: Instance<Any>,
+  to: Any,
+  fields: Partial<FieldsOf<Any>>,
+): Effect.Effect<Instance<Any>, InvalidRefinement> {
+  const rejection = (message: string) =>
+    new InvalidRefinement({ from: instance.type, to: to.name, message });
+  if (to.name === instance.type || !Arr.contains(to.ancestors, instance.type)) {
+    return Effect.fail(
+      rejection(`${to.name} is not a subtype of ${instance.type}; refinement only moves downward`),
+    );
+  }
+  return Schema.decodeEffect(Schema.toType(to.schema))({ ...instance.fields, ...fields }).pipe(
+    Effect.mapError((issue) => rejection(issue.message)),
+    Effect.map((refined) => ({ type: to.name, fields: refined, statements: instance.statements })),
+  );
+}

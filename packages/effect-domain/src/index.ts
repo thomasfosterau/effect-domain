@@ -35,3 +35,18 @@ export * as Repository from "./Repository.ts";
  * @since 0.1.0
  */
 export * as Transaction from "./Transaction.ts";
+
+/**
+ * @since 0.1.0
+ */
+export * as OpenStatement from "./OpenStatement.ts";
+
+/**
+ * @since 0.1.0
+ */
+export * as Ontology from "./Ontology.ts";
+
+/**
+ * @since 0.1.0
+ */
+export * as Type from "./Type.ts";

@@ -85,3 +85,30 @@ export class ConstraintViolated extends Schema.TaggedError<
   detail: Schema.Option(Schema.String),
   cause: Schema.optional(Schema.Defect()),
 }) {}
+
+/**
+ * A type or ontology declaration is malformed: a supertype cycle, a field two
+ * supertypes declare with different schemas, a duplicate type name, or a
+ * supertype missing from the ontology. Thrown when the declaration is built,
+ * at module load, since no Effect runtime exists yet.
+ *
+ * @category errors
+ * @since 0.1.0
+ */
+export class DeclarationError extends Schema.TaggedError<
+  DeclarationError,
+  { readonly brand: unique symbol }
+>()("DeclarationError", { type: Schema.String, message: Schema.String }) {}
+
+/**
+ * A refinement named a type that is not strictly below the instance's
+ * instance type, or left the instance without a valid value for a field the
+ * new type declares (`TYPE-001`). Refinement moves only downward.
+ *
+ * @category errors
+ * @since 0.1.0
+ */
+export class InvalidRefinement extends Schema.TaggedError<
+  InvalidRefinement,
+  { readonly brand: unique symbol }
+>()("InvalidRefinement", { from: Schema.String, to: Schema.String, message: Schema.String }) {}
