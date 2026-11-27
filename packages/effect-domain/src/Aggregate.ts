@@ -2,28 +2,36 @@
  * An aggregate: one consistency unit of the domain, with an id, a state and
  * the commands that change it. Handlers are pure Effects with no
  * requirements, so the same `decide` runs offline against a client replica
- * and again on the server against the database.
+ * and again on the server against the database. An aggregate declared on a
+ * root type ({@link forRoot}) covers that type's extent: its commands are
+ * declared on types and inherited down it, the nearest handler winning.
  *
  * @since 0.1.0
  */
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Number from "effect/Number";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as R from "effect/Record";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Decision from "./Decision.ts";
 import {
   AggregateAlreadyExists,
   AggregateNotFound,
+  CommandNotApplicable,
   type ConstraintViolated,
+  DeclarationError,
   type TransientFailure,
   type VersionConflict,
 } from "./Errors.ts";
+import type * as Ontology from "./Ontology.ts";
 import { Outbox, type Event as OutboxEvent } from "./Outbox.ts";
 import type * as Repository from "./Repository.ts";
 import type { InTransaction } from "./Transaction.ts";
+import * as Type from "./Type.ts";
 
 /**
  * Every command and event is a tagged value, typically a `Schema.TaggedClass`
@@ -84,20 +92,32 @@ interface Kept<State> {
   readonly loaded: Repository.Loaded<State>;
 }
 
-/**
- * One registered handler, with its command type erased. It answers `none`
- * when the command is not its own.
- */
-type Handler<Id, State, Event, Rejection> = (
-  command: Tagged,
-  current: Option.Option<Repository.Loaded<State>>,
-  context: HandlerContext<Id> & { readonly name: string; readonly encodedId: string },
-) => Option.Option<
-  Effect.Effect<
+/** What `execute` hands a handler: the id, and the names errors carry. */
+interface DispatchContext<Id> extends HandlerContext<Id> {
+  readonly name: string;
+  readonly encodedId: string;
+}
+
+/** One registered handler, with its command type erased. */
+interface Handler<Id, State, Event, Rejection> {
+  /** Whether `command` is the one this handler was registered for. */
+  readonly accepts: (command: Tagged) => boolean;
+  /** The type it is declared on; `none` for a creating command or a plain aggregate's. */
+  readonly on: Option.Option<Type.Any>;
+  readonly decide: (
+    command: Tagged,
+    current: Option.Option<Repository.Loaded<State>>,
+    context: DispatchContext<Id>,
+  ) => Effect.Effect<
     Decision.Accepted<State, Event> | Kept<State>,
     Rejection | AggregateNotFound | AggregateAlreadyExists
-  >
->;
+  >;
+  /** The failure when the command reaches an instance outside every handler's type. */
+  readonly inapplicable: (
+    command: Tagged,
+    context: DispatchContext<Id> & { readonly type: string },
+  ) => Effect.Effect<never, Rejection>;
+}
 
 /**
  * An aggregate definition. Build one with {@link make}, then register each
@@ -126,8 +146,13 @@ export interface Aggregate<
    * `Layer.succeed(Aggregate.Repository, repository)` or an adapter's builder.
    */
   readonly Repository: Context.Service<Repository.For<Name>, Repository.Repository<Id, State>>;
-  /** The registered handlers, tried in order. */
+  /** The registered handlers; see {@link execute} for which one runs. */
   readonly handlers: ReadonlyArray<Handler<Id, State, Event, Rejection>>;
+  /**
+   * The instance type of a stored state, for an aggregate declared on a root
+   * type; `none` for one declared on a plain state schema.
+   */
+  readonly instanceType: Option.Option<(state: State) => Type.Any>;
   /** The declared constraint rejections, by constraint name. */
   readonly constraints: R.ReadonlyRecord<string, ConstraintRejection<Id, State, Rejection>>;
 
@@ -188,6 +213,90 @@ export type CommandOf<A> =
 export type RejectionOf<A> =
   A extends Aggregate<infer _N, infer _I, infer _S, infer _E, infer _C, infer R> ? R : never;
 
+const unreachable = (command: Tagged, context: DispatchContext<unknown>) =>
+  Effect.die(`${context.name} has no handler for ${command._tag}`);
+
+const notApplicable = (
+  command: Tagged,
+  context: DispatchContext<unknown> & { readonly type: string },
+) =>
+  Effect.fail(
+    new CommandNotApplicable({
+      aggregate: context.name,
+      id: context.encodedId,
+      command: command._tag,
+      type: context.type,
+    }),
+  );
+
+/** A handler for a creating command, which fails `AggregateAlreadyExists` on a taken id. */
+const creating = <Id, State, Event extends Tagged, C extends Tagged, R>(
+  command: MessageSchema<C>,
+  decide: (
+    command: C,
+    context: HandlerContext<Id>,
+  ) => Effect.Effect<Decision.Accepted<State, Event>, R>,
+): Handler<Id, State, Event, R> => {
+  const is = Schema.is(command);
+  return {
+    accepts: is,
+    on: Option.none(),
+    decide: (input, current, context) =>
+      !is(input)
+        ? unreachable(input, context)
+        : Option.isSome(current)
+          ? Effect.fail(
+              new AggregateAlreadyExists({ aggregate: context.name, id: context.encodedId }),
+            )
+          : decide(input, { id: context.id }),
+    inapplicable: unreachable,
+  };
+};
+
+/**
+ * A handler for a command on an existing instance, which fails
+ * `AggregateNotFound` when there is none. `applies` narrows the state to the
+ * extent of the type it is declared on, if any.
+ */
+const updating = <Id, State, Narrowed extends State, Event extends Tagged, C extends Tagged, R, F>(
+  on: Option.Option<Type.Any>,
+  command: MessageSchema<C>,
+  applies: (state: State) => state is Narrowed,
+  decide: (
+    state: Narrowed,
+    command: C,
+    context: HandlerContext<Id>,
+  ) => Effect.Effect<Decision.Decision<State, Event>, R>,
+  inapplicable: (
+    command: Tagged,
+    context: DispatchContext<Id> & { readonly type: string },
+  ) => Effect.Effect<never, F>,
+): Handler<Id, State, Event, R | F> => {
+  const is = Schema.is(command);
+  return {
+    accepts: is,
+    on,
+    decide: (input, current, context) =>
+      Option.match(current, {
+        onNone: () =>
+          Effect.fail(new AggregateNotFound({ aggregate: context.name, id: context.encodedId })),
+        onSome: (loaded) => {
+          const { state } = loaded;
+          return is(input) && applies(state)
+            ? Effect.map(
+                decide(state, input, { id: context.id }),
+                (decision): Decision.Accepted<State, Event> | Kept<State> =>
+                  Decision.isUnchanged(decision) ? { _tag: "Kept", loaded } : decision,
+              )
+            : unreachable(input, context);
+        },
+      }),
+    inapplicable,
+  };
+};
+
+const everything = <State>(_: State): _ is State => true;
+
 const build = <
   Name extends string,
   Id,
@@ -198,7 +307,7 @@ const build = <
 >(
   definition: Pick<
     Aggregate<Name, Id, State, Event, Command, Rejection>,
-    "name" | "id" | "state" | "events" | "Repository"
+    "name" | "id" | "state" | "events" | "Repository" | "instanceType"
   >,
   commands: ReadonlyArray<Schema.Top>,
   handlers: ReadonlyArray<Handler<Id, State, Event, Rejection>>,
@@ -208,46 +317,29 @@ const build = <
   commands,
   handlers,
   constraints,
-  creates: (command, decide) => {
-    const is = Schema.is(command);
-    const handler: Handler<
+  creates: (command, decide) =>
+    build<
+      Name,
       Id,
       State,
       Event,
+      Command | (typeof command)["Type"],
       Rejection | Effect.Error<ReturnType<typeof decide>>
-    > = (input, current, { name, encodedId, id }) =>
-      is(input)
-        ? Option.some(
-            Option.isSome(current)
-              ? Effect.fail(new AggregateAlreadyExists({ aggregate: name, id: encodedId }))
-              : decide(input, { id }),
-          )
-        : Option.none();
-    return build(definition, [...commands, command], [...handlers, handler], constraints);
-  },
-  handles: (command, decide) => {
-    const is = Schema.is(command);
-    const handler: Handler<
+    >(definition, [...commands, command], [...handlers, creating(command, decide)], constraints),
+  handles: (command, decide) =>
+    build<
+      Name,
       Id,
       State,
       Event,
+      Command | (typeof command)["Type"],
       Rejection | Effect.Error<ReturnType<typeof decide>>
-    > = (input, current, { name, encodedId, id }) =>
-      is(input)
-        ? Option.some(
-            Option.match(current, {
-              onNone: () => Effect.fail(new AggregateNotFound({ aggregate: name, id: encodedId })),
-              onSome: (loaded) =>
-                Effect.map(
-                  decide(loaded.state, input, { id }),
-                  (decision): Decision.Accepted<State, Event> | Kept<State> =>
-                    Decision.isUnchanged(decision) ? { _tag: "Kept", loaded } : decision,
-                ),
-            }),
-          )
-        : Option.none();
-    return build(definition, [...commands, command], [...handlers, handler], constraints);
-  },
+    >(
+      definition,
+      [...commands, command],
+      [...handlers, updating(Option.none(), command, everything, decide, unreachable)],
+      constraints,
+    ),
   onConstraint: <Rejects>(constraint: string, reject: ConstraintRejection<Id, State, Rejects>) =>
     build<Name, Id, State, Event, Command, Rejection | Rejects>(definition, commands, handlers, {
       ...constraints,
@@ -301,14 +393,573 @@ export const make = <
       id: options.id,
       state: options.state,
       events: options.events,
-      Repository: Context.Service<Repository.For<Name>, Repository.Repository<Id, State>>(
-        `effect-domain/Repository/${name}`,
-      ),
+      Repository: repositoryKey<Name, Id, State>(name),
+      instanceType: Option.none(),
     },
     [],
     [],
     {},
   );
+
+const repositoryKey = <Name extends string, Id, State>(name: Name) =>
+  Context.Service<Repository.For<Name>, Repository.Repository<Id, State>>(
+    `effect-domain/Repository/${name}`,
+  );
+
+/** The names of the types an assignment gives to `Root`, or to any other root. */
+type AssignedTo<Assign, Root extends Type.Any> = {
+  [K in keyof Assign]: Assign[K] extends Type.Any
+    ? Assign[K]["name"] extends Root["name"]
+      ? K
+      : never
+    : never;
+}[keyof Assign];
+type AssignedAway<Assign, Root extends Type.Any> = {
+  [K in keyof Assign]: Assign[K] extends Type.Any
+    ? Assign[K]["name"] extends Root["name"]
+      ? never
+      : K
+    : never;
+}[keyof Assign];
+
+/**
+ * The types among `Types` in the aggregate declared on `Root`: its extent,
+ * less the types (and their subtypes) assigned to another root, unless they
+ * are assigned back to `Root` themselves.
+ *
+ * @category type-level
+ * @since 0.1.0
+ */
+export type MembersOf<Types extends Type.Any, Root extends Type.Any, Assign> =
+  Ontology.ExtentOf<Types, Root> extends infer T
+    ? T extends Type.Any
+      ? T["name"] extends AssignedTo<Assign, Root>
+        ? T
+        : [Extract<T["ancestors"][number], AssignedAway<Assign, Root>>] extends [never]
+          ? T
+          : never
+      : never
+    : never;
+
+/**
+ * An ontology divided into aggregates: the root types each aggregate is
+ * declared on, and which aggregate every type below a root belongs to. Build
+ * one with {@link partition}.
+ *
+ * @category models
+ * @since 0.1.0
+ */
+export interface Partition<Types extends Type.Any, Roots extends Types, Assign> {
+  readonly ontology: Ontology.Ontology<Types>;
+  readonly roots: ReadonlyArray<Roots>;
+  /** The types in the aggregate declared on `root`, in the ontology's order. */
+  readonly members: <Root extends Roots>(
+    root: Root,
+  ) => ReadonlyArray<MembersOf<Types, Root, Assign>>;
+  /** The root of the aggregate `type` belongs to; `none` above every root. */
+  readonly rootOf: (type: Types) => Option.Option<Roots>;
+  /** An instance whose instance type is in the aggregate declared on `root`. */
+  readonly instance: <Root extends Roots>(
+    root: Root,
+  ) => Schema.Codec<
+    Type.Instance<MembersOf<Types, Root, Assign>>,
+    Type.InstanceEncoded<MembersOf<Types, Root, Assign>>
+  >;
+  /** A type-level marker of the assignment; never present at runtime. */
+  readonly "~assign"?: Assign;
+}
+
+/** {@link Partition} with its type parameters erased, as {@link partition} builds it. */
+interface Erased {
+  readonly ontology: Ontology.Ontology<Type.Any>;
+  readonly roots: ReadonlyArray<Type.Any>;
+  readonly members: (root: Type.Any) => ReadonlyArray<Type.Any>;
+  readonly rootOf: (type: Type.Any) => Option.Option<Type.Any>;
+  readonly instance: (root: Type.Any) => Schema.Top;
+}
+
+interface Problem {
+  readonly type: string;
+  readonly message: string;
+}
+
+/** The declaration problems of `roots` and `assigned` over `ontology`, in the order found. */
+const problemsOf = (
+  ontology: Ontology.Ontology<Type.Any>,
+  roots: ReadonlyArray<Type.Any>,
+  assigned: R.ReadonlyRecord<string, Type.Any>,
+): ReadonlyArray<Problem> => [
+  ...Arr.flatMap(roots, (root) =>
+    Arr.contains(ontology.types, root)
+      ? []
+      : [{ type: root.name, message: `the root ${root.name} is not in the ontology` }],
+  ),
+  ...Arr.flatMap(roots, (root) =>
+    Arr.map(
+      Arr.filter(roots, (other) => other !== root && Type.isSubtypeOf(root, other)),
+      (other) => ({
+        type: root.name,
+        message: `the root ${root.name} is in ${other.name}'s extent; declare one aggregate on ${other.name}`,
+      }),
+    ),
+  ),
+  ...Arr.flatMap(R.toEntries(assigned), ([name, root]) =>
+    Option.match(ontology.get(name), {
+      onNone: () => [
+        { type: name, message: `${name} is assigned to ${root.name} but is not in the ontology` },
+      ],
+      onSome: (type) =>
+        Type.isSubtypeOf(type, root)
+          ? []
+          : [
+              {
+                type: name,
+                message: `${name} is assigned to ${root.name} but does not descend from it`,
+              },
+            ],
+    }),
+  ),
+];
+
+/**
+ * The root whose aggregate `type` belongs to, or the problem that leaves it
+ * unplaced: a type reaching several roots takes its own assignment, else the
+ * one every assigned supertype of it names.
+ */
+const placement = (
+  type: Type.Any,
+  roots: ReadonlyArray<Type.Any>,
+  assigned: R.ReadonlyRecord<string, Type.Any>,
+): Result.Result<Option.Option<Type.Any>, Problem> => {
+  const candidates = Arr.filter(roots, (root) => Type.isSubtypeOf(type, root));
+  if (candidates.length <= 1) {
+    return Result.succeed(Arr.head(candidates));
+  }
+  const inherited = Arr.dedupe(
+    Arr.getSomes(
+      Arr.map(
+        Arr.filter(type.ancestors, (name) => name !== type.name),
+        (name) => R.get(assigned, name),
+      ),
+    ),
+  );
+  return Option.match(
+    Option.orElse(R.get(assigned, type.name), () =>
+      inherited.length === 1 ? Arr.head(inherited) : Option.none(),
+    ),
+    {
+      onSome: (root) => Result.succeed(Option.some(root)),
+      onNone: () =>
+        Result.fail({
+          type: type.name,
+          message: `${type.name} reaches the roots ${Arr.map(candidates, (root) => root.name).join(" and ")}; assign it to one`,
+        }),
+    },
+  );
+};
+
+/**
+ * Divide `ontology` into the aggregates declared on `roots` (`AGG-004`). Each
+ * type belongs to the aggregate of the one root it descends from. A type
+ * whose supertypes reach several roots belongs to the one `assign` names for
+ * it (keyed by type name), or else to the one every assigned supertype of it
+ * names; its other supertypes still give it fields, but not commands. Throws
+ * `DeclarationError` for such a type with no assignment, an assignment to a
+ * root the type does not descend from, a root missing from the ontology, or a
+ * root inside another root's extent (refinement would cross aggregates).
+ *
+ * @example
+ * ```ts
+ * import { Aggregate, Ontology, Type } from "@thomasfosterau/effect-domain"
+ * import * as Option from "effect/Option"
+ * import * as Schema from "effect/Schema"
+ * import { deepStrictEqual } from "node:assert"
+ *
+ * const Work = Type.make("Work", { fields: { title: Schema.String } })
+ * const Event = Type.make("Event", { fields: { startsAt: Schema.String } })
+ * const Seminar = Type.make("Seminar", { supertypes: [Event, Work] })
+ *
+ * const partition = Aggregate.partition(Ontology.make([Work, Event, Seminar]), {
+ *   roots: [Work, Event],
+ *   assign: { Seminar: Event },
+ * })
+ * deepStrictEqual(partition.members(Work).map((type) => type.name), ["Work"])
+ * deepStrictEqual(partition.rootOf(Seminar).pipe(Option.map((root) => root.name)), Option.some("Event"))
+ * ```
+ *
+ * @category constructors
+ * @since 0.1.0
+ */
+export function partition<
+  Types extends Type.Any,
+  const Roots extends ReadonlyArray<Types>,
+  const Assign extends { readonly [K in Types["name"]]?: Roots[number] },
+>(
+  ontology: Ontology.Ontology<Types>,
+  options: { readonly roots: Roots; readonly assign?: Assign },
+): Partition<Types, Roots[number], Assign>;
+export function partition(
+  ontology: Ontology.Ontology<Type.Any>,
+  options: {
+    readonly roots: ReadonlyArray<Type.Any>;
+    readonly assign?: Partial<R.ReadonlyRecord<string, Type.Any>>;
+  },
+): Erased {
+  const { roots } = options;
+  const assigned = R.getSomes(R.map(options.assign ?? {}, Option.fromUndefinedOr));
+  const placed = Arr.map(ontology.types, (type) =>
+    Result.map(placement(type, roots, assigned), (root) => [type, root] as const),
+  );
+  const [resolved, unplaced] = Arr.partition(placed, (result) => result);
+  const problem = Arr.head([...problemsOf(ontology, roots, assigned), ...unplaced]);
+  if (Option.isSome(problem)) {
+    throw new DeclarationError(problem.value);
+  }
+  const members = (root: Type.Any) =>
+    Arr.filterMap(resolved, ([type, owner]) =>
+      Option.contains(owner, root) ? Result.succeed(type) : Result.failVoid,
+    );
+  return {
+    ontology,
+    roots,
+    members,
+    rootOf: (type) =>
+      Option.flatMap(
+        Arr.findFirst(resolved, ([candidate]) => candidate === type),
+        ([, owner]) => owner,
+      ),
+    instance: (root) => Schema.Union(Arr.map(members(root), (type) => type.instance)),
+  };
+}
+
+/** The instances of `Members` in `T`'s extent. */
+type InExtent<Members extends Type.Any, T extends Type.Any> = Type.Instance<
+  Ontology.ExtentOf<Members, T>
+>;
+
+/**
+ * An aggregate declared on a root type with {@link forRoot}. Its state is an
+ * instance anywhere in the aggregate; `handles` declares a command on the
+ * root, and `on(type).handles` one on a type below it, for the instances in
+ * that type's extent.
+ *
+ * @category models
+ * @since 0.1.0
+ */
+export interface Rooted<
+  in out Root extends Type.Any,
+  in out Members extends Type.Any,
+  in out Id,
+  in out Event extends Tagged,
+  out Command extends Tagged,
+  out Rejection,
+> extends Aggregate<Root["name"], Id, Type.Instance<Members>, Event, Command, Rejection> {
+  readonly root: Root;
+  /** The types this aggregate covers. */
+  readonly members: ReadonlyArray<Members>;
+
+  creates<C extends Tagged, R = never>(
+    command: MessageSchema<C>,
+    decide: (
+      command: C,
+      context: HandlerContext<Id>,
+    ) => Effect.Effect<Decision.Accepted<Type.Instance<Members>, Event>, R>,
+  ): Rooted<Root, Members, Id, Event, Command | C, Rejection | R>;
+
+  /** Register a command on the root, so that every instance accepts it. */
+  handles<C extends Tagged, R = never>(
+    command: MessageSchema<C>,
+    decide: (
+      state: Type.Instance<Members>,
+      command: C,
+      context: HandlerContext<Id>,
+    ) => Effect.Effect<Decision.Decision<Type.Instance<Members>, Event>, R>,
+  ): Rooted<Root, Members, Id, Event, Command | C, Rejection | R>;
+
+  /**
+   * Declare commands on `type`, for the instances in its extent. A handler
+   * declared there overrides one for the same command on any supertype of
+   * `type`, and an instance outside every handler's type fails
+   * `CommandNotApplicable`. Throws `DeclarationError` when `type` is outside
+   * this aggregate.
+   */
+  on<T extends Members>(
+    type: T,
+  ): {
+    handles<C extends Tagged, R = never>(
+      command: MessageSchema<C>,
+      decide: (
+        instance: InExtent<Members, T>,
+        command: C,
+        context: HandlerContext<Id>,
+      ) => Effect.Effect<Decision.Decision<Type.Instance<Members>, Event>, R>,
+    ): Rooted<Root, Members, Id, Event, Command | C, Rejection | R | CommandNotApplicable>;
+  };
+
+  onConstraint<R>(
+    constraint: string,
+    reject: ConstraintRejection<Id, Type.Instance<Members>, R>,
+  ): Rooted<Root, Members, Id, Event, Command, Rejection | R>;
+}
+
+/** Whether `instance`'s instance type is in `type`'s extent, among `members`. */
+const inExtentOf =
+  <Members extends Type.Any, T extends Type.Any>(members: ReadonlyArray<Members>, type: T) =>
+  (instance: Type.Instance<Members>): instance is Type.Instance<Members> & InExtent<Members, T> =>
+    Arr.some(members, (member) => member.name === instance.type && Type.isSubtypeOf(member, type));
+
+const buildRooted = <
+  Root extends Type.Any,
+  Members extends Type.Any,
+  Id,
+  Event extends Tagged,
+  Command extends Tagged,
+  Rejection,
+>(
+  definition: Pick<
+    Rooted<Root, Members, Id, Event, Command, Rejection>,
+    "name" | "id" | "state" | "events" | "Repository" | "instanceType" | "root" | "members"
+  >,
+  commands: ReadonlyArray<Schema.Top>,
+  handlers: ReadonlyArray<Handler<Id, Type.Instance<Members>, Event, Rejection>>,
+  constraints: R.ReadonlyRecord<string, ConstraintRejection<Id, Type.Instance<Members>, Rejection>>,
+): Rooted<Root, Members, Id, Event, Command, Rejection> => ({
+  ...definition,
+  commands,
+  handlers,
+  constraints,
+  creates: (command, decide) =>
+    buildRooted<
+      Root,
+      Members,
+      Id,
+      Event,
+      Command | (typeof command)["Type"],
+      Rejection | Effect.Error<ReturnType<typeof decide>>
+    >(definition, [...commands, command], [...handlers, creating(command, decide)], constraints),
+  handles: (command, decide) =>
+    buildRooted<
+      Root,
+      Members,
+      Id,
+      Event,
+      Command | (typeof command)["Type"],
+      Rejection | Effect.Error<ReturnType<typeof decide>>
+    >(
+      definition,
+      [...commands, command],
+      [
+        ...handlers,
+        updating(Option.some(definition.root), command, everything, decide, unreachable),
+      ],
+      constraints,
+    ),
+  on: (type) => {
+    if (!Arr.contains(definition.members, type)) {
+      throw new DeclarationError({
+        type: type.name,
+        message: `${type.name} is not in ${definition.name}'s aggregate, so it cannot declare its commands`,
+      });
+    }
+    return {
+      handles: (command, decide) =>
+        buildRooted<
+          Root,
+          Members,
+          Id,
+          Event,
+          Command | (typeof command)["Type"],
+          Rejection | Effect.Error<ReturnType<typeof decide>> | CommandNotApplicable
+        >(
+          definition,
+          [...commands, command],
+          [
+            ...handlers,
+            updating(
+              Option.some(type),
+              command,
+              inExtentOf(definition.members, type),
+              decide,
+              notApplicable,
+            ),
+          ],
+          constraints,
+        ),
+    };
+  },
+  onConstraint: <Rejects>(
+    constraint: string,
+    reject: ConstraintRejection<Id, Type.Instance<Members>, Rejects>,
+  ) =>
+    buildRooted<Root, Members, Id, Event, Command, Rejection | Rejects>(
+      definition,
+      commands,
+      handlers,
+      { ...constraints, [constraint]: reject },
+    ),
+});
+
+/**
+ * Declare the aggregate on `root`, one of `partition`'s roots. It is named
+ * after the root, its repository is keyed by the root and holds every
+ * instance in the aggregate, and its state is `partition.instance(root)`.
+ * `events` lists every event any handler may emit. Throws `DeclarationError`
+ * when `root` is not one of the partition's roots.
+ *
+ * @example
+ * ```ts
+ * import { Aggregate, Decision, Ontology, Type } from "@thomasfosterau/effect-domain"
+ * import * as Effect from "effect/Effect"
+ * import * as Schema from "effect/Schema"
+ *
+ * const Work = Type.make("Work", { fields: { title: Schema.String } })
+ * const Book = Type.make("Book", { supertypes: [Work], fields: { isbn: Schema.String } })
+ * const partition = Aggregate.partition(Ontology.make([Work, Book]), { roots: [Work] })
+ *
+ * class Retitled extends Schema.TaggedClass<Retitled>()("Retitled", { title: Schema.String }) {}
+ * class Retitle extends Schema.TaggedClass<Retitle>()("Retitle", { title: Schema.String }) {}
+ * class Reissue extends Schema.TaggedClass<Reissue>()("Reissue", { isbn: Schema.String }) {}
+ *
+ * export const Works = Aggregate.forRoot(Work, { partition, id: Schema.String, events: [Retitled] })
+ *   .handles(Retitle, (work, { title }) =>
+ *     Effect.succeed(Decision.accept(Type.patch(work, { title }), [new Retitled({ title })])),
+ *   )
+ *   .on(Book)
+ *   .handles(Reissue, (book, { isbn }) => Effect.succeed(Decision.accept(Type.patch(book, { isbn }), [])))
+ * ```
+ *
+ * @category constructors
+ * @since 0.1.0
+ */
+export const forRoot = <
+  Types extends Type.Any,
+  Roots extends Types,
+  Assign,
+  const Root extends Roots,
+  Id,
+  const Events extends ReadonlyArray<MessageSchema<Tagged>>,
+>(
+  root: Root,
+  options: {
+    readonly partition: Partition<Types, Roots, Assign>;
+    readonly id: Schema.Codec<Id, string>;
+    readonly events: Events;
+  },
+): Rooted<Root, MembersOf<Types, Root, Assign>, Id, Events[number]["Type"], never, never> => {
+  const { partition: divided, id, events } = options;
+  if (!Arr.contains(divided.roots, root)) {
+    throw new DeclarationError({
+      type: root.name,
+      message: `${root.name} is not one of the partition's roots`,
+    });
+  }
+  const members = divided.members(root);
+  return buildRooted(
+    {
+      name: root.name,
+      id,
+      state: divided.instance(root),
+      events,
+      Repository: repositoryKey(root.name),
+      instanceType: Option.some((instance) =>
+        Option.getOrElse(
+          Arr.findFirst(divided.ontology.types, (type) => type.name === instance.type),
+          () => root,
+        ),
+      ),
+      root,
+      members,
+    },
+    [],
+    [],
+    {},
+  );
+};
+
+/** `type` and its supertypes, nearest first: a breadth-first walk in declaration order. */
+const lineage = (
+  frontier: ReadonlyArray<Type.Any>,
+  seen: ReadonlyArray<string> = [],
+): ReadonlyArray<string> => {
+  const fresh = Arr.dedupe(
+    Arr.filter(
+      Arr.map(frontier, (type) => type.name),
+      (name) => !Arr.contains(seen, name),
+    ),
+  );
+  return Arr.isReadonlyArrayNonEmpty(fresh)
+    ? lineage(
+        Arr.flatMap(frontier, (type) => type.supertypes),
+        [...seen, ...fresh],
+      )
+    : seen;
+};
+
+/**
+ * The handler that decides `command`. Without a stored instance (or on a
+ * plain aggregate) it is the first registered for the command. Otherwise it
+ * is the one declared on the type nearest the instance type: no other
+ * applicable handler's type is a subtype of its type, and among unrelated
+ * ones the nearer in the instance type's lineage wins, then the earlier
+ * registered.
+ */
+const dispatch = <Id, State, Event extends Tagged, Rejection>(
+  aggregate: Pick<
+    Aggregate<string, Id, State, Event, Tagged, Rejection>,
+    "handlers" | "instanceType"
+  >,
+  command: Tagged,
+  current: Option.Option<Repository.Loaded<State>>,
+  context: DispatchContext<Id>,
+): Effect.Effect<
+  Decision.Accepted<State, Event> | Kept<State>,
+  Rejection | AggregateNotFound | AggregateAlreadyExists
+> => {
+  const accepting = Arr.filter(aggregate.handlers, (handler) => handler.accepts(command));
+  const typed = Option.flatMap(current, (loaded) =>
+    Option.map(aggregate.instanceType, (typeOf) => typeOf(loaded.state)),
+  );
+  const chosen = Option.match(typed, {
+    onNone: () => Arr.head(accepting),
+    onSome: (type) => {
+      const applicable = Arr.filter(accepting, (handler) =>
+        Option.match(handler.on, {
+          onNone: () => true,
+          onSome: (on) => Type.isSubtypeOf(type, on),
+        }),
+      );
+      const declared = Arr.getSomes(
+        Arr.map(applicable, (handler) => Option.map(handler.on, (on) => ({ handler, on }))),
+      );
+      const nearest = Arr.filter(
+        declared,
+        ({ on }) =>
+          !Arr.some(declared, (other) => other.on !== on && Type.isSubtypeOf(other.on, on)),
+      );
+      const order = lineage([type]);
+      return Option.orElse(
+        Option.map(
+          Arr.head(Arr.sortWith(nearest, ({ on }) => order.indexOf(on.name), Number.Order)),
+          ({ handler }) => handler,
+        ),
+        () => Arr.head(applicable),
+      );
+    },
+  });
+  return Option.match(chosen, {
+    onSome: (handler) => handler.decide(command, current, context),
+    onNone: () =>
+      Option.match(Arr.head(accepting), {
+        // Unreachable through the types: every `Command` has a handler.
+        onNone: () => unreachable(command, context),
+        onSome: (handler) =>
+          handler.inapplicable(command, {
+            ...context,
+            type: Option.match(typed, { onNone: () => "", onSome: (type) => type.name }),
+          }),
+      }),
+  });
+};
 
 /**
  * The outcome of an executed command.
@@ -383,14 +1034,7 @@ export const execute = <
     const encodedId = yield* Schema.encodeEffect(aggregate.id)(id).pipe(Effect.orDie);
     const current = yield* repository.load(id);
     const context = { id, name: aggregate.name, encodedId };
-    const decision = yield* Option.match(
-      Arr.findFirst(aggregate.handlers, (handler) => handler(command, current, context)),
-      {
-        // Unreachable through the types: every `Command` has a handler.
-        onNone: () => Effect.die(`${aggregate.name} has no handler for ${command._tag}`),
-        onSome: (decide) => decide,
-      },
-    );
+    const decision = yield* dispatch(aggregate, command, current, context);
     if (P.isTagged(decision, "Kept")) {
       const { state, version } = decision.loaded;
       return { id, state, version, events: [] };

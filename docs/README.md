@@ -38,12 +38,18 @@ Encodings read them, never the kernel: `Correspondence.classesOf(type)` lists th
 
 `decide` returns the next state and the events together, so there is no `evolve` to keep in step with it.
 
+## Aggregates on a root type
+
+An aggregate over a hierarchy is declared on its root type ([ADR-0008](adr/0008-an-aggregate-is-declared-on-a-root-type.md)). `Aggregate.partition(ontology, { roots, assign })` divides the ontology into aggregates: each type belongs to the one root it descends from. A type whose supertypes reach two roots, such as a `Seminar` that is both an `Event` and a `Work`, must be assigned to one (`assign: { Seminar: Event }`), and its subtypes follow it; its other supertypes still give it fields, but none of their commands. An unassigned cross-root type, an assignment to a root the type does not descend from, or a root inside another root's extent is a `DeclarationError` (`AGG-004`).
+
+`Aggregate.forRoot(root, { partition, id, events })` declares the aggregate. It is named after the root, its one repository holds every instance in it, and its state is `partition.instance(root)`. `.handles(Command, decide)` declares a command on the root; `.on(Type).handles(Command, decide)` declares one on a type below it, whose handler receives only instances in that type's extent. Commands are inherited down the extent, and when one arrives the handler declared on the type nearest the instance type runs: no other applicable handler's type is a subtype of it, and between unrelated types (a diamond) the nearer in the instance type's supertypes, in declaration order, wins. A command reaching an instance outside every declaring type's extent fails `CommandNotApplicable`. Refinement is an ordinary command whose handler calls `Type.refine`, so the instance keeps its id and history; `Type.patch` changes inherited fields while keeping the instance type.
+
 ## Executing a command
 
 `Aggregate.execute(aggregate, id, command)` runs inside the caller's transaction:
 
 1. Load the instance through `aggregate.Repository`.
-2. Run the command's handler. A rejection fails the effect.
+2. Run the command's handler (on a rooted aggregate, the one nearest the instance type). A rejection fails the effect.
 3. Save the next state with the loaded version as the expected one (`AGG-001`). A lost race fails `VersionConflict`; a broken constraint fails the rejection declared for it (`AGG-003`).
 4. Encode the events with the aggregate's event schemas and record them in the `Outbox` in the same transaction (`AGG-002`).
 
