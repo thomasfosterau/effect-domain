@@ -37,6 +37,7 @@
     "./Correspondence": "./src/Correspondence.ts",
     "./Decision": "./src/Decision.ts",
     "./Errors": "./src/Errors.ts",
+    "./FieldRole": "./src/FieldRole.ts",
     "./Ontology": "./src/Ontology.ts",
     "./OpenStatement": "./src/OpenStatement.ts",
     "./Outbox": "./src/Outbox.ts",
@@ -66,6 +67,10 @@
       "./Errors": {
         "types": "./dist/Errors.d.ts",
         "default": "./dist/Errors.js"
+      },
+      "./FieldRole": {
+        "types": "./dist/FieldRole.d.ts",
+        "default": "./dist/FieldRole.js"
       },
       "./Ontology": {
         "types": "./dist/Ontology.d.ts",

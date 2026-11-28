@@ -27,6 +27,16 @@ Each type, field and relationship may declare correspondences to terms of publis
 
 Encodings read them, never the kernel: `Correspondence.classesOf(type)` lists the published classes an instance of the type belongs to (every equivalent or narrower term of the type and its supertypes; never a close one), which the RDF encoding emits as `rdf:type`s beside the type's own; `Correspondence.fields(type)` gives each field's correspondences, inherited ones included; and `Correspondence.predicate` names the OWL, RDFS or SKOS term for publishing the ontology as RDFS. The kernel stores IRIs as strings and depends on no RDF library.
 
+## Field roles
+
+A few facts about a declared field hold at every boundary, so the kernel declares them once, as annotations on the field's schema that every encoding reads ([ADR-0013](adr/0013-encodings-read-field-roles.md)). Everything else an encoding needs (column names, attribute names, predicates) stays in its own library's annotations, beside these.
+
+- `FieldRole.managed(schema)`: an id, version or audit stamp, set at commit and never taken from a payload (`FIELD-001`).
+- `FieldRole.sensitive(schema)`: kept in state and the table encoding, never in the resource encoding, a legation replica or RDF; `FieldRole.exposedFields(type)` is what may leave the server (`FIELD-003`).
+- `FieldRole.writeOnce(schema)`: set on create, never changed after (`FIELD-002`).
+
+Roles inherit with the fields they mark, and a subtype that narrows a field keeps its roles (`FIELD-004`). `FieldRole.createInput(type)` and `FieldRole.updateInput(type)` are the payload schemas, which refuse the fields they forbid; an aggregate's commands can be declared from their fields. In a handler, `FieldRole.create(type, input, managedValues)` and `FieldRole.update(type, instance, patch)` build the next instance and fail `FieldRoleViolated` on a smuggled managed field or a changed write-once one; `FieldRole.checkTransition` checks a next state built by hand.
+
 ## Aggregates
 
 `Aggregate.make(name, { id, state, events })` defines an aggregate; `.creates(Command, decide)` and `.handles(Command, decide)` register its commands. Each handler is an Effect with no requirements:

@@ -16,6 +16,7 @@ Its model of commands, events, rejections and pure `decide` functions follows [A
 | `./Type` | `make`, `of`, `refine`, `isSubtypeOf`: the types of an ontology and their instances. |
 | `./Ontology` | `make`: a closed set of types, with each type's extent and its instance schema. |
 | `./Correspondence` | `equivalent`, `narrower`, `close`, `annotate`: correspondences from types and fields to published ontologies, and `classesOf` and `fields` for encodings. |
+| `./FieldRole` | `managed`, `sensitive`, `writeOnce`: field roles every encoding honours, the create and update payloads derived from them, and `create` / `update` / `checkTransition` for handlers. |
 | `./OpenStatement` | The open statements an instance carries beside its declared fields, `merge` and `assertedClasses`. |
 | `./Decision` | `accept`, `unchanged`: what a handler returns. |
 | `./Transaction` | The `Transaction` port, `atomically` and the `InTransaction` marker. |

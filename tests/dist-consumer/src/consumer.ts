@@ -11,6 +11,7 @@ import {
   Aggregate,
   Correspondence,
   Decision,
+  FieldRole,
   Ontology,
   Transaction,
   Type,
@@ -98,3 +99,22 @@ const Named = Type.make("Named", {
 });
 expectTypeOf<Type.FieldsOf<typeof Named>>().toEqualTypeOf<{ readonly name: string }>();
 expectTypeOf(Correspondence.classesOf(Named)).toEqualTypeOf<ReadonlyArray<string>>();
+
+// Field roles keep their compile-time marks through the emitted declarations.
+const Member = Type.make("Member", {
+  fields: {
+    email: Schema.String,
+    handle: FieldRole.writeOnce(Schema.String),
+    createdAt: FieldRole.managed(Schema.String),
+  },
+});
+expectTypeOf<FieldRole.CreateInput<typeof Member>>().toEqualTypeOf<{
+  readonly email: string;
+  readonly handle: string;
+  readonly createdAt?: never;
+}>();
+expectTypeOf<FieldRole.UpdateInput<typeof Member>>().toEqualTypeOf<{
+  readonly email?: string;
+  readonly handle?: never;
+  readonly createdAt?: never;
+}>();

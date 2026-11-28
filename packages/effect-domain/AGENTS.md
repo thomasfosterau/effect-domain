@@ -15,6 +15,7 @@ The kernel. The adapter packages build on it; it never imports them. Invariant I
 - **Events record only an accepted change, in the same transaction** (`AGG-002`). A rejection, a conflict or `Unchanged` records nothing.
 - **Refinement moves only downward** (`TYPE-001`), and **a type keeps every inherited field** (`TYPE-002`). Never add an upward or sideways move, or a way to drop a supertype's field; a malformed declaration (including a correspondence, `TYPE-003`) throws `DeclarationError` at module load.
 - **A type belongs to at most one aggregate** (`AGG-004`). `Aggregate.partition` places every type under exactly one root or none; never let a supertype outside the aggregate contribute commands, or a rooted aggregate store a type it does not cover.
+- **Field roles hold at every boundary** (`FIELD-001` to `FIELD-004`). A kernel-managed field never comes from a payload, a write-once field never changes after create, a sensitive field never leaves the server, and a subtype keeps every role it inherits. Roles are inert annotations encodings read; never model them as `VariantSchema` variants (ADR-0013).
 - **Handlers have no requirements.** `decide` is an `Effect<_, Rejection, never>`, so it runs identically offline and on the server. Anything that needs a service belongs outside the handler.
 
 ## Terms
@@ -30,4 +31,5 @@ The kernel. The adapter packages build on it; it never imports them. Invariant I
 - **Correspondence**: a link from a type (`Type.make`'s `correspondences`) or a field (`Correspondence.annotate`) to a published term's IRI, equivalent, narrower or close; only the first two are emitted as classes (`TYPE-003`).
 - **Root type**: the type a rooted aggregate is declared on (`Aggregate.forRoot`); the aggregate covers its extent, less cross-root types assigned elsewhere, and its repository is keyed by the root.
 - **Partition**: an ontology divided into aggregates by their roots (`Aggregate.partition`), with each cross-root type's assignment.
+- **Field role**: kernel-managed, sensitive or write-once, an annotation on a declared field from `FieldRole`, which every encoding honours.
 - **Open statement**: a property and value an instance carries beyond its declared fields (`OpenStatement`), versioned with it and never interpreted.
