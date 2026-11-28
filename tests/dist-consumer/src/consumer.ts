@@ -9,12 +9,15 @@ import * as Schema from "effect/Schema";
 import { expectTypeOf } from "vite-plus/test";
 import {
   Aggregate,
+  Archive as Archiving,
+  Audit,
   Correspondence,
   Decision,
   FieldRole,
   Ontology,
   Relationship,
   Trait,
+  Tenancy,
   Transaction,
   Type,
 } from "@thomasfosterau/effect-domain";
@@ -25,6 +28,8 @@ import type {
   AggregateAlreadyExists,
   InvalidRefinement,
   RelationshipOutOfRange,
+  CrossTenantAccess,
+  InstanceArchived,
 } from "@thomasfosterau/effect-domain/Errors";
 import * as Testing from "@thomasfosterau/effect-domain/Testing";
 
@@ -56,7 +61,13 @@ export const program = Transaction.atomically(
 );
 
 expectTypeOf<Effect.Error<typeof program>>().toEqualTypeOf<
-  Closed | AggregateNotFound | AggregateAlreadyExists | VersionConflict | TransientFailure
+  | Closed
+  | AggregateNotFound
+  | AggregateAlreadyExists
+  | CrossTenantAccess
+  | InstanceArchived
+  | VersionConflict
+  | TransientFailure
 >();
 expectTypeOf<Effect.Success<typeof program>["state"]>().toEqualTypeOf<{
   readonly owner: string;
@@ -157,3 +168,20 @@ export const Ledgers = Aggregate.forRoot(Ledger, {
   events: [],
 });
 expectTypeOf<Aggregate.CommandOf<typeof Ledgers>>().toEqualTypeOf<Archive>();
+
+// Stamped fields are kernel-managed, and a handler is never asked for them.
+const Journal = Type.make("Journal", {
+  fields: { name: Schema.String, ...Tenancy.fields, ...Audit.fields, ...Archiving.fields },
+});
+expectTypeOf<FieldRole.CreateInput<typeof Journal>>().toEqualTypeOf<{
+  readonly name: string;
+  readonly tenantId?: never;
+  readonly createdAt?: never;
+  readonly createdBy?: never;
+  readonly updatedAt?: never;
+  readonly updatedBy?: never;
+  readonly archivedAt?: never;
+}>();
+expectTypeOf<FieldRole.StampedKeys<(typeof Journal)["fields"]>>().toEqualTypeOf<
+  "tenantId" | "createdAt" | "createdBy" | "updatedAt" | "updatedBy" | "archivedAt"
+>();

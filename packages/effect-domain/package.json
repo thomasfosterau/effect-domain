@@ -34,6 +34,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./Aggregate": "./src/Aggregate.ts",
+    "./Archive": "./src/Archive.ts",
+    "./Audit": "./src/Audit.ts",
     "./Correspondence": "./src/Correspondence.ts",
     "./Decision": "./src/Decision.ts",
     "./Errors": "./src/Errors.ts",
@@ -44,6 +46,8 @@
     "./Relationship": "./src/Relationship.ts",
     "./Repository": "./src/Repository.ts",
     "./Trait": "./src/Trait.ts",
+    "./Stamp": "./src/Stamp.ts",
+    "./Tenancy": "./src/Tenancy.ts",
     "./Transaction": "./src/Transaction.ts",
     "./Type": "./src/Type.ts",
     "./Testing": "./src/Testing.ts"
@@ -57,6 +61,14 @@
       "./Aggregate": {
         "types": "./dist/Aggregate.d.ts",
         "default": "./dist/Aggregate.js"
+      },
+      "./Archive": {
+        "types": "./dist/Archive.d.ts",
+        "default": "./dist/Archive.js"
+      },
+      "./Audit": {
+        "types": "./dist/Audit.d.ts",
+        "default": "./dist/Audit.js"
       },
       "./Correspondence": {
         "types": "./dist/Correspondence.d.ts",
@@ -97,6 +109,14 @@
       "./Trait": {
         "types": "./dist/Trait.d.ts",
         "default": "./dist/Trait.js"
+      },
+      "./Stamp": {
+        "types": "./dist/Stamp.d.ts",
+        "default": "./dist/Stamp.js"
+      },
+      "./Tenancy": {
+        "types": "./dist/Tenancy.d.ts",
+        "default": "./dist/Tenancy.js"
       },
       "./Transaction": {
         "types": "./dist/Transaction.d.ts",

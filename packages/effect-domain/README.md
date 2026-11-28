@@ -19,6 +19,10 @@ Its model of commands, events, rejections and pure `decide` functions follows [A
 | `./Correspondence` | `equivalent`, `narrower`, `close`, `annotate`: correspondences from types and fields to published ontologies, and `classesOf` and `fields` for encodings. |
 | `./FieldRole` | `managed`, `sensitive`, `writeOnce`: field roles every encoding honours, the create and update payloads derived from them, and `create` / `update` / `checkTransition` for handlers. |
 | `./Relationship` | `one`, `many`: relationship fields holding target ids; `declarationOf`; `rejectOutOfRange`. |
+| `./Tenancy` | `fields`, `CurrentTenant`, `withTenant`: the tenant scope `execute` enforces. |
+| `./Audit` | `fields`, `CurrentActor`, `withActor`: created and updated stamps, set at commit. |
+| `./Archive` | `fields`, the `Archive` and `Restore` commands and their handlers and events, and `isActive`, the default read filter. |
+| `./Stamp` | `stamped`, `apply`: the stamped fields `execute` fills at commit. |
 | `./OpenStatement` | The open statements an instance carries beside its declared fields, `merge` and `assertedClasses`. |
 | `./Decision` | `accept`, `unchanged`: what a handler returns. |
 | `./Transaction` | The `Transaction` port, `atomically` and the `InTransaction` marker; `staged`, `makeJournal` and `stage` for backends without interactive transactions. |
@@ -26,6 +30,8 @@ Its model of commands, events, rejections and pure `decide` functions follows [A
 | `./Outbox` | The outbox port and its `Entry`. |
 | `./Errors` | `AggregateNotFound`, `AggregateAlreadyExists`, `VersionConflict`, `ConstraintViolated`, `TransientFailure`, `DeclarationError`, `InvalidRefinement`, `RelationshipOutOfRange`. |
 | `./Testing` | An in-memory backend for every port, in either transaction mode (`layer`, `layerStaged`). |
+| `./Errors` | `AggregateNotFound`, `AggregateAlreadyExists`, `VersionConflict`, `ConstraintViolated`, `TransientFailure`, `DeclarationError`, `InvalidRefinement`, `RelationshipOutOfRange`, `CrossTenantAccess`, `InstanceArchived`. |
+| `./Testing` | An in-memory backend for every port. |
 
 The [guide](../../docs/README.md) explains the model and each port's contract.
 

@@ -19,6 +19,7 @@ The kernel. The adapter packages build on it; it never imports them. Invariant I
 - **Field roles hold at every boundary** (`FIELD-001` to `FIELD-004`). A kernel-managed field never comes from a payload, a write-once field never changes after create, a sensitive field never leaves the server, and a subtype keeps every role it inherits. Roles are inert annotations encodings read; never model them as `VariantSchema` variants (ADR-0013).
 - **A relationship's targets are checked at commit, never in `decide`** (`REL-001`): a backend reports a missing or out-of-range target as `ConstraintViolated` on the relationship's `<domain>.<field>` constraint, and `Relationship.rejectOutOfRange` turns it into `RelationshipOutOfRange`. Inverses are derived, never stored; a malformed relationship declaration throws `DeclarationError` (`REL-002`).
 - **A trait is never a type and never an aggregate** (`TRAIT-001`, `TRAIT-002`). Its commands join the including type's aggregate and change only the trait's fields; a field clash between traits, or with the type's own or inherited fields, throws `DeclarationError`.
+- **Stamps are filled at commit** (`STAMP-001`, `TENANT-001`, `ARCHIVE-001`). `execute` reads the clock, actor and tenant and stamps the next state after the handler decides; never pass them to a handler, and never add a hard delete.
 - **Handlers have no requirements.** `decide` is an `Effect<_, Rejection, never>`, so it runs identically offline and on the server. Anything that needs a service belongs outside the handler.
 
 ## Terms
@@ -36,5 +37,6 @@ The kernel. The adapter packages build on it; it never imports them. Invariant I
 - **Partition**: an ontology divided into aggregates by their roots (`Aggregate.partition`), with each cross-root type's assignment.
 - **Field role**: kernel-managed, sensitive or write-once, an annotation on a declared field from `FieldRole`, which every encoding honours.
 - **Trait**: fields and commands from `Trait.make` a type includes (`Type.make`'s `traits`); its commands join the type's own aggregate, and it has no instances (ADR-0011).
+- **Stamped field**: a kernel-managed field `execute` fills at commit (`Stamp`): the tenant (`Tenancy`), the created and updated stamps (`Audit`) and `archivedAt` (`Archive`).
 - **Open statement**: a property and value an instance carries beyond its declared fields (`OpenStatement`), versioned with it and never interpreted.
 - **Relationship**: a declared field holding target ids (`Relationship.one` / `.many`), with a range type over its extent, a cardinality and an optional named inverse; resolved per type by `ontology.relationships`.

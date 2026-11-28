@@ -53,6 +53,30 @@ export interface Roled<R extends Role> {
   readonly [RolesTypeId]: { readonly [K in R]: true };
 }
 
+declare const StampedTypeId: unique symbol;
+
+/**
+ * The compile-time mark `Stamp.stamped` leaves on a kernel-managed field that
+ * `Aggregate.execute` fills at commit, so {@link ManagedValues} never asks a
+ * handler for it.
+ *
+ * @category type-level
+ * @since 0.1.0
+ */
+export interface Stamped<K extends string> {
+  readonly [StampedTypeId]: K;
+}
+
+/**
+ * The keys of `Fields` the kernel stamps at commit.
+ *
+ * @category type-level
+ * @since 0.1.0
+ */
+export type StampedKeys<Fields extends Schema.Struct.Fields> = {
+  [K in keyof Fields]: Fields[K] extends Stamped<string> ? K : never;
+}[keyof Fields];
+
 const isRoles = Schema.is(Schema.Array(Role));
 
 /**
@@ -222,14 +246,15 @@ export type CreateInput<T extends Type.Any> = Schema.Struct.Type<CreateFields<T[
 export type UpdateInput<T extends Type.Any> = Schema.Struct.Type<UpdateFields<T["fields"]>>;
 
 /**
- * The values of `T`'s kernel-managed fields.
+ * The values of `T`'s kernel-managed fields, less the stamped ones
+ * `Aggregate.execute` fills at commit.
  *
  * @category type-level
  * @since 0.1.0
  */
 export type ManagedValues<T extends Type.Any> = Pick<
   Type.FieldsOf<T>,
-  KeysWith<T["fields"], "managed"> & keyof Type.FieldsOf<T>
+  Exclude<KeysWith<T["fields"], "managed">, StampedKeys<T["fields"]>> & keyof Type.FieldsOf<T>
 >;
 
 /**
@@ -329,7 +354,8 @@ const ownFields = (type: Type.Any, values: Values): Values =>
 
 /**
  * A new instance of `type` from a create payload and the values of its
- * kernel-managed fields. Fails `FieldRoleViolated` when the payload carries a
+ * kernel-managed fields; the stamped ones are left for `Aggregate.execute`
+ * to fill at commit. Fails `FieldRoleViolated` when the payload carries a
  * kernel-managed field (`FIELD-001`); keys that are not fields of `type`,
  * such as a command's `_tag`, are left out.
  *

@@ -51,6 +51,16 @@ A trait ([ADR-0011](adr/0011-traits-ship-behaviour-a-type-opts-into.md)) is beha
 
 A trait's commands join the aggregate its including type belongs to, registered on the member nearest the root that includes it, so a trait never forms an aggregate or crosses a boundary. The nearest-handler rule decides between them, and a command a type declares itself beats its trait's on the same type. A trait's handler sees the instance through `Trait.Including<Fields>` and changes only the trait's fields and the statements; the kernel keeps every other field of the stored instance (`TRAIT-001`). Two traits declaring one field on a type, a trait and the type's own field of one name, or a trait field replacing an inherited one with a different schema, throw `DeclarationError` (`TRAIT-002`).
 
+## Tenancy, audit stamps and archiving
+
+Three concerns cut across every type, so the kernel declares their fields once and fills them at commit. They are shaped as traits ([ADR-0011](adr/0011-traits-ship-behaviour-a-type-opts-into.md)): fields a type includes and, for archiving, the commands that go with them, joining the aggregate the type already belongs to. Each is a set of stamped fields, kernel-managed (`FIELD-001`) and annotated with what they record, which a type spreads into its own and its subtypes inherit:
+
+- `Tenancy.fields` (`tenantId`): the instance's tenant, stamped on create from `Tenancy.CurrentTenant`. A command on it from any other tenant, or with none in scope, fails `CrossTenantAccess` before the handler runs, and so does creating one with no tenant (`TENANT-001`). Repositories and reads scope by the same tenant.
+- `Audit.fields` (`createdAt`, `createdBy`, `updatedAt`, `updatedBy`): stamped from `Clock` and `Audit.CurrentActor`, the creation pair once and the update pair on every accepted change (`STAMP-001`). With no actor in scope the actor stamps are empty.
+- `Archive.fields` (`archivedAt`): nothing is hard-deleted. Register `.handles(Archive.Archive, Archive.archive)` and `.handles(Archive.Restore, Archive.restore)`, and list `Archive.Archived` and `Archive.Restored` in the aggregate's events. An archived instance accepts no other command, failing `InstanceArchived` (`ARCHIVE-001`), and a default read leaves it out with `Archive.isActive` (`ARCHIVE-002`).
+
+`Aggregate.execute` fills the stamps of a rooted aggregate's next state after the handler decides, replacing anything the handler put there, so a handler needs no service and `FieldRole.create` asks only for the managed fields that are not stamped. `Stamp.stamped(kind)` stamps a field under another name.
+
 ## Aggregates
 
 `Aggregate.make(name, { id, state, events })` defines an aggregate; `.creates(Command, decide)` and `.handles(Command, decide)` register its commands. Each handler is an Effect with no requirements:
@@ -73,9 +83,10 @@ An aggregate over a hierarchy is declared on its root type ([ADR-0008](adr/0008-
 `Aggregate.execute(aggregate, id, command)` runs inside the caller's transaction:
 
 1. Load the instance through `aggregate.Repository`.
-2. Run the command's handler (on a rooted aggregate, the one nearest the instance type). A rejection fails the effect.
-3. Save the next state with the loaded version as the expected one (`AGG-001`). A lost race fails `VersionConflict`; a broken constraint fails the rejection declared for it (`AGG-003`).
-4. Encode the events with the aggregate's event schemas and record them in the `Outbox` in the same transaction (`AGG-002`).
+2. On a rooted aggregate, check the tenant and the archive stamp (`TENANT-001`, `ARCHIVE-001`).
+3. Run the command's handler (on a rooted aggregate, the one nearest the instance type). A rejection fails the effect.
+4. Fill the next state's stamps from the clock, the actor and the tenant (`STAMP-001`), and save it with the loaded version as the expected one (`AGG-001`). A lost race fails `VersionConflict`; a broken constraint fails the rejection declared for it (`AGG-003`).
+5. Encode the events with the aggregate's event schemas and record them in the `Outbox` in the same transaction (`AGG-002`).
 
 Any failure rolls back everything the enclosing `atomically` wrote.
 
