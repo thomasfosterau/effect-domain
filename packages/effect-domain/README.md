@@ -20,11 +20,11 @@ Its model of commands, events, rejections and pure `decide` functions follows [A
 | `./Relationship` | `one`, `many`: relationship fields holding target ids; `declarationOf`; `rejectOutOfRange`. |
 | `./OpenStatement` | The open statements an instance carries beside its declared fields, `merge` and `assertedClasses`. |
 | `./Decision` | `accept`, `unchanged`: what a handler returns. |
-| `./Transaction` | The `Transaction` port, `atomically` and the `InTransaction` marker. |
+| `./Transaction` | The `Transaction` port, `atomically` and the `InTransaction` marker; `staged`, `makeJournal` and `stage` for backends without interactive transactions. |
 | `./Repository` | The repository port and `Version`. |
 | `./Outbox` | The outbox port and its `Entry`. |
 | `./Errors` | `AggregateNotFound`, `AggregateAlreadyExists`, `VersionConflict`, `ConstraintViolated`, `TransientFailure`, `DeclarationError`, `InvalidRefinement`, `RelationshipOutOfRange`. |
-| `./Testing` | An in-memory backend for every port. |
+| `./Testing` | An in-memory backend for every port, in either transaction mode (`layer`, `layerStaged`). |
 
 The [guide](../../docs/README.md) explains the model and each port's contract.
 
