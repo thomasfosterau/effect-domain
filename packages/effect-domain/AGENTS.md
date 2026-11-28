@@ -9,7 +9,8 @@ The kernel. The adapter packages build on it; it never imports them. Invariant I
 
 ## Invariants
 
-- **A transaction is all or nothing, and nesting is a savepoint** (`TX-001`). Never add a write path that bypasses `Transaction.atomically`, and never add change tracking or a deferred flush: writes go to the backend as they happen.
+- **A transaction is all or nothing, and nesting is a savepoint** (`TX-001`). Never add a write path that bypasses `Transaction.atomically`, and never add change tracking: on an interactive backend writes go to it as they happen.
+- **A staged batch commits once, guarded, after the work succeeds** (`TX-003`). `Transaction.staged` is the only deferred flush, for backends without interactive transactions: only a commit conflict re-runs the work, a bounded number of times, and the work's own failures are never retried.
 - **Ports require `InTransaction`** (`TX-002`). Every repository and outbox operation keeps it in its requirements.
 - **The expected version is the one the decision was made on** (`AGG-001`). `execute` saves with the loaded version; don't add a read between the load and the save.
 - **Events record only an accepted change, in the same transaction** (`AGG-002`). A rejection, a conflict or `Unchanged` records nothing.
