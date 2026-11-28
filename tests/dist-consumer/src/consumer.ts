@@ -13,6 +13,7 @@ import {
   Decision,
   FieldRole,
   Ontology,
+  Relationship,
   Transaction,
   Type,
 } from "@thomasfosterau/effect-domain";
@@ -22,6 +23,7 @@ import type {
   VersionConflict,
   AggregateAlreadyExists,
   InvalidRefinement,
+  RelationshipOutOfRange,
 } from "@thomasfosterau/effect-domain/Errors";
 import * as Testing from "@thomasfosterau/effect-domain/Testing";
 
@@ -118,3 +120,17 @@ expectTypeOf<FieldRole.UpdateInput<typeof Member>>().toEqualTypeOf<{
   readonly handle?: never;
   readonly createdAt?: never;
 }>();
+
+// Relationships: id fields typed by their id schema, and the rejection joins the error channel.
+const Work = Type.make("Work", {
+  fields: { creator: Relationship.one("Agent"), cites: Relationship.many("Work") },
+});
+const catalogue = Ontology.make([Agent, Person, Organization, Work]);
+expectTypeOf<Type.FieldsOf<typeof Work>>().toEqualTypeOf<{
+  readonly creator: string;
+  readonly cites: ReadonlyArray<string>;
+}>();
+export const Works = Relationship.rejectOutOfRange(catalogue, Work)(Account);
+expectTypeOf<Aggregate.RejectionOf<typeof Works>>().toEqualTypeOf<
+  Closed | RelationshipOutOfRange
+>();

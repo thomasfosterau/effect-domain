@@ -41,6 +41,7 @@
     "./Ontology": "./src/Ontology.ts",
     "./OpenStatement": "./src/OpenStatement.ts",
     "./Outbox": "./src/Outbox.ts",
+    "./Relationship": "./src/Relationship.ts",
     "./Repository": "./src/Repository.ts",
     "./Transaction": "./src/Transaction.ts",
     "./Type": "./src/Type.ts",
@@ -83,6 +84,10 @@
       "./Outbox": {
         "types": "./dist/Outbox.d.ts",
         "default": "./dist/Outbox.js"
+      },
+      "./Relationship": {
+        "types": "./dist/Relationship.d.ts",
+        "default": "./dist/Relationship.js"
       },
       "./Repository": {
         "types": "./dist/Repository.d.ts",

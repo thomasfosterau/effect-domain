@@ -37,6 +37,14 @@ A few facts about a declared field hold at every boundary, so the kernel declare
 
 Roles inherit with the fields they mark, and a subtype that narrows a field keeps its roles (`FIELD-004`). `FieldRole.createInput(type)` and `FieldRole.updateInput(type)` are the payload schemas, which refuse the fields they forbid; an aggregate's commands can be declared from their fields. In a handler, `FieldRole.create(type, input, managedValues)` and `FieldRole.update(type, instance, patch)` build the next instance and fail `FieldRoleViolated` on a smuggled managed field or a changed write-once one; `FieldRole.checkTransition` checks a next state built by hand.
 
+## Relationships
+
+A relationship ([ADR-0005](adr/0005-relationships-belong-to-their-subject.md)) is a field of its subject declared with `Relationship.one(range, { inverse, id })` or `Relationship.many(...)`. The field holds target ids (`Schema.String` unless `id` names a branded schema), so the subject's commands change it, it is versioned with the subject and subtypes inherit it; wrap a to-one relationship in `Schema.optionalKey` when a subject may have no target. The range is named, so a type may relate to itself or to a type declared later, and targets may be any instance of the range's extent. A subtype may redeclare an inherited relationship to narrow its range.
+
+`Ontology.make` checks the declarations (`REL-002`) and resolves them: `ontology.relationships(type)` lists a type's relationships with their domain (the type that first declares them), range, cardinality, inverse and constraint name `<domain>.<field>`; `ontology.inverses(type)` lists the inverses that reach an instance of `type`, which encodings derive and nothing stores; `ontology.targets(instance)` gives the encoded ids each relationship holds.
+
+`decide` cannot load a target, so the backend checks targets at commit (`REL-001`): a missing target, or one whose instance type is outside the range, is a `ConstraintViolated` on the relationship's constraint, which `Relationship.rejectOutOfRange(ontology, type)(aggregate)` maps to the typed `RelationshipOutOfRange`. `Testing.repository(aggregate, { ontology })` checks targets across every repository of the same in-memory backend. A relationship with facts of its own is reified: an ordinary type with a relationship to each end.
+
 ## Aggregates
 
 `Aggregate.make(name, { id, state, events })` defines an aggregate; `.creates(Command, decide)` and `.handles(Command, decide)` register its commands. Each handler is an Effect with no requirements:
