@@ -30,6 +30,7 @@ import {
 import type * as Ontology from "./Ontology.ts";
 import { Outbox, type Event as OutboxEvent } from "./Outbox.ts";
 import type * as Repository from "./Repository.ts";
+import type * as Trait from "./Trait.ts";
 import type { InTransaction } from "./Transaction.ts";
 import * as Type from "./Type.ts";
 
@@ -104,6 +105,8 @@ interface Handler<Id, State, Event, Rejection> {
   readonly accepts: (command: Tagged) => boolean;
   /** The type it is declared on; `none` for a creating command or a plain aggregate's. */
   readonly on: Option.Option<Type.Any>;
+  /** Whether a trait the type includes gives it, so that one the type declares itself wins. */
+  readonly fromTrait: boolean;
   readonly decide: (
     command: Tagged,
     current: Option.Option<Repository.Loaded<State>>,
@@ -201,7 +204,11 @@ export interface Aggregate<
  * @since 0.1.0
  */
 export type CommandOf<A> =
-  A extends Aggregate<infer _N, infer _I, infer _S, infer _E, infer C, infer _R> ? C : never;
+  A extends Rooted<infer _T, infer _M, infer _I, infer _E, infer C, infer _R>
+    ? C
+    : A extends Aggregate<infer _N, infer _I, infer _S, infer _E, infer C, infer _R>
+      ? C
+      : never;
 
 /**
  * The rejections an aggregate's handlers and constraint declarations can fail
@@ -211,7 +218,11 @@ export type CommandOf<A> =
  * @since 0.1.0
  */
 export type RejectionOf<A> =
-  A extends Aggregate<infer _N, infer _I, infer _S, infer _E, infer _C, infer R> ? R : never;
+  A extends Rooted<infer _T, infer _M, infer _I, infer _E, infer _C, infer R>
+    ? R
+    : A extends Aggregate<infer _N, infer _I, infer _S, infer _E, infer _C, infer R>
+      ? R
+      : never;
 
 const unreachable = (command: Tagged, context: DispatchContext<unknown>) =>
   Effect.die(`${context.name} has no handler for ${command._tag}`);
@@ -241,6 +252,7 @@ const creating = <Id, State, Event extends Tagged, C extends Tagged, R>(
   return {
     accepts: is,
     on: Option.none(),
+    fromTrait: false,
     decide: (input, current, context) =>
       !is(input)
         ? unreachable(input, context)
@@ -276,6 +288,7 @@ const updating = <Id, State, Narrowed extends State, Event extends Tagged, C ext
   return {
     accepts: is,
     on,
+    fromTrait: false,
     decide: (input, current, context) =>
       Option.match(current, {
         onNone: () =>
@@ -831,7 +844,7 @@ const buildRooted = <
  * @category constructors
  * @since 0.1.0
  */
-export const forRoot = <
+export function forRoot<
   Types extends Type.Any,
   Roots extends Types,
   Assign,
@@ -845,8 +858,23 @@ export const forRoot = <
     readonly id: Schema.Codec<Id, string>;
     readonly events: Events;
   },
-): Rooted<Root, MembersOf<Types, Root, Assign>, Id, Events[number]["Type"], never, never> => {
-  const { partition: divided, id, events } = options;
+): Rooted<
+  Root,
+  MembersOf<Types, Root, Assign>,
+  Id,
+  Events[number]["Type"] | Trait.EventOf<TraitsOf<MembersOf<Types, Root, Assign>>>,
+  Trait.CommandOf<TraitsOf<MembersOf<Types, Root, Assign>>>,
+  TraitRejectionOf<TraitsOf<MembersOf<Types, Root, Assign>>>
+>;
+export function forRoot(
+  root: Type.Any,
+  options: {
+    readonly partition: Partition<Type.Any, Type.Any, unknown>;
+    readonly id: Schema.Codec<unknown, string>;
+    readonly events: ReadonlyArray<MessageSchema<Tagged>>;
+  },
+): Rooted<Type.Any, Type.Any, unknown, Tagged, Tagged, unknown> {
+  const { partition: divided, id } = options;
   if (!Arr.contains(divided.roots, root)) {
     throw new DeclarationError({
       type: root.name,
@@ -854,12 +882,14 @@ export const forRoot = <
     });
   }
   const members = divided.members(root);
+  const included = traitHandlers(members);
+  const traits = Arr.dedupe(Arr.flatMap(members, (member) => member.traits));
   return buildRooted(
     {
       name: root.name,
       id,
       state: divided.instance(root),
-      events,
+      events: Arr.dedupe([...options.events, ...Arr.flatMap(traits, (trait) => trait.events)]),
       Repository: repositoryKey(root.name),
       instanceType: Option.some((instance) =>
         Option.getOrElse(
@@ -870,11 +900,89 @@ export const forRoot = <
       root,
       members,
     },
-    [],
-    [],
+    Arr.dedupe(Arr.map(included, ({ command }) => command)),
+    Arr.map(included, ({ handler }) => handler),
     {},
   );
-};
+}
+
+/** The traits the types `Members` include. */
+type TraitsOf<Members extends Type.Any> = Members["traits"][number];
+
+/** A trait's rejections, and `CommandNotApplicable` for an instance outside its including type. */
+type TraitRejectionOf<Traits> = [Traits] extends [never]
+  ? never
+  : Trait.RejectionOf<Traits> | CommandNotApplicable;
+
+/**
+ * The handlers the traits of `members` give them: each registered on the
+ * member nearest the root that includes it, which its subtypes then inherit.
+ * A trait's handler keeps only the trait's fields (and the statements) of the
+ * state it returns.
+ */
+const traitHandlers = (
+  members: ReadonlyArray<Type.Any>,
+): ReadonlyArray<{
+  readonly command: MessageSchema<Tagged>;
+  readonly handler: Handler<unknown, Type.Instance<Type.Any>, Tagged, Tagged>;
+}> =>
+  Arr.flatMap(members, (member) =>
+    Arr.flatMap(
+      Arr.filter(
+        member.traits,
+        (trait: Trait.Any) =>
+          !Arr.some(
+            members,
+            (other) =>
+              other !== member &&
+              Type.isSubtypeOf(member, other) &&
+              Arr.contains(other.traits, trait),
+          ),
+      ),
+      (trait: Trait.Any) =>
+        Arr.map(trait.handlers, (traitHandler: Trait.Handler) => ({
+          command: traitHandler.command,
+          handler: {
+            ...updating(
+              Option.some(member),
+              traitHandler.command,
+              inExtentOf(members, member),
+              (
+                instance: Type.Instance<Type.Any>,
+                command: Tagged,
+                context: HandlerContext<unknown>,
+              ) =>
+                Effect.map(
+                  traitHandler.decide(instance, command, context),
+                  (decision): Decision.Decision<Type.Instance<Type.Any>, Tagged> =>
+                    Decision.isUnchanged(decision)
+                      ? decision
+                      : Decision.accept(
+                          keepTraitFields(trait, instance, decision.state),
+                          decision.events,
+                        ),
+                ),
+              notApplicable,
+            ),
+            fromTrait: true,
+          },
+        })),
+    ),
+  );
+
+/** `instance` with `trait`'s fields and the statements taken from `next`. */
+const keepTraitFields = (
+  trait: Trait.Any,
+  instance: Type.Instance<Type.Any>,
+  next: Trait.Including<Schema.Struct.Fields>,
+): Type.Instance<Type.Any> => ({
+  type: instance.type,
+  fields: {
+    ...R.filter(instance.fields, (_, field) => !R.has(trait.fields, field)),
+    ...R.filter(next.fields, (_, field) => R.has(trait.fields, field)),
+  },
+  statements: next.statements,
+});
 
 /** `type` and its supertypes, nearest first: a breadth-first walk in declaration order. */
 const lineage = (
@@ -900,8 +1008,8 @@ const lineage = (
  * plain aggregate) it is the first registered for the command. Otherwise it
  * is the one declared on the type nearest the instance type: no other
  * applicable handler's type is a subtype of its type, and among unrelated
- * ones the nearer in the instance type's lineage wins, then the earlier
- * registered.
+ * ones the nearer in the instance type's lineage wins, then one the type
+ * declares itself over one a trait gives it, then the earlier registered.
  */
 const dispatch = <Id, State, Event extends Tagged, Rejection>(
   aggregate: Pick<
@@ -939,7 +1047,13 @@ const dispatch = <Id, State, Event extends Tagged, Rejection>(
       const order = lineage([type]);
       return Option.orElse(
         Option.map(
-          Arr.head(Arr.sortWith(nearest, ({ on }) => order.indexOf(on.name), Number.Order)),
+          Arr.head(
+            Arr.sortWith(
+              nearest,
+              ({ on, handler }) => order.indexOf(on.name) * 2 + (handler.fromTrait ? 1 : 0),
+              Number.Order,
+            ),
+          ),
           ({ handler }) => handler,
         ),
         () => Arr.head(applicable),

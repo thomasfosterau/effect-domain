@@ -16,6 +16,7 @@ import * as Correspondence from "./Correspondence.ts";
 import { DeclarationError, InvalidRefinement } from "./Errors.ts";
 import * as FieldRole from "./FieldRole.ts";
 import * as OpenStatement from "./OpenStatement.ts";
+import type * as Trait from "./Trait.ts";
 
 /**
  * The schema of one instance of a type: its instance type's name, its
@@ -43,14 +44,20 @@ export interface Type<
   Name extends string,
   Fields extends Schema.Struct.Fields,
   Ancestors extends string = Name,
+  Traits extends Trait.Any = never,
 > {
   readonly name: Name;
   /** The types this one specialises, as declared. */
   readonly supertypes: ReadonlyArray<Any>;
-  /** The fields this type declares itself, including the ones it narrows. */
+  /**
+   * The fields this type declares itself, including the ones it narrows and
+   * those of the traits it includes.
+   */
   readonly declared: Schema.Struct.Fields;
-  /** Every field an instance of this type has: its own and its supertypes'. */
+  /** Every field an instance of this type has: its own, its traits' and its supertypes'. */
   readonly fields: Fields;
+  /** The traits this type includes, its own and its supertypes', nearest first. */
+  readonly traits: ReadonlyArray<Traits>;
   /** This type's name and those of all its supertypes, transitively. */
   readonly ancestors: ReadonlyArray<Ancestors>;
   /** This type's own correspondences to published classes, as declared. */
@@ -72,6 +79,7 @@ export interface Any {
   readonly supertypes: ReadonlyArray<Any>;
   readonly declared: Schema.Struct.Fields;
   readonly fields: Schema.Struct.Fields;
+  readonly traits: ReadonlyArray<Trait.Any>;
   readonly ancestors: ReadonlyArray<string>;
   readonly correspondences: ReadonlyArray<Correspondence.Correspondence>;
   readonly schema: Schema.Struct<Schema.Struct.Fields>;
@@ -131,6 +139,14 @@ export type Inherited<Supertypes extends ReadonlyArray<Any>> = UnionToIntersecti
 >;
 
 /**
+ * The fields the traits `Traits` add to a type that includes them.
+ *
+ * @category type-level
+ * @since 0.1.0
+ */
+export type TraitFields<Traits extends Trait.Any> = UnionToIntersection<Traits["fields"]>;
+
+/**
  * The fields of a type that inherits `Inh` and declares `Own`, its own
  * replacing the inherited.
  *
@@ -188,6 +204,35 @@ const checkCorrespondences = (
 };
 
 /**
+ * Throws `DeclarationError` when two of `traits`, or one of them and `own`,
+ * declare the same field name.
+ */
+const checkTraits = (
+  type: string,
+  own: Schema.Struct.Fields,
+  traits: ReadonlyArray<Trait.Any>,
+): void => {
+  const offered = Arr.flatMap(Arr.dedupe(traits), (trait) =>
+    Arr.map(R.keys(trait.fields), (field) => ({ field, from: trait.name })),
+  );
+  const clash = Arr.findFirst(offered, (first) =>
+    R.has(own, first.field)
+      ? Option.some(`${type} declares ${first.field}, which its trait ${first.from} also declares`)
+      : Option.map(
+          Arr.findFirst(
+            offered,
+            (other) => other.field === first.field && other.from !== first.from,
+          ),
+          (other) =>
+            `${type} gets ${first.field} from the traits ${first.from} and ${other.from}; rename one`,
+        ),
+  );
+  if (Option.isSome(clash)) {
+    throw new DeclarationError({ type, message: clash.value });
+  }
+};
+
+/**
  * Declare a type with its own `fields` and its `supertypes`. It inherits
  * every supertype's fields; a field it declares again must narrow the
  * inherited one (a compile error otherwise), and replaces it. Throws
@@ -196,6 +241,12 @@ const checkCorrespondences = (
  * schemas and this type does not declare it itself (`TYPE-002`), or when a
  * field it declares again drops a field role the inherited one carries
  * (`FIELD-004`).
+ *
+ * `traits` add their fields as if the type declared them, and their commands
+ * to the aggregate the type belongs to (ADR-0011); subtypes inherit them.
+ * Throws `DeclarationError` when two traits, or a trait and the type's own
+ * `fields`, declare one field name, or when a trait's field clashes with an
+ * inherited field of a different schema.
  *
  * `correspondences` link the type to published classes (`Correspondence`);
  * its fields carry theirs as annotations (`Correspondence.annotate`). A
@@ -225,24 +276,38 @@ export function make<
   const Name extends string,
   const Own extends Schema.Struct.Fields,
   const Supertypes extends ReadonlyArray<Any> = readonly [],
+  const Traits extends ReadonlyArray<Trait.Any> = readonly [],
 >(
   name: Name,
   options?: {
     readonly supertypes?: Supertypes;
     readonly fields?: Own;
+    readonly traits?: Traits;
     readonly correspondences?: ReadonlyArray<Correspondence.Correspondence>;
   } & NarrowingCheck<Own, Inherited<Supertypes>>,
-): Type<Name, Merge<Inherited<Supertypes>, Own>, Name | Supertypes[number]["ancestors"][number]>;
+): Type<
+  Name,
+  Merge<Inherited<Supertypes> & TraitFields<Traits[number]>, Own>,
+  Name | Supertypes[number]["ancestors"][number],
+  Traits[number] | Supertypes[number]["traits"][number]
+>;
 export function make(
   name: string,
   options: {
     readonly supertypes?: ReadonlyArray<Any>;
     readonly fields?: Schema.Struct.Fields;
+    readonly traits?: ReadonlyArray<Trait.Any>;
     readonly correspondences?: ReadonlyArray<Correspondence.Correspondence>;
   } = {},
 ): Any {
   const supertypes = options.supertypes ?? [];
-  const declared = options.fields ?? {};
+  const own = options.fields ?? {};
+  const included = options.traits ?? [];
+  checkTraits(name, own, included);
+  const declared: Schema.Struct.Fields = {
+    ...R.fromEntries(Arr.flatMap(included, (trait) => R.toEntries(trait.fields))),
+    ...own,
+  };
   const correspondences = options.correspondences ?? [];
   checkCorrespondences(name, name, correspondences);
   Arr.forEach(R.toEntries(declared), ([field, schema]) =>
@@ -286,6 +351,18 @@ export function make(
       ({ field, schema }) => [field, schema] as const,
     ),
   );
+  const replaced = Arr.findFirst(included, (trait) =>
+    Arr.findFirst(R.toEntries(trait.fields), ([field, schema]) =>
+      Option.exists(R.get(inherited, field), (from) => from !== schema),
+    ).pipe(Option.map(([field]) => [trait.name, field] as const)),
+  );
+  if (Option.isSome(replaced)) {
+    const [trait, field] = replaced.value;
+    throw new DeclarationError({
+      type: name,
+      message: `${name}'s trait ${trait} declares ${String(field)}, which ${name} inherits with a different schema`,
+    });
+  }
   const dropped = Arr.findFirst(R.toEntries(declared), ([field, schema]) =>
     Option.flatMap(R.get(inherited, field), (from) =>
       Arr.findFirst(FieldRole.rolesOf(from), (role) => !FieldRole.has(schema, role)),
@@ -305,6 +382,7 @@ export function make(
     supertypes,
     declared,
     fields,
+    traits: Arr.dedupe([...included, ...Arr.flatMap(supertypes, (supertype) => supertype.traits)]),
     ancestors: Arr.dedupe([name, ...Arr.flatMap(supertypes, (supertype) => supertype.ancestors)]),
     correspondences,
     schema,

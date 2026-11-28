@@ -14,6 +14,7 @@ import {
   FieldRole,
   Ontology,
   Relationship,
+  Trait,
   Transaction,
   Type,
 } from "@thomasfosterau/effect-domain";
@@ -134,3 +135,25 @@ export const Works = Relationship.rejectOutOfRange(catalogue, Work)(Account);
 expectTypeOf<Aggregate.RejectionOf<typeof Works>>().toEqualTypeOf<
   Closed | RelationshipOutOfRange
 >();
+
+// A trait's fields, commands and events reach the including type and its aggregate.
+class Archive extends Schema.TaggedClass<Archive, { readonly brand: unique symbol }>()(
+  "Archive",
+  {},
+) {}
+const Archivable = Trait.make("Archivable", {
+  fields: { archived: Schema.Boolean },
+}).handles(Archive, (instance) =>
+  Effect.succeed(Decision.accept(Type.patch(instance, { archived: true }))),
+);
+const Ledger = Type.make("Ledger", { fields: { owner: Schema.String }, traits: [Archivable] });
+expectTypeOf<Type.FieldsOf<typeof Ledger>>().toEqualTypeOf<{
+  readonly archived: boolean;
+  readonly owner: string;
+}>();
+export const Ledgers = Aggregate.forRoot(Ledger, {
+  partition: Aggregate.partition(Ontology.make([Ledger]), { roots: [Ledger] }),
+  id: Schema.String,
+  events: [],
+});
+expectTypeOf<Aggregate.CommandOf<typeof Ledgers>>().toEqualTypeOf<Archive>();

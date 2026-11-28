@@ -45,6 +45,12 @@ A relationship ([ADR-0005](adr/0005-relationships-belong-to-their-subject.md)) i
 
 `decide` cannot load a target, so the backend checks targets at commit (`REL-001`): a missing target, or one whose instance type is outside the range, is a `ConstraintViolated` on the relationship's constraint, which `Relationship.rejectOutOfRange(ontology, type)(aggregate)` maps to the typed `RelationshipOutOfRange`. `Testing.repository(aggregate, { ontology })` checks targets across every repository of the same in-memory backend. A relationship with facts of its own is reified: an ordinary type with a relationship to each end.
 
+## Traits
+
+A trait ([ADR-0011](adr/0011-traits-ship-behaviour-a-type-opts-into.md)) is behaviour a library or an application ships for types to include: `Trait.make(name, { fields, events })` declares the fields it adds, and `.handles(Command, decide)` the commands that change them. `Type.make(name, { traits })` includes it: the type gains the trait's fields as if it declared them (so encodings, field roles and correspondences treat them as its own), and its subtypes inherit the trait. A trait is not a type: it has no instances, extent, URL or RDF class.
+
+A trait's commands join the aggregate its including type belongs to, registered on the member nearest the root that includes it, so a trait never forms an aggregate or crosses a boundary. The nearest-handler rule decides between them, and a command a type declares itself beats its trait's on the same type. A trait's handler sees the instance through `Trait.Including<Fields>` and changes only the trait's fields and the statements; the kernel keeps every other field of the stored instance (`TRAIT-001`). Two traits declaring one field on a type, a trait and the type's own field of one name, or a trait field replacing an inherited one with a different schema, throw `DeclarationError` (`TRAIT-002`).
+
 ## Aggregates
 
 `Aggregate.make(name, { id, state, events })` defines an aggregate; `.creates(Command, decide)` and `.handles(Command, decide)` register its commands. Each handler is an Effect with no requirements:

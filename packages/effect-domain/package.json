@@ -43,6 +43,7 @@
     "./Outbox": "./src/Outbox.ts",
     "./Relationship": "./src/Relationship.ts",
     "./Repository": "./src/Repository.ts",
+    "./Trait": "./src/Trait.ts",
     "./Transaction": "./src/Transaction.ts",
     "./Type": "./src/Type.ts",
     "./Testing": "./src/Testing.ts"
@@ -92,6 +93,10 @@
       "./Repository": {
         "types": "./dist/Repository.d.ts",
         "default": "./dist/Repository.js"
+      },
+      "./Trait": {
+        "types": "./dist/Trait.d.ts",
+        "default": "./dist/Trait.js"
       },
       "./Transaction": {
         "types": "./dist/Transaction.d.ts",
