@@ -5,7 +5,7 @@ How the kernel models a domain, what each port promises, and how the adapters fi
 ## The rules the design follows
 
 1. **The database is the source of truth.** An aggregate is loaded from and saved to the application's own tables through its `Repository`. Events are a by-product recorded in the outbox, never the record; nothing replays them to rebuild state.
-2. **The consistency boundary is a transaction, not an actor.** `Transaction.atomically(work)` is all or nothing (`TX-001`) and has no change tracking or deferred flush: every write goes straight to the backend inside the open transaction. One command per transaction is the default; a JSON:API `atomic:operations` request or a legation push batch runs all its commands in one.
+2. **The consistency boundary is a transaction, not an actor.** `Transaction.atomically(work)` is all or nothing (`TX-001`) and has no change tracking: on a backend with interactive transactions every write goes straight to it inside the open transaction, and on one without (Cloudflare D1) the staged-batch mode commits the writes as one version-guarded batch ([below](#staged-batches)). One command per transaction is the default; a JSON:API `atomic:operations` request or a legation push batch runs all its commands in one.
 3. **The kernel is backend-free.** It imports only `effect`, so `decide` runs in the browser against a client replica and again on the server against the database.
 4. **JSON:API is a transfer layer.** Resources stay hand-written; an adapter maps them to commands and an aggregate's state back to a resource.
 5. **legation can use the kernel but never depends on it.** A command is one more way to write a legation mutation.
@@ -87,7 +87,13 @@ Any failure rolls back everything the enclosing `atomically` wrote.
 | `Repository` (one per aggregate, `aggregate.Repository`) | `load(id)` returns the state and version, or `none`. `save({ id, expected, state })` writes the next version (`0n` for a new instance), failing `VersionConflict` when the stored version is not `expected`, and `ConstraintViolated { constraint, table, detail }` when the state breaks another constraint the backend enforces. Both require `InTransaction` (`TX-002`). |
 | `Outbox` | `record(entry)` stores one command's encoded events in the open transaction. A drain publishes entries in version order per stream; consumers dedupe on `(aggregate, id, version, index)`. |
 
-`@thomasfosterau/effect-domain/Testing` fills all three in memory: `Testing.layer` provides `Transaction` and `Outbox`, `Testing.repository(aggregate, { given, unique })` provides a repository (`unique` names the state fields each simulated unique constraint covers), and `Testing.recorded` reads the outbox.
+`@thomasfosterau/effect-domain/Testing` fills all three in memory: `Testing.layer` provides `Transaction` and `Outbox` (`Testing.layerStaged` in the staged-batch mode), `Testing.repository(aggregate, { given, unique })` provides a repository (`unique` names the state fields each simulated unique constraint covers), and `Testing.recorded` reads the outbox.
+
+### Staged batches
+
+A database without interactive transactions, such as Cloudflare D1 (which effect-biz and effect-auth run on), fills `Transaction` with `Transaction.staged({ backend, journal, commit, attempts })` (`TX-003`). `atomically(work)` runs `work` against committed state with a fresh buffer: the adapter's repositories and outbox `Transaction.stage` version-guarded writes into its `Transaction.makeJournal` journal instead of applying them, and when `work` succeeds `commit` applies the whole batch, in order, or none of it. A nested `atomically` stages into a buffer of its own, joined to the outer one only on success, so it is still a savepoint. A guard that fails at commit (another writer committed first) writes nothing and runs `work` again from its loads, up to `attempts` times (3 by default); a conflict on the last attempt is `TransientFailure`. A failure of `work` itself is never retried.
+
+There is no read-your-writes: a load inside the transaction sees committed state, so run two commands on one instance in separate transactions. `execute` has returned by the time the batch commits, so a repository reports the constraints it can check against committed state from `save`, where `onConstraint` maps them to typed rejections (`AGG-003`); a violation found only at commit is retried like a conflict, so a concurrent commit's duplicate is reported typed on the retry, and one still found on the last attempt is a defect. `Testing.layerStaged({ attempts })` is the in-memory backend in this mode.
 
 ## Adapters
 
