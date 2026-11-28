@@ -72,8 +72,12 @@ jobs:
       # Stop pnpm re-installing (with lifecycle scripts) mid-job when a manifest looks newer than node_modules.
       pnpm_config_verify_deps_before_run: "false"
     steps:
+      # Full history: `changeset version` reads each changeset's commit for the
+      # changelog and would otherwise deepen the clone with `git fetch`, which
+      # has no credentials. The sub-action pushes through the GitHub API, not git.
       - uses: actions/checkout@v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - name: Setup Vite+
         uses: voidzero-dev/setup-vp@v1.22.0
