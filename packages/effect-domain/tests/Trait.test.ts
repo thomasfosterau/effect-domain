@@ -9,6 +9,7 @@ import {
   Correspondence,
   Decision,
   Ontology,
+  Relationship,
   Trait,
   Transaction,
   Type,
@@ -78,6 +79,20 @@ describe("Type.make with traits", () => {
     expect(() => Type.make("Post", { supertypes: [Dated], traits: [Publication] })).toThrow(
       /Post's trait Publication declares publishedAt, which Post inherits with a different schema/,
     );
+  });
+
+  it("gives each including type a trait's relationship as its own", () => {
+    const Person = Type.make("Person", { fields: { name: Schema.String } });
+    const Authored = Trait.make("Authored", { fields: { author: Relationship.one("Person") } });
+    const Post = Type.make("Post", { traits: [Authored] });
+    const Track = Type.make("Track", { traits: [Authored] });
+    const ontology = Ontology.make([Person, Post, Track]);
+    expect(ontology.relationships(Post).map(({ constraint }) => constraint)).toEqual([
+      "Post.author",
+    ]);
+    expect(ontology.relationships(Track).map(({ constraint }) => constraint)).toEqual([
+      "Track.author",
+    ]);
   });
 
   it("allows a subtype to include a trait its supertype already includes", () => {
