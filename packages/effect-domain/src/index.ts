@@ -70,3 +70,23 @@ export * as Trait from "./Trait.ts";
  * @since 0.1.0
  */
 export * as Correspondence from "./Correspondence.ts";
+
+/**
+ * @since 0.1.0
+ */
+export * as Archive from "./Archive.ts";
+
+/**
+ * @since 0.1.0
+ */
+export * as Audit from "./Audit.ts";
+
+/**
+ * @since 0.1.0
+ */
+export * as Stamp from "./Stamp.ts";
+
+/**
+ * @since 0.1.0
+ */
+export * as Tenancy from "./Tenancy.ts";

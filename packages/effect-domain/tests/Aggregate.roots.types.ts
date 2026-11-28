@@ -5,6 +5,8 @@ import type {
   AggregateAlreadyExists,
   AggregateNotFound,
   CommandNotApplicable,
+  CrossTenantAccess,
+  InstanceArchived,
   InvalidRefinement,
   TransientFailure,
   VersionConflict,
@@ -52,6 +54,8 @@ expectTypeOf<Effect.Error<typeof executed>>().toEqualTypeOf<
   | InvalidRefinement
   | AggregateNotFound
   | AggregateAlreadyExists
+  | CrossTenantAccess
+  | InstanceArchived
   | VersionConflict
   | TransientFailure
 >();

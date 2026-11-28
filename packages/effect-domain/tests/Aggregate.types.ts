@@ -5,6 +5,8 @@ import { Aggregate } from "@thomasfosterau/effect-domain";
 import type {
   AggregateAlreadyExists,
   AggregateNotFound,
+  CrossTenantAccess,
+  InstanceArchived,
   TransientFailure,
   VersionConflict,
 } from "@thomasfosterau/effect-domain/Errors";
@@ -34,6 +36,8 @@ expectTypeOf<Effect.Error<typeof executed>>().toEqualTypeOf<
   | OwnerTaken
   | AggregateNotFound
   | AggregateAlreadyExists
+  | CrossTenantAccess
+  | InstanceArchived
   | VersionConflict
   | TransientFailure
 >();

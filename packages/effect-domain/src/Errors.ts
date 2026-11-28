@@ -180,3 +180,32 @@ export class RelationshipOutOfRange extends Schema.TaggedError<
   /** The backend's description of the offending target, when it gives one. */
   detail: Schema.Option(Schema.String),
 }) {}
+
+/**
+ * A command reached an instance of a tenant-scoped type outside the current
+ * tenant, or with no tenant in scope (`TENANT-001`). Nothing is decided or
+ * saved.
+ *
+ * @category errors
+ * @since 0.1.0
+ */
+export class CrossTenantAccess extends Schema.TaggedError<
+  CrossTenantAccess,
+  { readonly brand: unique symbol }
+>()("CrossTenantAccess", { aggregate: Schema.String, id: Schema.String }) {}
+
+/**
+ * A command other than `Archive.Archive` or `Archive.Restore` reached an
+ * archived instance (`ARCHIVE-001`). Restore it first.
+ *
+ * @category errors
+ * @since 0.1.0
+ */
+export class InstanceArchived extends Schema.TaggedError<
+  InstanceArchived,
+  { readonly brand: unique symbol }
+>()("InstanceArchived", {
+  aggregate: Schema.String,
+  id: Schema.String,
+  command: Schema.String,
+}) {}

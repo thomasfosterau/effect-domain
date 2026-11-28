@@ -10,6 +10,7 @@
  */
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Number from "effect/Number";
 import * as Option from "effect/Option";
@@ -17,13 +18,17 @@ import * as P from "effect/Predicate";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as Archive from "./Archive.ts";
+import { CurrentActor } from "./Audit.ts";
 import * as Decision from "./Decision.ts";
 import {
   AggregateAlreadyExists,
   AggregateNotFound,
   CommandNotApplicable,
   type ConstraintViolated,
+  CrossTenantAccess,
   DeclarationError,
+  InstanceArchived,
   type TransientFailure,
   type VersionConflict,
 } from "./Errors.ts";
@@ -31,6 +36,8 @@ import type * as Ontology from "./Ontology.ts";
 import { Outbox, type Event as OutboxEvent } from "./Outbox.ts";
 import type * as Repository from "./Repository.ts";
 import type * as Trait from "./Trait.ts";
+import * as Stamp from "./Stamp.ts";
+import { CurrentTenant } from "./Tenancy.ts";
 import type { InTransaction } from "./Transaction.ts";
 import * as Type from "./Type.ts";
 
@@ -86,6 +93,26 @@ export type ConstraintRejection<in Id, in State, out Rejection> = (
   violation: ConstraintViolated,
   context: ConstraintContext<Id, State>,
 ) => Rejection;
+
+/**
+ * The cross-cutting concerns of a rooted aggregate's instances, read from
+ * their types' stamped fields: the tenant an instance belongs to, whether it
+ * is archived, and its next state with the commit's stamps filled.
+ *
+ * @category models
+ * @since 0.1.0
+ */
+export interface Concerns<in out State> {
+  /** The instance's tenant; `none` when its type is not tenant-scoped. */
+  readonly tenantOf: (state: State) => Option.Option<unknown>;
+  readonly isArchived: (state: State) => boolean;
+  /** `next` stamped for `commit`; `none` when a tenant-scoped create has no tenant. */
+  readonly stamp: (
+    next: State,
+    previous: Option.Option<State>,
+    commit: Stamp.Commit,
+  ) => Option.Option<State>;
+}
 
 /** An `Unchanged` decision, carrying the instance it left as it was. */
 interface Kept<State> {
@@ -156,6 +183,11 @@ export interface Aggregate<
    * type; `none` for one declared on a plain state schema.
    */
   readonly instanceType: Option.Option<(state: State) => Type.Any>;
+  /**
+   * Tenancy, audit stamps and archiving, for an aggregate declared on a root
+   * type; `none` for one declared on a plain state schema.
+   */
+  readonly concerns: Option.Option<Concerns<State>>;
   /** The declared constraint rejections, by constraint name. */
   readonly constraints: R.ReadonlyRecord<string, ConstraintRejection<Id, State, Rejection>>;
 
@@ -320,7 +352,7 @@ const build = <
 >(
   definition: Pick<
     Aggregate<Name, Id, State, Event, Command, Rejection>,
-    "name" | "id" | "state" | "events" | "Repository" | "instanceType"
+    "name" | "id" | "state" | "events" | "Repository" | "instanceType" | "concerns"
   >,
   commands: ReadonlyArray<Schema.Top>,
   handlers: ReadonlyArray<Handler<Id, State, Event, Rejection>>,
@@ -408,6 +440,7 @@ export const make = <
       events: options.events,
       Repository: repositoryKey<Name, Id, State>(name),
       instanceType: Option.none(),
+      concerns: Option.none(),
     },
     [],
     [],
@@ -731,7 +764,15 @@ const buildRooted = <
 >(
   definition: Pick<
     Rooted<Root, Members, Id, Event, Command, Rejection>,
-    "name" | "id" | "state" | "events" | "Repository" | "instanceType" | "root" | "members"
+    | "name"
+    | "id"
+    | "state"
+    | "events"
+    | "Repository"
+    | "instanceType"
+    | "concerns"
+    | "root"
+    | "members"
   >,
   commands: ReadonlyArray<Schema.Top>,
   handlers: ReadonlyArray<Handler<Id, Type.Instance<Members>, Event, Rejection>>,
@@ -884,6 +925,11 @@ export function forRoot(
   const members = divided.members(root);
   const included = traitHandlers(members);
   const traits = Arr.dedupe(Arr.flatMap(members, (member) => member.traits));
+  const typeOf = (instance: Type.Instance<Type.Any>): Type.Any =>
+    Option.getOrElse(
+      Arr.findFirst(divided.ontology.types, (type) => type.name === instance.type),
+      () => root,
+    );
   return buildRooted(
     {
       name: root.name,
@@ -891,12 +937,12 @@ export function forRoot(
       state: divided.instance(root),
       events: Arr.dedupe([...options.events, ...Arr.flatMap(traits, (trait) => trait.events)]),
       Repository: repositoryKey(root.name),
-      instanceType: Option.some((instance) =>
-        Option.getOrElse(
-          Arr.findFirst(divided.ontology.types, (type) => type.name === instance.type),
-          () => root,
-        ),
-      ),
+      instanceType: Option.some(typeOf),
+      concerns: Option.some({
+        tenantOf: (instance) => Stamp.tenantOf(typeOf(instance), instance.fields),
+        isArchived: (instance) => Stamp.isArchived(typeOf(instance), instance.fields),
+        stamp: (next, previous, commit) => Stamp.apply(typeOf(next), next, previous, commit),
+      }),
       root,
       members,
     },
@@ -1092,7 +1138,13 @@ export interface Executed<out Id, out State, out Event> {
 /**
  * Run one command against one instance, inside the caller's transaction:
  * load the instance, decide, save at the expected version, and record the
- * events in the outbox (`AGG-001`, `AGG-002`). A rejection, a `VersionConflict` or a backend failure
+ * events in the outbox (`AGG-001`, `AGG-002`). On an aggregate declared on a
+ * root type, the saved state carries the commit's stamps (`STAMP-001`): its
+ * time from `Clock`, `Audit.CurrentActor` and `Tenancy.CurrentTenant`. A
+ * command on a tenant-scoped instance outside the current tenant fails
+ * `CrossTenantAccess` (`TENANT-001`), and one other than archiving or
+ * restoring on an archived instance fails `InstanceArchived` (`ARCHIVE-001`),
+ * both before the handler runs. A rejection, a `VersionConflict` or a backend failure
  * fails the effect, and the enclosing `Transaction.atomically` rolls back
  * everything in it. A save that breaks a constraint fails with the rejection
  * declared for it by {@link Aggregate.onConstraint} (`AGG-003`), and dies
@@ -1140,30 +1192,61 @@ export const execute = <
   command: Command,
 ): Effect.Effect<
   Executed<Id, State, Event>,
-  Rejection | AggregateNotFound | AggregateAlreadyExists | VersionConflict | TransientFailure,
+  | Rejection
+  | AggregateNotFound
+  | AggregateAlreadyExists
+  | CrossTenantAccess
+  | InstanceArchived
+  | VersionConflict
+  | TransientFailure,
   Repository.For<Name> | Outbox | InTransaction
 > =>
   Effect.gen(function* () {
     const repository = yield* aggregate.Repository;
     const encodedId = yield* Schema.encodeEffect(aggregate.id)(id).pipe(Effect.orDie);
+    const commit = yield* commitFor(command);
     const current = yield* repository.load(id);
     const context = { id, name: aggregate.name, encodedId };
+    const crossTenant = new CrossTenantAccess({ aggregate: aggregate.name, id: encodedId });
+    if (Option.isSome(aggregate.concerns) && Option.isSome(current)) {
+      const concerns = aggregate.concerns.value;
+      const { state } = current.value;
+      const tenant = concerns.tenantOf(state);
+      if (Option.isSome(tenant) && !Option.contains(commit.tenant, tenant.value)) {
+        return yield* crossTenant;
+      }
+      if (concerns.isArchived(state) && commit.archiving === "keep") {
+        return yield* new InstanceArchived({
+          aggregate: aggregate.name,
+          id: encodedId,
+          command: command._tag,
+        });
+      }
+    }
     const decision = yield* dispatch(aggregate, command, current, context);
     if (P.isTagged(decision, "Kept")) {
       const { state, version } = decision.loaded;
       return { id, state, version, events: [] };
     }
+    const previous = Option.map(current, (loaded) => loaded.state);
+    const state = yield* Option.match(aggregate.concerns, {
+      onNone: () => Effect.succeed(decision.state),
+      onSome: (concerns) =>
+        Effect.fromOption(concerns.stamp(decision.state, previous, commit)).pipe(
+          Effect.mapError(() => crossTenant),
+        ),
+    });
     const version = yield* repository
       .save({
         id,
         expected: Option.map(current, (loaded) => loaded.version),
-        state: decision.state,
+        state,
       })
       .pipe(
         Effect.catchTag("ConstraintViolated", (violation) =>
           Option.match(R.get(aggregate.constraints, violation.constraint), {
             onNone: () => Effect.die(violation),
-            onSome: (reject) => Effect.fail(reject(violation, { id, state: decision.state })),
+            onSome: (reject) => Effect.fail(reject(violation, { id, state })),
           }),
         ),
       );
@@ -1172,8 +1255,26 @@ export const execute = <
       const events = yield* encodeEvents(aggregate.events, decision.events);
       yield* outbox.record({ aggregate: aggregate.name, id: encodedId, version, events });
     }
-    return { id, state: decision.state, version, events: decision.events };
+    return { id, state, version, events: decision.events };
   });
+
+/** The time, actor and tenant `command` commits with. */
+const commitFor = (command: Tagged): Effect.Effect<Stamp.Commit> =>
+  Effect.all(
+    {
+      at: DateTime.now,
+      actor: Effect.map(
+        Effect.serviceOption(CurrentActor),
+        Option.map(({ id }) => id),
+      ),
+      tenant: Effect.map(
+        Effect.serviceOption(CurrentTenant),
+        Option.map(({ id }) => id),
+      ),
+      archiving: Effect.succeed(Archive.intentOf(command)),
+    },
+    { concurrency: 1 },
+  );
 
 const encodeEvents = <Event extends Tagged>(
   schemas: ReadonlyArray<MessageSchema<Event>>,
