@@ -13,7 +13,11 @@
       ],
       "@thomasfosterau/effect-domain-drizzle-pg/*": [
         "../../packages/effect-domain-drizzle-pg/src/*.ts"
-      ]
+      ],
+      "@thomasfosterau/effect-domain-alchemy": [
+        "../../packages/effect-domain-alchemy/src/index.ts"
+      ],
+      "@thomasfosterau/effect-domain-alchemy/*": ["../../packages/effect-domain-alchemy/src/*.ts"]
     }
   }
 }

@@ -7,6 +7,9 @@ packages:
 catalogMode: strict
 
 catalog:
+  # Alchemy's Domain library and the `alchemy` runtime it imports; pinned together, as Alchemy releases them.
+  "@alchemy.run/domain": 2.0.0-beta.87
+  alchemy: 2.0.0-beta.87
   "@changesets/changelog-github": ^1.0.1
   "@changesets/cli": ^3.0.3
   "@effect/docgen": ^4.1.5
@@ -36,6 +39,8 @@ catalog:
 # Published peer ranges (the adapters peer on the kernel with `workspace:^`).
 catalogs:
   peers:
+    # Pre-1.0 betas change their API in any release, so the adapter names the one it is built on.
+    "@alchemy.run/domain": 2.0.0-beta.87
     effect: ^4.0.0
     "@effect/sql-pg": ^4.0.0
     drizzle-orm: ">=1.0.0-rc.5"

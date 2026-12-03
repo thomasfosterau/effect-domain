@@ -5,8 +5,10 @@
   "description": "Type-checks consumer fixtures against the EMITTED declarations of every package, so a declaration that degrades to `any` fails here rather than in an application.",
   "type": "module",
   "dependencies": {
+    "@alchemy.run/domain": "catalog:",
     "@effect/sql-pg": "catalog:",
     "@thomasfosterau/effect-drizzle-ext-pg": "catalog:",
+    "alchemy": "catalog:",
     "drizzle-orm": "catalog:",
     "effect": "catalog:"
   },

@@ -38,6 +38,10 @@
         "patterns": ["packages/effect-domain-drizzle-pg/**"]
       },
       {
+        "name": "effect-domain-alchemy",
+        "patterns": ["packages/effect-domain-alchemy/**"]
+      },
+      {
         "name": "dist-consumer",
         "patterns": ["tests/dist-consumer/**"]
       }
@@ -52,8 +56,12 @@
         "allow": ["effect-domain"]
       },
       {
+        "from": "effect-domain-alchemy",
+        "allow": ["effect-domain"]
+      },
+      {
         "from": "dist-consumer",
-        "allow": ["effect-domain", "effect-domain-drizzle-pg"]
+        "allow": ["effect-domain", "effect-domain-drizzle-pg", "effect-domain-alchemy"]
       }
     ]
   },
