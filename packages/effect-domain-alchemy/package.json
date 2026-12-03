@@ -1,0 +1,74 @@
+{
+  "name": "@thomasfosterau/effect-domain-alchemy",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Converts @thomasfosterau/effect-domain aggregates, commands, events and rejections into Alchemy Domain (@alchemy.run/domain) ones, so the same decide runs on Alchemy's hosts and in its stories.",
+  "keywords": [
+    "aggregate",
+    "alchemy",
+    "ddd",
+    "domain-driven-design",
+    "effect",
+    "event-sourcing"
+  ],
+  "homepage": "https://github.com/thomasfosterau/effect-domain/tree/trunk/packages/effect-domain-alchemy#readme",
+  "bugs": {
+    "url": "https://github.com/thomasfosterau/effect-domain/issues"
+  },
+  "license": "MIT",
+  "author": "Thomas Foster <me@thomasfoster.au>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/thomasfosterau/effect-domain.git",
+    "directory": "packages/effect-domain-alchemy"
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./AlchemyAggregate": "./src/AlchemyAggregate.ts",
+    "./AlchemyMessage": "./src/AlchemyMessage.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./AlchemyAggregate": {
+        "types": "./dist/AlchemyAggregate.d.ts",
+        "default": "./dist/AlchemyAggregate.js"
+      },
+      "./AlchemyMessage": {
+        "types": "./dist/AlchemyMessage.d.ts",
+        "default": "./dist/AlchemyMessage.js"
+      }
+    }
+  },
+  "devDependencies": {
+    "@alchemy.run/domain": "catalog:",
+    "@effect/docgen": "catalog:",
+    "@effect/language-service": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@thomasfosterau/effect-domain": "workspace:*",
+    "@types/node": "catalog:",
+    "@vitest/coverage-istanbul": "catalog:",
+    "alchemy": "catalog:",
+    "effect": "catalog:"
+  },
+  "peerDependencies": {
+    "@alchemy.run/domain": "catalog:peers",
+    "@thomasfosterau/effect-domain": "workspace:^",
+    "effect": "catalog:peers"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

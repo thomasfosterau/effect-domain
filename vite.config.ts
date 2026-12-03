@@ -95,6 +95,26 @@ export default defineConfig({
           "effecttsgo/unstable-api-usage": "off",
         },
       },
+      // The Alchemy adapter turns runtime schemas into classes whose types
+      // Alchemy computes from literal arguments, so a few assertions restate
+      // those types. Each carries a SAFETY comment, which stays required.
+      {
+        files: ["packages/effect-domain-alchemy/src/**/*.ts"],
+        rules: {
+          "effect/avoid-any": "off",
+          "effect/casting-awareness": "off",
+          "effect/no-chained-type-assertions": "off",
+          "typescript/no-unsafe-type-assertion": "off",
+        },
+      },
+      // Alchemy's stories assert committed events with `Story.then(ref, ...events)`,
+      // which the promise plugin mistakes for `Promise.then`.
+      {
+        files: ["packages/effect-domain-alchemy/tests/**/*.ts"],
+        rules: {
+          "promise/valid-params": "off",
+        },
+      },
       // Build/test configs are evaluated by Vite and Vitest in bare Node,
       // before any Effect runtime exists: `process.env` is the only thing
       // that works there.
@@ -148,6 +168,7 @@ export default defineConfig({
         dependsOn: [
           "@thomasfosterau/effect-domain#check",
           "@thomasfosterau/effect-domain-drizzle-pg#check",
+          "@thomasfosterau/effect-domain-alchemy#check",
           "@effect-domain/dist-consumer#check",
         ],
         cache: false,

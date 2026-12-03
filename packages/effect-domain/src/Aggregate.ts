@@ -14,7 +14,6 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Number from "effect/Number";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -114,12 +113,6 @@ export interface Concerns<in out State> {
   ) => Option.Option<State>;
 }
 
-/** An `Unchanged` decision, carrying the instance it left as it was. */
-interface Kept<State> {
-  readonly _tag: "Kept";
-  readonly loaded: Repository.Loaded<State>;
-}
-
 /** What `execute` hands a handler: the id, and the names errors carry. */
 interface DispatchContext<Id> extends HandlerContext<Id> {
   readonly name: string;
@@ -136,10 +129,10 @@ interface Handler<Id, State, Event, Rejection> {
   readonly fromTrait: boolean;
   readonly decide: (
     command: Tagged,
-    current: Option.Option<Repository.Loaded<State>>,
+    current: Option.Option<State>,
     context: DispatchContext<Id>,
   ) => Effect.Effect<
-    Decision.Accepted<State, Event> | Kept<State>,
+    Decision.Decision<State, Event>,
     Rejection | AggregateNotFound | AggregateAlreadyExists
   >;
   /** The failure when the command reaches an instance outside every handler's type. */
@@ -325,16 +318,10 @@ const updating = <Id, State, Narrowed extends State, Event extends Tagged, C ext
       Option.match(current, {
         onNone: () =>
           Effect.fail(new AggregateNotFound({ aggregate: context.name, id: context.encodedId })),
-        onSome: (loaded) => {
-          const { state } = loaded;
-          return is(input) && applies(state)
-            ? Effect.map(
-                decide(state, input, { id: context.id }),
-                (decision): Decision.Accepted<State, Event> | Kept<State> =>
-                  Decision.isUnchanged(decision) ? { _tag: "Kept", loaded } : decision,
-              )
-            : unreachable(input, context);
-        },
+        onSome: (state) =>
+          is(input) && applies(state)
+            ? decide(state, input, { id: context.id })
+            : unreachable(input, context),
       }),
     inapplicable,
   };
@@ -1063,15 +1050,15 @@ const dispatch = <Id, State, Event extends Tagged, Rejection>(
     "handlers" | "instanceType"
   >,
   command: Tagged,
-  current: Option.Option<Repository.Loaded<State>>,
+  current: Option.Option<State>,
   context: DispatchContext<Id>,
 ): Effect.Effect<
-  Decision.Accepted<State, Event> | Kept<State>,
+  Decision.Decision<State, Event>,
   Rejection | AggregateNotFound | AggregateAlreadyExists
 > => {
   const accepting = Arr.filter(aggregate.handlers, (handler) => handler.accepts(command));
-  const typed = Option.flatMap(current, (loaded) =>
-    Option.map(aggregate.instanceType, (typeOf) => typeOf(loaded.state)),
+  const typed = Option.flatMap(current, (state) =>
+    Option.map(aggregate.instanceType, (typeOf) => typeOf(state)),
   );
   const chosen = Option.match(typed, {
     onNone: () => Arr.head(accepting),
@@ -1136,10 +1123,110 @@ export interface Executed<out Id, out State, out Event> {
 }
 
 /**
+ * The time, actor and tenant a command commits with, which {@link decide}
+ * stamps the next state with (`STAMP-001`). Whether the command archives or
+ * restores is read from the command itself.
+ *
+ * @category models
+ * @since 0.1.0
+ */
+export type Commit = Omit<Stamp.Commit, "archiving">;
+
+/**
+ * Decide one command against one instance's current state, with no
+ * repository, outbox or transaction: the handler {@link execute} would run,
+ * behind the same tenant and archive checks (`TENANT-001`, `ARCHIVE-001`),
+ * with the accepted state stamped for `commit` (`STAMP-001`). `current` is
+ * `none` for an instance that does not exist yet. Use it where another host
+ * stores the state, such as an event-sourced runtime or a client replica;
+ * nothing is saved or recorded.
+ *
+ * @example
+ * ```ts
+ * import { Aggregate, Decision } from "@thomasfosterau/effect-domain"
+ * import * as DateTime from "effect/DateTime"
+ * import * as Effect from "effect/Effect"
+ * import * as Option from "effect/Option"
+ * import * as Schema from "effect/Schema"
+ * import { deepStrictEqual } from "node:assert"
+ *
+ * class Opened extends Schema.TaggedClass<Opened>()("Opened", { owner: Schema.String }) {}
+ * class Open extends Schema.TaggedClass<Open>()("Open", { owner: Schema.String }) {}
+ *
+ * const Account = Aggregate.make("Account", {
+ *   id: Schema.String,
+ *   state: Schema.Struct({ owner: Schema.String }),
+ *   events: [Opened],
+ * }).creates(Open, ({ owner }) => Effect.succeed(Decision.accept({ owner }, [new Opened({ owner })])))
+ *
+ * const decision = Effect.runSync(
+ *   Aggregate.decide(Account, "a-1", new Open({ owner: "ada" }), Option.none(), {
+ *     at: DateTime.makeUnsafe(0),
+ *     actor: Option.none(),
+ *     tenant: Option.none(),
+ *   }),
+ * )
+ * deepStrictEqual(decision._tag === "Accepted" && decision.state, { owner: "ada" })
+ * ```
+ *
+ * @category execution
+ * @since 0.1.0
+ */
+export const decide = <
+  Name extends string,
+  Id,
+  State,
+  Event extends Tagged,
+  Command extends Tagged,
+  Rejection,
+>(
+  aggregate: Aggregate<Name, Id, State, Event, Command, Rejection>,
+  id: Id,
+  command: Command,
+  current: Option.Option<State>,
+  commit: Commit,
+): Effect.Effect<
+  Decision.Decision<State, Event>,
+  Rejection | AggregateNotFound | AggregateAlreadyExists | CrossTenantAccess | InstanceArchived
+> =>
+  Effect.gen(function* () {
+    const encodedId = yield* Schema.encodeEffect(aggregate.id)(id).pipe(Effect.orDie);
+    const stamped: Stamp.Commit = { ...commit, archiving: Archive.intentOf(command) };
+    const context = { id, name: aggregate.name, encodedId };
+    const crossTenant = new CrossTenantAccess({ aggregate: aggregate.name, id: encodedId });
+    if (Option.isSome(aggregate.concerns) && Option.isSome(current)) {
+      const concerns = aggregate.concerns.value;
+      const tenant = concerns.tenantOf(current.value);
+      if (Option.isSome(tenant) && !Option.contains(stamped.tenant, tenant.value)) {
+        return yield* crossTenant;
+      }
+      if (concerns.isArchived(current.value) && stamped.archiving === "keep") {
+        return yield* new InstanceArchived({
+          aggregate: aggregate.name,
+          id: encodedId,
+          command: command._tag,
+        });
+      }
+    }
+    const decision = yield* dispatch(aggregate, command, current, context);
+    if (Decision.isUnchanged(decision)) {
+      return decision;
+    }
+    const state = yield* Option.match(aggregate.concerns, {
+      onNone: () => Effect.succeed(decision.state),
+      onSome: (concerns) =>
+        Effect.fromOption(concerns.stamp(decision.state, current, stamped)).pipe(
+          Effect.mapError(() => crossTenant),
+        ),
+    });
+    return Decision.accept(state, decision.events);
+  });
+
+/**
  * Run one command against one instance, inside the caller's transaction:
- * load the instance, decide, save at the expected version, and record the
- * events in the outbox (`AGG-001`, `AGG-002`). On an aggregate declared on a
- * root type, the saved state carries the commit's stamps (`STAMP-001`): its
+ * load the instance, {@link decide}, save at the expected version, and record
+ * the events in the outbox (`AGG-001`, `AGG-002`). On an aggregate declared on
+ * a root type, the saved state carries the commit's stamps (`STAMP-001`): its
  * time from `Clock`, `Audit.CurrentActor` and `Tenancy.CurrentTenant`. A
  * command on a tenant-scoped instance outside the current tenant fails
  * `CrossTenantAccess` (`TENANT-001`), and one other than archiving or
@@ -1204,38 +1291,21 @@ export const execute = <
   Effect.gen(function* () {
     const repository = yield* aggregate.Repository;
     const encodedId = yield* Schema.encodeEffect(aggregate.id)(id).pipe(Effect.orDie);
-    const commit = yield* commitFor(command);
+    const commit = yield* currentCommit;
     const current = yield* repository.load(id);
-    const context = { id, name: aggregate.name, encodedId };
-    const crossTenant = new CrossTenantAccess({ aggregate: aggregate.name, id: encodedId });
-    if (Option.isSome(aggregate.concerns) && Option.isSome(current)) {
-      const concerns = aggregate.concerns.value;
-      const { state } = current.value;
-      const tenant = concerns.tenantOf(state);
-      if (Option.isSome(tenant) && !Option.contains(commit.tenant, tenant.value)) {
-        return yield* crossTenant;
-      }
-      if (concerns.isArchived(state) && commit.archiving === "keep") {
-        return yield* new InstanceArchived({
-          aggregate: aggregate.name,
-          id: encodedId,
-          command: command._tag,
-        });
-      }
-    }
-    const decision = yield* dispatch(aggregate, command, current, context);
-    if (P.isTagged(decision, "Kept")) {
-      const { state, version } = decision.loaded;
+    const decision = yield* decide(
+      aggregate,
+      id,
+      command,
+      Option.map(current, (loaded) => loaded.state),
+      commit,
+    );
+    if (Decision.isUnchanged(decision)) {
+      // Only an update handler returns `Unchanged`, and it fails without an instance.
+      const { state, version } = yield* Effect.fromOption(current).pipe(Effect.orDie);
       return { id, state, version, events: [] };
     }
-    const previous = Option.map(current, (loaded) => loaded.state);
-    const state = yield* Option.match(aggregate.concerns, {
-      onNone: () => Effect.succeed(decision.state),
-      onSome: (concerns) =>
-        Effect.fromOption(concerns.stamp(decision.state, previous, commit)).pipe(
-          Effect.mapError(() => crossTenant),
-        ),
-    });
+    const { state } = decision;
     const version = yield* repository
       .save({
         id,
@@ -1258,23 +1328,29 @@ export const execute = <
     return { id, state, version, events: decision.events };
   });
 
-/** The time, actor and tenant `command` commits with. */
-const commitFor = (command: Tagged): Effect.Effect<Stamp.Commit> =>
-  Effect.all(
-    {
-      at: DateTime.now,
-      actor: Effect.map(
-        Effect.serviceOption(CurrentActor),
-        Option.map(({ id }) => id),
-      ),
-      tenant: Effect.map(
-        Effect.serviceOption(CurrentTenant),
-        Option.map(({ id }) => id),
-      ),
-      archiving: Effect.succeed(Archive.intentOf(command)),
-    },
-    { concurrency: 1 },
-  );
+/**
+ * The commit a command made now would carry: the time from `Clock`, and the
+ * ids of `Audit.CurrentActor` and `Tenancy.CurrentTenant` when they are
+ * provided. {@link execute} decides with it; a host that keeps its own clock
+ * replaces `at`.
+ *
+ * @category execution
+ * @since 0.1.0
+ */
+export const currentCommit: Effect.Effect<Commit> = Effect.all(
+  {
+    at: DateTime.now,
+    actor: Effect.map(
+      Effect.serviceOption(CurrentActor),
+      Option.map(({ id }) => id),
+    ),
+    tenant: Effect.map(
+      Effect.serviceOption(CurrentTenant),
+      Option.map(({ id }) => id),
+    ),
+  },
+  { concurrency: 1 },
+);
 
 const encodeEvents = <Event extends Tagged>(
   schemas: ReadonlyArray<MessageSchema<Event>>,

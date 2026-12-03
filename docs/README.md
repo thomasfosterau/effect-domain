@@ -111,6 +111,7 @@ There is no read-your-writes: a load inside the transaction sees committed state
 | Package | Fills |
 | --- | --- |
 | [`@thomasfosterau/effect-domain-drizzle-pg`](../packages/effect-domain-drizzle-pg/README.md) | `Transaction` over effect-drizzle-ext's `transact` (SAVEPOINT nesting); repositories on version-chain leaves, where `save` appends version N+1 and a moved head or a concurrent writer's `(id, version)` collision is `VersionConflict`, and a named unique, foreign key, check or exclusion violation is `ConstraintViolated`; `Outbox` over effect-drizzle-ext-pg's outbox table. |
+| [`@thomasfosterau/effect-domain-alchemy`](../packages/effect-domain-alchemy/README.md) | No port: converts an aggregate, its commands and events into [Alchemy Domain](https://alchemy.run/domain) ones, so Alchemy hosts it and its stories specify it. Each converted command runs `Aggregate.decide`, the same decision `execute` makes without a repository; an accepted one records its events and then `<Name>Recorded`, carrying the decided state, which is all the converted `evolve` folds. |
 
 ### Planned
 
