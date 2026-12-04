@@ -33,7 +33,7 @@ const live = Layer.mergeAll(
   Layer.provideMerge(client),
 );
 
-describe("QueueOutbox on PostgreSQL", () => {
+describe("SqlQueueOutbox on PostgreSQL", () => {
   it.effect("enqueues only what commits", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;

@@ -43,7 +43,7 @@ describe("fromSqlError", () => {
 
 const client = Layer.fresh(SqliteClient.layer({ filename: ":memory:" }));
 
-describe("TableRepository", () => {
+describe("SqlRepository", () => {
   it.effect("dies for a broken constraint the driver doesn't name, such as NOT NULL", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
