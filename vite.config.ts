@@ -95,6 +95,17 @@ export default defineConfig({
           "effecttsgo/unstable-api-usage": "off",
         },
       },
+      // The browser check is the one suite that needs Node itself: it runs
+      // the bundled saga in a `node:vm` sandbox with web globals alone, and
+      // its fixture is that bundle's entry point, where the program runs.
+      {
+        files: ["packages/effect-domain/tests/browser.test.ts"],
+        rules: { "effect/avoid-node-imports": "off" },
+      },
+      {
+        files: ["packages/effect-domain/tests/fixtures/browser.ts"],
+        rules: { "effect/effect-run-in-body": "off" },
+      },
       // The Alchemy adapter turns runtime schemas into classes whose types
       // Alchemy computes from literal arguments, so a few assertions restate
       // those types. Each carries a SAFETY comment, which stays required.

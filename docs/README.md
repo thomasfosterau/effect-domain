@@ -90,6 +90,28 @@ An aggregate over a hierarchy is declared on its root type ([ADR-0008](adr/0008-
 
 Any failure rolls back everything the enclosing `atomically` wrote.
 
+## Sagas in one transaction
+
+A saga is an ordinary Effect: commands on several aggregates, each reacting to the `events` the last one returned, inside one `Transaction.atomically`. Every save and outbox entry in it commits together or not at all (`TX-001`), on whichever backend provides `Transaction`, so the same saga runs in one SQL transaction on PostgreSQL and in the in-memory backend in a story. A step that may fail without failing the saga runs in a nested `atomically` and handles its failure: only its savepoint rolls back.
+
+```ts
+const placeOrder = (order: string, sku: string, quantity: number) =>
+  Transaction.atomically(
+    Effect.gen(function* () {
+      const placed = yield* Aggregate.execute(Orders, order, new Place({ sku, quantity }));
+      yield* Effect.forEach(placed.events, (event) =>
+        Aggregate.execute(Stock, event.sku, new Reserve({ order, quantity: event.quantity })),
+      );
+    }),
+  );
+```
+
+The outbox still records each step's events, for consumers outside the transaction. On a [staged-batch](#staged-batches) backend a saga must not run two commands on one instance, since a load sees committed state.
+
+## In the browser
+
+The kernel and `./Testing` import only `effect`, so aggregates, `decide`, `execute` and whole sagas run in a page or a worker; `tests/browser.test.ts` bundles a saga for the browser and runs it with web-platform globals alone. `Testing.layer` is a complete in-memory backend there (a client replica's working copy, say). A persistent browser backend fills the same ports: SQLite in WebAssembly through an interactive-transaction adapter, or IndexedDB, whose transactions close when they wait on anything else, through `Transaction.staged`.
+
 ## The ports
 
 | Port | Contract |
