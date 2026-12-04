@@ -126,6 +126,15 @@ export default defineConfig({
           "promise/valid-params": "off",
         },
       },
+      // SQL NULL is the driver's wire form for an empty column, so the SQL
+      // adapter's column type names it; a columns codec maps it to an
+      // `Option` (`Schema.OptionFromNullOr`).
+      {
+        files: ["packages/effect-domain-sql/src/TableRepository.ts"],
+        rules: {
+          "effect/prefer-option-over-null": "off",
+        },
+      },
       // Build/test configs are evaluated by Vite and Vitest in bare Node,
       // before any Effect runtime exists: `process.env` is the only thing
       // that works there.
@@ -180,6 +189,7 @@ export default defineConfig({
           "@thomasfosterau/effect-domain#check",
           "@thomasfosterau/effect-domain-drizzle-pg#check",
           "@thomasfosterau/effect-domain-alchemy#check",
+          "@thomasfosterau/effect-domain-sql#check",
           "@effect-domain/dist-consumer#check",
         ],
         cache: false,

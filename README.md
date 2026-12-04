@@ -58,6 +58,7 @@ Provide `Transaction`, `Outbox` and `SharedList.Repository` from an adapter, or 
 | --- | --- |
 | [`@thomasfosterau/effect-domain`](packages/effect-domain/README.md) | The kernel: aggregates, decisions, the `Transaction`, `Repository` and `Outbox` ports, and an in-memory backend (`./Testing`). |
 | [`@thomasfosterau/effect-domain-drizzle-pg`](packages/effect-domain-drizzle-pg/README.md) | The ports on PostgreSQL over effect-drizzle-ext: `Transaction` over `transact`, repositories on version chains, and the outbox. Not yet published. |
+| [`@thomasfosterau/effect-domain-sql`](packages/effect-domain-sql/README.md) | The ports over Effect's own SQL client (`effect/sql`), for any Effect SQL driver: `Transaction` over `withTransaction`, repositories on application tables, and an outbox table. Not yet published. |
 | [`@thomasfosterau/effect-domain-alchemy`](packages/effect-domain-alchemy/README.md) | Converts aggregates, commands and events into Alchemy Domain (`@alchemy.run/domain`) ones, to host them on Alchemy and specify them with its stories. Not yet published. |
 
 Planned: `-jsonapi` (commands and atomic operations from effect-jsonapi endpoints) and `-legation` (commands as legation mutations). See [docs/](docs/README.md).

@@ -1,0 +1,79 @@
+{
+  "name": "@thomasfosterau/effect-domain-sql",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The @thomasfosterau/effect-domain ports over Effect's own SqlClient (effect/sql): a Transaction over withTransaction (SAVEPOINT nesting), aggregate repositories on application tables, and an outbox table, for any Effect SQL driver.",
+  "keywords": [
+    "aggregate",
+    "ddd",
+    "effect",
+    "outbox",
+    "postgres",
+    "sql",
+    "sqlite"
+  ],
+  "homepage": "https://github.com/thomasfosterau/effect-domain/tree/trunk/packages/effect-domain-sql#readme",
+  "bugs": {
+    "url": "https://github.com/thomasfosterau/effect-domain/issues"
+  },
+  "license": "MIT",
+  "author": "Thomas Foster <me@thomasfoster.au>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/thomasfosterau/effect-domain.git",
+    "directory": "packages/effect-domain-sql"
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./Outbox": "./src/Outbox.ts",
+    "./TableRepository": "./src/TableRepository.ts",
+    "./Transaction": "./src/Transaction.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./Outbox": {
+        "types": "./dist/Outbox.d.ts",
+        "default": "./dist/Outbox.js"
+      },
+      "./TableRepository": {
+        "types": "./dist/TableRepository.d.ts",
+        "default": "./dist/TableRepository.js"
+      },
+      "./Transaction": {
+        "types": "./dist/Transaction.d.ts",
+        "default": "./dist/Transaction.js"
+      }
+    }
+  },
+  "devDependencies": {
+    "@effect/docgen": "catalog:",
+    "@effect/language-service": "catalog:",
+    "@effect/sql-pg": "catalog:",
+    "@effect/sql-sqlite-node": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@thomasfosterau/effect-domain": "workspace:*",
+    "@types/node": "catalog:",
+    "@vitest/coverage-istanbul": "catalog:",
+    "effect": "catalog:"
+  },
+  "peerDependencies": {
+    "@thomasfosterau/effect-domain": "workspace:^",
+    "effect": "catalog:peers"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

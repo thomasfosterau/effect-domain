@@ -22,7 +22,9 @@
       ],
       "@thomasfosterau/effect-domain-alchemy/*": [
         "../../packages/effect-domain-alchemy/dist/*.d.ts"
-      ]
+      ],
+      "@thomasfosterau/effect-domain-sql": ["../../packages/effect-domain-sql/dist/index.d.ts"],
+      "@thomasfosterau/effect-domain-sql/*": ["../../packages/effect-domain-sql/dist/*.d.ts"]
     }
   },
   "include": ["src"]

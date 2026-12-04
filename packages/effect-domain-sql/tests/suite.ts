@@ -1,0 +1,268 @@
+/**
+ * The ports' contract suite, run against each driver: the SQLite one in the
+ * unit suite and PostgreSQL in the integration one.
+ */
+import { it } from "@effect/vitest";
+import { Aggregate, Transaction as Domain } from "@thomasfosterau/effect-domain";
+import { ConstraintViolated } from "@thomasfosterau/effect-domain/Errors";
+import { InTransaction } from "@thomasfosterau/effect-domain/Transaction";
+import type * as Config from "effect/Config";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import * as SqlClient from "effect/sql/SqlClient";
+import type { SqlError } from "effect/sql/SqlError";
+import { expect } from "vite-plus/test";
+import { Outbox, TableRepository, Transaction } from "../src/index.ts";
+import {
+  Counter,
+  counterTable,
+  Increment,
+  Negative,
+  Note,
+  Open,
+  Write,
+} from "./fixtures/Counter.ts";
+
+export interface Driver {
+  /** A client on an empty or reset database. */
+  readonly client: Layer.Layer<SqlClient.SqlClient, SqlError | Config.ConfigError>;
+  /** The JSON column type for the note's state. */
+  readonly jsonType: string;
+  /** The name the driver reports for the counters' unique title. */
+  readonly uniqueTitle: string;
+}
+
+const tables = (jsonType: string): Effect.Effect<void, SqlError, SqlClient.SqlClient> =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`DROP TABLE IF EXISTS counters`;
+    yield* sql`DROP TABLE IF EXISTS notes`;
+    yield* sql`DROP TABLE IF EXISTS effect_domain_outbox`;
+    yield* sql`CREATE TABLE counters (
+      id TEXT PRIMARY KEY,
+      version BIGINT NOT NULL,
+      title TEXT NOT NULL,
+      count INTEGER NOT NULL,
+      CONSTRAINT counters_title_unique UNIQUE (title),
+      CONSTRAINT counters_count_nonnegative CHECK (count >= 0)
+    )`;
+    yield* sql.unsafe(
+      `CREATE TABLE notes (id TEXT PRIMARY KEY, version BIGINT NOT NULL, state ${jsonType} NOT NULL)`,
+    );
+    yield* Outbox.createTable();
+  });
+
+const ports = Layer.mergeAll(
+  Transaction.layer,
+  Outbox.layer(),
+  TableRepository.layer(Counter, counterTable),
+  TableRepository.layer(Note, { table: "notes" }),
+);
+
+const execute = (command: Open | Increment, id = "c-1") =>
+  Domain.atomically(Aggregate.execute(Counter, id, command));
+
+const load = (id = "c-1") => Domain.atomically(Counter.Repository.use((repo) => repo.load(id)));
+
+const outbox = Effect.flatMap(
+  SqlClient.SqlClient,
+  (sql) =>
+    sql<{
+      readonly aggregate_id: string;
+      readonly version: unknown;
+      readonly event_index: number;
+      readonly event_type: string;
+      readonly payload: unknown;
+    }>`SELECT aggregate_id, version, event_index, event_type, payload FROM effect_domain_outbox ORDER BY position`,
+);
+
+/** A payload as text (SQLite) or `jsonb` (PostgreSQL). */
+const decodePayload = Schema.decodeUnknownEffect(
+  Schema.Union([Schema.fromJsonString(Schema.Unknown), Schema.Unknown]),
+);
+
+const errorTag = <A, E extends { readonly _tag: string }, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.map(Effect.exit(effect), (exit) =>
+    Option.map(Exit.findErrorOption(exit), (error) => error._tag),
+  );
+
+export const suite = (driver: Driver) => {
+  const provide = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    Effect.andThen(tables(driver.jsonType), effect).pipe(
+      Effect.provide(Layer.provideMerge(ports, Layer.fresh(driver.client))),
+    );
+
+  it.effect("creates at version 0 and records the events in the same transaction", () =>
+    provide(
+      Effect.gen(function* () {
+        expect((yield* execute(new Open({ title: "Visitors" }))).version).toBe(0n);
+        expect((yield* execute(new Increment({ by: 2 }))).version).toBe(1n);
+        expect(yield* load()).toEqual(
+          Option.some({ state: { title: "Visitors", count: 2 }, version: 1n }),
+        );
+        const rows = yield* outbox;
+        expect(
+          rows.map((row) => [BigInt(String(row.version)), row.event_index, row.event_type]),
+        ).toEqual([
+          [0n, 0, "Opened"],
+          [1n, 0, "Incremented"],
+        ]);
+        expect(yield* decodePayload(rows[1]?.payload)).toEqual({
+          _tag: "Incremented",
+          by: 2,
+        });
+      }),
+    ),
+  );
+
+  it.effect("loads an unknown id as absent", () =>
+    provide(Effect.map(load("missing"), (loaded) => expect(loaded).toEqual(Option.none()))),
+  );
+
+  it.effect("stores a state without columns as JSON, bigints included", () =>
+    provide(
+      Effect.gen(function* () {
+        yield* Domain.atomically(
+          Aggregate.execute(Note, "n-1", new Write({ tags: ["a"], at: 12n })),
+        );
+        const loaded = yield* Domain.atomically(Note.Repository.use((repo) => repo.load("n-1")));
+        expect(loaded).toEqual(Option.some({ state: { tags: ["a"], at: 12n }, version: 0n }));
+      }),
+    ),
+  );
+
+  it.effect("fails VersionConflict for a taken id and for a stale version (AGG-001)", () =>
+    provide(
+      Effect.gen(function* () {
+        const save = (expected: Option.Option<bigint>, title = "Visitors") =>
+          Domain.atomically(
+            Counter.Repository.use((repo) =>
+              repo.save({ id: "c-1", expected, state: { title, count: 1 } }),
+            ),
+          );
+        expect(yield* save(Option.none())).toBe(0n);
+        expect(yield* errorTag(save(Option.none(), "Other"))).toEqual(
+          Option.some("VersionConflict"),
+        );
+        expect(yield* save(Option.some(0n))).toBe(1n);
+        expect(yield* errorTag(save(Option.some(0n)))).toEqual(Option.some("VersionConflict"));
+        expect(yield* errorTag(execute(new Increment({ by: 1 }), "missing"))).toEqual(
+          Option.some("AggregateNotFound"),
+        );
+      }),
+    ),
+  );
+
+  it.effect(
+    "fails with the declared rejection for a broken CHECK and writes nothing (AGG-003)",
+    () =>
+      provide(
+        Effect.gen(function* () {
+          yield* execute(new Open({ title: "Visitors" }));
+          const exit = yield* Effect.exit(execute(new Increment({ by: -1 })));
+          expect(Exit.findErrorOption(exit)).toEqual(Option.some(new Negative({ count: -1 })));
+          expect(Option.map(yield* load(), ({ version }) => version)).toEqual(Option.some(0n));
+          expect(yield* outbox).toHaveLength(1);
+        }),
+      ),
+  );
+
+  it.effect("reports a broken unique constraint by name as ConstraintViolated", () =>
+    provide(
+      Effect.gen(function* () {
+        yield* execute(new Open({ title: "Visitors" }));
+        const exit = yield* Effect.exit(
+          Domain.atomically(
+            Counter.Repository.use((repo) =>
+              repo.save({
+                id: "c-2",
+                expected: Option.none(),
+                state: { title: "Visitors", count: 0 },
+              }),
+            ),
+          ),
+        );
+        const error = Exit.findErrorOption(exit);
+        expect(Option.map(error, (e) => e._tag)).toEqual(Option.some("ConstraintViolated"));
+        expect(
+          Option.map(error, (e) =>
+            Schema.is(ConstraintViolated)(e) ? [e.constraint, e.table] : [],
+          ),
+        ).toEqual(Option.some([driver.uniqueTitle, Option.some("counters")]));
+      }),
+    ),
+  );
+
+  it.effect(
+    "rolls everything back when the work fails, and a nested one to its SAVEPOINT (TX-001)",
+    () =>
+      provide(
+        Effect.gen(function* () {
+          const failed = yield* Effect.exit(
+            Domain.atomically(
+              Effect.andThen(
+                Aggregate.execute(Counter, "c-1", new Open({ title: "Visitors" })),
+                Effect.fail("abandoned" as const),
+              ),
+            ),
+          );
+          expect(Exit.isFailure(failed)).toBe(true);
+          expect(yield* load()).toEqual(Option.none());
+          expect(yield* outbox).toHaveLength(0);
+
+          const inner = yield* Domain.atomically(
+            Effect.gen(function* () {
+              yield* Aggregate.execute(Counter, "c-1", new Open({ title: "Visitors" }));
+              return yield* Effect.exit(
+                Domain.atomically(
+                  Effect.andThen(
+                    Aggregate.execute(Counter, "c-1", new Increment({ by: 1 })),
+                    Effect.fail("abandoned" as const),
+                  ),
+                ),
+              );
+            }),
+          );
+          expect(Exit.isFailure(inner)).toBe(true);
+          expect(yield* load()).toEqual(
+            Option.some({ state: { title: "Visitors", count: 0 }, version: 0n }),
+          );
+          expect(yield* outbox).toHaveLength(1);
+        }),
+      ),
+  );
+
+  it.effect("runs several aggregates' commands in one transaction", () =>
+    provide(
+      Effect.gen(function* () {
+        yield* Domain.atomically(
+          Effect.all(
+            [
+              Aggregate.execute(Counter, "c-1", new Open({ title: "One" })),
+              Aggregate.execute(Counter, "c-2", new Open({ title: "Two" })),
+              Aggregate.execute(Note, "n-1", new Write({ tags: [], at: 0n })),
+            ],
+            { concurrency: 1 },
+          ),
+        );
+        expect(yield* outbox).toHaveLength(3);
+      }),
+    ),
+  );
+
+  it.effect("dies with NoOpenTransaction outside a SqlClient transaction (TX-002)", () =>
+    provide(
+      Effect.gen(function* () {
+        const exit = yield* Effect.exit(
+          Counter.Repository.use((repo) => repo.load("c-1")).pipe(
+            Effect.provideService(InTransaction, { backend: "elsewhere" }),
+          ),
+        );
+        expect(Exit.hasDies(exit)).toBe(true);
+      }),
+    ),
+  );
+};
