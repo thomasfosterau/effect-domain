@@ -4,7 +4,12 @@
  */
 import * as SqliteClient from "@effect/sql-sqlite-node/SqliteClient";
 import { it } from "@effect/vitest";
-import { Transaction as Domain } from "@thomasfosterau/effect-domain";
+import {
+  SqlOutbox,
+  SqlRepository,
+  SqlTransaction,
+  Transaction,
+} from "@thomasfosterau/effect-domain";
 import { TransientFailure } from "@thomasfosterau/effect-domain/Errors";
 import { Outbox as OutboxPort } from "@thomasfosterau/effect-domain/Outbox";
 import * as Effect from "effect/Effect";
@@ -15,20 +20,21 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import { DeadlockError, SqlError, SqlSyntaxError } from "effect/sql/SqlError";
 import { describe, expect } from "vite-plus/test";
-import { Outbox, TableRepository, Transaction } from "../src/index.ts";
-import { Counter, counterTable } from "./fixtures/Counter.ts";
+import { Counter, counterTable } from "./fixtures/SqlCounter.ts";
 
 describe("fromSqlError", () => {
   it.effect("is TransientFailure for a retryable failure and a defect otherwise", () =>
     Effect.gen(function* () {
       const retryable = yield* Effect.flip(
-        Transaction.fromSqlError(
+        SqlTransaction.fromSqlError(
           new SqlError({ reason: new DeadlockError({ cause: "deadlock" }) }),
         ),
       );
       expect(Schema.is(TransientFailure)(retryable)).toBe(true);
       const fatal = yield* Effect.exit(
-        Transaction.fromSqlError(new SqlError({ reason: new SqlSyntaxError({ cause: "typo" }) })),
+        SqlTransaction.fromSqlError(
+          new SqlError({ reason: new SqlSyntaxError({ cause: "typo" }) }),
+        ),
       );
       expect(Exit.hasDies(fatal)).toBe(true);
     }),
@@ -43,7 +49,7 @@ describe("TableRepository", () => {
       const sql = yield* SqlClient.SqlClient;
       yield* sql`CREATE TABLE counters (id TEXT PRIMARY KEY, version INTEGER NOT NULL, title TEXT NOT NULL, count INTEGER NOT NULL, owner TEXT NOT NULL)`;
       const exit = yield* Effect.exit(
-        Domain.atomically(
+        Transaction.atomically(
           Counter.Repository.use((repo) =>
             repo.save({ id: "c-1", expected: Option.none(), state: { title: "t", count: 0 } }),
           ),
@@ -53,7 +59,7 @@ describe("TableRepository", () => {
     }).pipe(
       Effect.provide(
         Layer.provideMerge(
-          Layer.merge(Transaction.layer, TableRepository.layer(Counter, counterTable)),
+          Layer.merge(SqlTransaction.layer, SqlRepository.layer(Counter, counterTable)),
           client,
         ),
       ),
@@ -64,8 +70,8 @@ describe("TableRepository", () => {
 describe("Outbox", () => {
   it.effect("records nothing for an entry with no events", () =>
     Effect.gen(function* () {
-      yield* Outbox.createTable();
-      yield* Domain.atomically(
+      yield* SqlOutbox.createTable();
+      yield* Transaction.atomically(
         OutboxPort.use((outbox) =>
           outbox.record({ aggregate: "Counter", id: "c-1", version: 0n, events: [] }),
         ),
@@ -73,7 +79,9 @@ describe("Outbox", () => {
       const sql = yield* SqlClient.SqlClient;
       expect(yield* sql`SELECT * FROM effect_domain_outbox`).toHaveLength(0);
     }).pipe(
-      Effect.provide(Layer.provideMerge(Layer.merge(Transaction.layer, Outbox.layer()), client)),
+      Effect.provide(
+        Layer.provideMerge(Layer.merge(SqlTransaction.layer, SqlOutbox.layer()), client),
+      ),
     ),
   );
 });

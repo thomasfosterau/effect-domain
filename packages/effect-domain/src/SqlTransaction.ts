@@ -6,8 +6,8 @@
  *
  * @since 0.1.0
  */
-import { TransientFailure } from "@thomasfosterau/effect-domain/Errors";
-import { InTransaction, Transaction } from "@thomasfosterau/effect-domain/Transaction";
+import { TransientFailure } from "./Errors.ts";
+import { InTransaction, Transaction } from "./Transaction.ts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -45,9 +45,9 @@ export class NoOpenTransaction extends Schema.TaggedError<
  * ```ts
  * import * as Effect from "effect/Effect";
  * import { SqlError, DeadlockError } from "effect/sql/SqlError";
- * import { Transaction } from "@thomasfosterau/effect-domain-sql";
+ * import { SqlTransaction } from "@thomasfosterau/effect-domain";
  *
- * const failure = Transaction.fromSqlError(
+ * const failure = SqlTransaction.fromSqlError(
  *   new SqlError({ reason: new DeadlockError({ cause: "deadlock detected" }) }),
  * );
  * Effect.runSync(Effect.flip(failure)); // TransientFailure
@@ -91,17 +91,16 @@ export const openClient = (
  * @example
  * ```ts
  * import * as SqliteClient from "@effect/sql-sqlite-node/SqliteClient";
- * import { Transaction as Domain } from "@thomasfosterau/effect-domain";
+ * import { SqlTransaction, Transaction } from "@thomasfosterau/effect-domain";
  * import * as Effect from "effect/Effect";
  * import * as Layer from "effect/Layer";
- * import { Transaction } from "@thomasfosterau/effect-domain-sql";
  *
- * const program = Domain.atomically(Effect.succeed("committed"));
+ * const program = Transaction.atomically(Effect.succeed("committed"));
  *
  * Effect.runPromise(
  *   program.pipe(
  *     Effect.provide(
- *       Transaction.layer.pipe(Layer.provide(SqliteClient.layer({ filename: ":memory:" }))),
+ *       SqlTransaction.layer.pipe(Layer.provide(SqliteClient.layer({ filename: ":memory:" }))),
  *     ),
  *   ),
  * );

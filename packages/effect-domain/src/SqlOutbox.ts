@@ -4,15 +4,15 @@
  *
  * @since 0.1.0
  */
-import type { Entry } from "@thomasfosterau/effect-domain/Outbox";
-import { Outbox } from "@thomasfosterau/effect-domain/Outbox";
+import type { Entry } from "./Outbox.ts";
+import { Outbox } from "./Outbox.ts";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import type { SqlError } from "effect/sql/SqlError";
-import { fromSqlError, openClient } from "./Transaction.ts";
+import { fromSqlError, openClient } from "./SqlTransaction.ts";
 
 /**
  * Where the outbox lives.

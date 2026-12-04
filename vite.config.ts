@@ -126,11 +126,11 @@ export default defineConfig({
           "promise/valid-params": "off",
         },
       },
-      // SQL NULL is the driver's wire form for an empty column, so the SQL
-      // adapter's column type names it; a columns codec maps it to an
+      // SQL NULL is the driver's wire form for an empty column, so
+      // `SqlRepository`'s column type names it; a columns codec maps it to an
       // `Option` (`Schema.OptionFromNullOr`).
       {
-        files: ["packages/effect-domain-sql/src/TableRepository.ts"],
+        files: ["packages/effect-domain/src/SqlRepository.ts"],
         rules: {
           "effect/prefer-option-over-null": "off",
         },
@@ -189,7 +189,6 @@ export default defineConfig({
           "@thomasfosterau/effect-domain#check",
           "@thomasfosterau/effect-domain-drizzle-pg#check",
           "@thomasfosterau/effect-domain-alchemy#check",
-          "@thomasfosterau/effect-domain-sql#check",
           "@effect-domain/dist-consumer#check",
         ],
         cache: false,

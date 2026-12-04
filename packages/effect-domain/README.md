@@ -31,9 +31,47 @@ Its model of commands, events, rejections and pure `decide` functions follows [A
 | `./Errors` | `AggregateNotFound`, `AggregateAlreadyExists`, `VersionConflict`, `ConstraintViolated`, `TransientFailure`, `DeclarationError`, `InvalidRefinement`, `RelationshipOutOfRange`. |
 | `./Testing` | An in-memory backend for every port, in either transaction mode (`layer`, `layerStaged`). |
 | `./Errors` | `AggregateNotFound`, `AggregateAlreadyExists`, `VersionConflict`, `ConstraintViolated`, `TransientFailure`, `DeclarationError`, `InvalidRefinement`, `RelationshipOutOfRange`, `CrossTenantAccess`, `InstanceArchived`. |
-| `./Testing` | An in-memory backend for every port. |
+| `./SqlTransaction` | `layer`: `Transaction` over the `SqlClient` in context, one transaction per `atomically` and a SAVEPOINT for a nested one. `fromSqlError` maps a driver failure to `TransientFailure` (retryable) or a defect. |
+| `./SqlRepository` | `layer(aggregate, { table, columns })`: the aggregate's repository on one table, a row per instance with a `version` column as the concurrency token. A taken id, a moved version or a concurrent writer is `VersionConflict`; a named constraint violation is `ConstraintViolated`. Without `columns`, the state is stored as JSON in one `state` column. A save invalidates `keys(aggregate, id)` on the `Reactivity` in context, deferred to the commit. |
+| `./SqlOutbox` | `layer()`: `Outbox` on the `effect_domain_outbox` table, a row per event. `createTable()` creates it for a migration. |
+| `./SqlQueueOutbox` | `layer()`: `Outbox` as a durable work queue on `effect/persistence`'s `PersistedQueue`, enqueued in the command's transaction; `queue()` is the queue a worker `take`s from, at least once. |
+| `./SqlIdempotency` | `make({ storeId, success })`: `once(key, work)` stores a command's result under its idempotency key through `effect/persistence`'s `Persistence`, in the same transaction, and replays it for a retry. |
+| `./Testing` | An in-memory backend for every port, in either transaction mode (`layer`, `layerStaged`). |
 
 The [guide](../../docs/README.md) explains the model and each port's contract.
+
+## SQL backend
+
+The `Sql*` modules fill every port over Effect's own SQL client (`effect/sql`, which Effect marks unstable), so they need nothing beyond `effect`. Any Effect SQL driver provides the `SqlClient`: `@effect/sql-pg` on a server, `@effect/sql-sqlite-node` in tests, a SQLite build in the browser.
+
+```ts skip-type-checking
+import * as PgClient from "@effect/sql-pg/PgClient";
+import {
+  Aggregate,
+  SqlOutbox,
+  SqlRepository,
+  SqlTransaction,
+  Transaction,
+} from "@thomasfosterau/effect-domain";
+
+// CREATE TABLE lists (id TEXT PRIMARY KEY, version BIGINT NOT NULL, title TEXT NOT NULL,
+//   CONSTRAINT lists_title_unique UNIQUE (title))
+const DomainLive = Layer.mergeAll(
+  SqlTransaction.layer,
+  SqlOutbox.layer(),
+  SqlRepository.layer(SharedList, {
+    table: "lists",
+    columns: Schema.Struct({ title: Schema.String }),
+  }),
+).pipe(Layer.provide(PgClient.layer({ url })));
+
+const program = Transaction.atomically(Aggregate.execute(SharedList, "l-1", new Rename({ title })));
+```
+
+- The statements use `INSERT … ON CONFLICT … DO NOTHING` and `RETURNING`, which PostgreSQL and SQLite 3.35+ run.
+- A constraint is named as the driver reports it: PostgreSQL's constraint name, and on SQLite `table.column` for a unique constraint and the name of a `CHECK`. A violation the driver doesn't name (NOT NULL, a SQLite foreign key) is a defect.
+- An event schema must encode to a JSON value; the outbox stores payloads as JSON.
+- `SqlQueueOutbox` and `SqlIdempotency` commit with the command only when their store (`PersistedQueue.layerStoreSql`, `Persistence.layerSql`) runs on the same client.
 
 ## License
 

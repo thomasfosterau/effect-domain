@@ -17,9 +17,7 @@
       "@thomasfosterau/effect-domain-alchemy": [
         "../../packages/effect-domain-alchemy/src/index.ts"
       ],
-      "@thomasfosterau/effect-domain-alchemy/*": ["../../packages/effect-domain-alchemy/src/*.ts"],
-      "@thomasfosterau/effect-domain-sql": ["../../packages/effect-domain-sql/src/index.ts"],
-      "@thomasfosterau/effect-domain-sql/*": ["../../packages/effect-domain-sql/src/*.ts"]
+      "@thomasfosterau/effect-domain-alchemy/*": ["../../packages/effect-domain-alchemy/src/*.ts"]
     }
   }
 }

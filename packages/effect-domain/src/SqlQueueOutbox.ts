@@ -5,8 +5,8 @@
  *
  * @since 0.1.0
  */
-import { TransientFailure } from "@thomasfosterau/effect-domain/Errors";
-import { type Entry as EntryPort, Outbox } from "@thomasfosterau/effect-domain/Outbox";
+import { TransientFailure } from "./Errors.ts";
+import { type Entry as EntryPort, Outbox } from "./Outbox.ts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import type * as PersistedQueue from "effect/persistence/PersistedQueue";
@@ -15,7 +15,7 @@ import type * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import { isSqlError } from "effect/sql/SqlError";
-import { fromSqlError, openClient } from "./Transaction.ts";
+import { fromSqlError, openClient } from "./SqlTransaction.ts";
 
 /**
  * An outbox entry as the queue carries it: one accepted command's encoded
@@ -61,18 +61,18 @@ export interface Options {
  * import * as Effect from "effect/Effect";
  * import * as Layer from "effect/Layer";
  * import * as PersistedQueue from "effect/persistence/PersistedQueue";
- * import { QueueOutbox } from "@thomasfosterau/effect-domain-sql";
+ * import { SqlQueueOutbox } from "@thomasfosterau/effect-domain";
  *
  * // A worker publishing each entry; a failure is retried, so publish idempotently.
  * const worker = Effect.gen(function* () {
- *   const queue = yield* QueueOutbox.queue();
+ *   const queue = yield* SqlQueueOutbox.queue();
  *   yield* Effect.forever(
  *     queue.take((entry) => Effect.log(`${entry.aggregate} ${entry.id} v${entry.version}`)),
  *   );
  * });
  *
  * const program = Effect.gen(function* () {
- *   const queue = yield* QueueOutbox.queue();
+ *   const queue = yield* SqlQueueOutbox.queue();
  *   yield* queue.offer({ aggregate: "List", id: "l-1", version: 0n, events: [] });
  *   yield* queue.take((entry) => Effect.succeed(entry.version));
  * }).pipe(

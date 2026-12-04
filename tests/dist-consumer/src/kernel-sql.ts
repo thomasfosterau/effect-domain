@@ -1,5 +1,5 @@
 /**
- * A consumer's view of `@thomasfosterau/effect-domain-sql` through its
+ * A consumer's view of the kernel's `Sql*` modules through its
  * EMITTED declarations: the layers keep their exact service types. Never
  * executed; type-checked only.
  */
@@ -10,15 +10,17 @@ import type * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import type * as SqlClient from "effect/sql/SqlClient";
 import { expectTypeOf } from "vite-plus/test";
-import { Outbox, TableRepository, Transaction } from "@thomasfosterau/effect-domain-sql";
+import { SqlOutbox, SqlRepository, SqlTransaction } from "@thomasfosterau/effect-domain";
 import { Account } from "./account.ts";
 
-expectTypeOf(Transaction.layer).toEqualTypeOf<
+expectTypeOf(SqlTransaction.layer).toEqualTypeOf<
   Layer.Layer<TransactionPort, never, SqlClient.SqlClient>
 >();
-expectTypeOf(Outbox.layer()).toEqualTypeOf<Layer.Layer<OutboxPort, never, SqlClient.SqlClient>>();
+expectTypeOf(SqlOutbox.layer()).toEqualTypeOf<
+  Layer.Layer<OutboxPort, never, SqlClient.SqlClient>
+>();
 expectTypeOf(
-  TableRepository.layer(Account, {
+  SqlRepository.layer(Account, {
     table: "accounts",
     columns: Schema.Struct({ owner: Schema.String }),
   }),

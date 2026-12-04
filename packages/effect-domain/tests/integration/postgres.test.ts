@@ -2,7 +2,13 @@
  * The contract suite on PostgreSQL, and the race only a server with
  * concurrent connections can show: two writers deciding on one version.
  */
-import { Aggregate, Transaction as Domain } from "@thomasfosterau/effect-domain";
+import {
+  Aggregate,
+  SqlOutbox,
+  SqlRepository,
+  SqlTransaction,
+  Transaction,
+} from "@thomasfosterau/effect-domain";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
@@ -10,9 +16,8 @@ import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Option from "effect/Option";
 import * as SqlClient from "effect/sql/SqlClient";
 import { afterAll, describe, expect, it } from "vite-plus/test";
-import { Outbox, TableRepository, Transaction } from "../../src/index.ts";
-import { Counter, counterTable, Increment, Open } from "../fixtures/Counter.ts";
-import { suite } from "../suite.ts";
+import { Counter, counterTable, Increment, Open } from "../fixtures/SqlCounter.ts";
+import { suite } from "../Sql.suite.ts";
 import { client } from "./client.ts";
 
 describe("on PostgreSQL", () => {
@@ -21,9 +26,9 @@ describe("on PostgreSQL", () => {
 
 describe("the concurrent-writer race", () => {
   const ports = Layer.mergeAll(
-    Transaction.layer,
-    Outbox.layer(),
-    TableRepository.layer(Counter, counterTable),
+    SqlTransaction.layer,
+    SqlOutbox.layer(),
+    SqlRepository.layer(Counter, counterTable),
   );
   // Two runtimes, two pools: real transactions on separate connections.
   const first = ManagedRuntime.make(Layer.provideMerge(ports, client));
@@ -41,7 +46,7 @@ describe("the concurrent-writer race", () => {
   );
 
   const execute = (command: Open | Increment) =>
-    Domain.atomically(Aggregate.execute(Counter, "raced", command));
+    Transaction.atomically(Aggregate.execute(Counter, "raced", command));
 
   it("ends in exactly one VersionConflict when two commands decide on one version (AGG-001)", async () => {
     await first.runPromise(reset);
@@ -52,7 +57,7 @@ describe("the concurrent-writer race", () => {
     const { promise: firstWrote, resolve: wrote } = Promise.withResolvers<void>();
     const { promise: release, resolve: commit } = Promise.withResolvers<void>();
     const winner = first.runPromise(
-      Domain.atomically(
+      Transaction.atomically(
         Effect.gen(function* () {
           const executed = yield* Aggregate.execute(Counter, "raced", new Increment({ by: 1 }));
           wrote();
@@ -73,7 +78,7 @@ describe("the concurrent-writer race", () => {
       Option.some("VersionConflict"),
     );
     const head = await first.runPromise(
-      Domain.atomically(Counter.Repository.use((repo) => repo.load("raced"))),
+      Transaction.atomically(Counter.Repository.use((repo) => repo.load("raced"))),
     );
     expect(head).toEqual(Option.some({ state: { title: "Race", count: 1 }, version: 1n }));
   });
@@ -83,7 +88,7 @@ describe("the concurrent-writer race", () => {
     const { promise: firstWrote, resolve: wrote } = Promise.withResolvers<void>();
     const { promise: release, resolve: commit } = Promise.withResolvers<void>();
     const winner = first.runPromise(
-      Domain.atomically(
+      Transaction.atomically(
         Effect.gen(function* () {
           yield* Aggregate.execute(Counter, "raced", new Open({ title: "First" }));
           wrote();

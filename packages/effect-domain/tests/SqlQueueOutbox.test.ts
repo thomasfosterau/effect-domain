@@ -4,7 +4,13 @@
  */
 import * as SqliteClient from "@effect/sql-sqlite-node/SqliteClient";
 import { it } from "@effect/vitest";
-import { Aggregate, Transaction as Domain } from "@thomasfosterau/effect-domain";
+import {
+  Aggregate,
+  SqlQueueOutbox,
+  SqlRepository,
+  SqlTransaction,
+  Transaction,
+} from "@thomasfosterau/effect-domain";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
@@ -13,17 +19,16 @@ import * as PersistedQueue from "effect/persistence/PersistedQueue";
 import * as SqlClient from "effect/sql/SqlClient";
 import { DeadlockError, SqlError } from "effect/sql/SqlError";
 import { describe, expect } from "vite-plus/test";
-import { QueueOutbox, TableRepository, Transaction } from "../src/index.ts";
-import { Counter, counterTable, Increment, Open } from "./fixtures/Counter.ts";
+import { Counter, counterTable, Increment, Open } from "./fixtures/SqlCounter.ts";
 
 const client = Layer.fresh(SqliteClient.layer({ filename: ":memory:" }));
 const factory = PersistedQueue.layer.pipe(
   Layer.provide(PersistedQueue.layerStoreSql({ tableName: "effect_domain_queue" })),
 );
 const live = Layer.mergeAll(
-  Transaction.layer,
-  QueueOutbox.layer(),
-  TableRepository.layer(Counter, counterTable),
+  SqlTransaction.layer,
+  SqlQueueOutbox.layer(),
+  SqlRepository.layer(Counter, counterTable),
 ).pipe(Layer.provideMerge(factory), Layer.provideMerge(client));
 
 const provide = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
@@ -42,11 +47,11 @@ describe("QueueOutbox", () => {
   it.effect("offers an accepted command's entry for a worker to take", () =>
     provide(
       Effect.gen(function* () {
-        yield* Domain.atomically(
+        yield* Transaction.atomically(
           Aggregate.execute(Counter, "c-1", new Open({ title: "Visitors" })),
         );
-        yield* Domain.atomically(Aggregate.execute(Counter, "c-1", new Increment({ by: 2 })));
-        const queue = yield* QueueOutbox.queue();
+        yield* Transaction.atomically(Aggregate.execute(Counter, "c-1", new Increment({ by: 2 })));
+        const queue = yield* SqlQueueOutbox.queue();
         const first = yield* queue.take(Effect.succeed);
         const second = yield* queue.take(Effect.succeed);
         expect([first, second]).toEqual([
@@ -71,7 +76,7 @@ describe("QueueOutbox", () => {
     provide(
       Effect.gen(function* () {
         const exit = yield* Effect.exit(
-          Domain.atomically(
+          Transaction.atomically(
             Effect.andThen(
               Aggregate.execute(Counter, "c-1", new Open({ title: "Visitors" })),
               Effect.fail("abandoned" as const),
@@ -80,7 +85,7 @@ describe("QueueOutbox", () => {
         );
         expect(Exit.isFailure(exit)).toBe(true);
         expect(yield* queued).toHaveLength(0);
-        yield* Domain.atomically(
+        yield* Transaction.atomically(
           Aggregate.execute(Counter, "c-1", new Open({ title: "Visitors" })),
         );
         expect(yield* queued).toHaveLength(1);
@@ -100,14 +105,14 @@ describe("QueueOutbox", () => {
       const sql = yield* SqlClient.SqlClient;
       yield* sql`CREATE TABLE counters (id TEXT PRIMARY KEY, version INTEGER NOT NULL, title TEXT NOT NULL, count INTEGER NOT NULL)`;
       return yield* Effect.exit(
-        Domain.atomically(Aggregate.execute(Counter, "c-1", new Open({ title: "Visitors" }))),
+        Transaction.atomically(Aggregate.execute(Counter, "c-1", new Open({ title: "Visitors" }))),
       );
     }).pipe(
       Effect.provide(
         Layer.mergeAll(
-          Transaction.layer,
-          QueueOutbox.layer(),
-          TableRepository.layer(Counter, counterTable),
+          SqlTransaction.layer,
+          SqlQueueOutbox.layer(),
+          SqlRepository.layer(Counter, counterTable),
         ).pipe(
           Layer.provideMerge(PersistedQueue.layer.pipe(Layer.provide(failingStore(cause)))),
           Layer.provideMerge(client),

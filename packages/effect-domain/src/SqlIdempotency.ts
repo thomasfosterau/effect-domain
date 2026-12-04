@@ -6,8 +6,8 @@
  *
  * @since 0.1.0
  */
-import { TransientFailure } from "@thomasfosterau/effect-domain/Errors";
-import type { InTransaction } from "@thomasfosterau/effect-domain/Transaction";
+import { TransientFailure } from "./Errors.ts";
+import type { InTransaction } from "./Transaction.ts";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -17,7 +17,7 @@ import * as PrimaryKey from "effect/PrimaryKey";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as SqlClient from "effect/sql/SqlClient";
-import { openClient } from "./Transaction.ts";
+import { openClient } from "./SqlTransaction.ts";
 
 /**
  * A store of command results by idempotency key.
@@ -71,17 +71,16 @@ const fromPersistenceError = (error: { readonly message: string }): TransientFai
  * @example
  * ```ts
  * import * as SqliteClient from "@effect/sql-sqlite-node/SqliteClient";
- * import { Transaction as Domain } from "@thomasfosterau/effect-domain";
  * import * as Effect from "effect/Effect";
  * import * as Layer from "effect/Layer";
  * import * as Persistence from "effect/persistence/Persistence";
  * import * as Schema from "effect/Schema";
- * import { Idempotency, Transaction } from "@thomasfosterau/effect-domain-sql";
+ * import { SqlIdempotency, SqlTransaction, Transaction } from "@thomasfosterau/effect-domain";
  *
  * const program = Effect.gen(function* () {
- *   const results = yield* Idempotency.make({ storeId: "pushes", success: Schema.Number });
+ *   const results = yield* SqlIdempotency.make({ storeId: "pushes", success: Schema.Number });
  *   let runs = 0;
- *   const push = Domain.atomically(results.once("request-1", Effect.sync(() => ++runs)));
+ *   const push = Transaction.atomically(results.once("request-1", Effect.sync(() => ++runs)));
  *   yield* push;
  *   yield* push; // replayed: `runs` is still 1
  *   return runs;
@@ -90,7 +89,7 @@ const fromPersistenceError = (error: { readonly message: string }): TransientFai
  * Effect.runPromise(
  *   program.pipe(
  *     Effect.provide(
- *       Layer.merge(Transaction.layer, Persistence.layerSql).pipe(
+ *       Layer.merge(SqlTransaction.layer, Persistence.layerSql).pipe(
  *         Layer.provideMerge(SqliteClient.layer({ filename: ":memory:" })),
  *       ),
  *     ),

@@ -11,7 +11,6 @@ export default defineConfig({
           "@thomasfosterau/effect-domain#build",
           "@thomasfosterau/effect-domain-drizzle-pg#build",
           "@thomasfosterau/effect-domain-alchemy#build",
-          "@thomasfosterau/effect-domain-sql#build",
         ],
         cache: {
           input: [
@@ -26,10 +25,6 @@ export default defineConfig({
             },
             {
               pattern: "!packages/effect-domain-alchemy/node_modules",
-              base: "workspace" as const,
-            },
-            {
-              pattern: "!packages/effect-domain-sql/node_modules",
               base: "workspace" as const,
             },
             { pattern: "packages/*/dist/**", base: "workspace" as const },

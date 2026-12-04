@@ -3,7 +3,13 @@
  * unit suite and PostgreSQL in the integration one.
  */
 import { it } from "@effect/vitest";
-import { Aggregate, Transaction as Domain } from "@thomasfosterau/effect-domain";
+import {
+  Aggregate,
+  SqlOutbox,
+  SqlRepository,
+  SqlTransaction,
+  Transaction,
+} from "@thomasfosterau/effect-domain";
 import { ConstraintViolated } from "@thomasfosterau/effect-domain/Errors";
 import { InTransaction } from "@thomasfosterau/effect-domain/Transaction";
 import type * as Config from "effect/Config";
@@ -15,7 +21,6 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import type { SqlError } from "effect/sql/SqlError";
 import { expect } from "vite-plus/test";
-import { Outbox, TableRepository, Transaction } from "../src/index.ts";
 import {
   Counter,
   counterTable,
@@ -24,7 +29,7 @@ import {
   Note,
   Open,
   Write,
-} from "./fixtures/Counter.ts";
+} from "./fixtures/SqlCounter.ts";
 
 export interface Driver {
   /** A client on an empty or reset database. */
@@ -52,20 +57,21 @@ const tables = (jsonType: string): Effect.Effect<void, SqlError, SqlClient.SqlCl
     yield* sql.unsafe(
       `CREATE TABLE notes (id TEXT PRIMARY KEY, version BIGINT NOT NULL, state ${jsonType} NOT NULL)`,
     );
-    yield* Outbox.createTable();
+    yield* SqlOutbox.createTable();
   });
 
 const ports = Layer.mergeAll(
-  Transaction.layer,
-  Outbox.layer(),
-  TableRepository.layer(Counter, counterTable),
-  TableRepository.layer(Note, { table: "notes" }),
+  SqlTransaction.layer,
+  SqlOutbox.layer(),
+  SqlRepository.layer(Counter, counterTable),
+  SqlRepository.layer(Note, { table: "notes" }),
 );
 
 const execute = (command: Open | Increment, id = "c-1") =>
-  Domain.atomically(Aggregate.execute(Counter, id, command));
+  Transaction.atomically(Aggregate.execute(Counter, id, command));
 
-const load = (id = "c-1") => Domain.atomically(Counter.Repository.use((repo) => repo.load(id)));
+const load = (id = "c-1") =>
+  Transaction.atomically(Counter.Repository.use((repo) => repo.load(id)));
 
 const outbox = Effect.flatMap(
   SqlClient.SqlClient,
@@ -125,10 +131,12 @@ export const suite = (driver: Driver) => {
   it.effect("stores a state without columns as JSON, bigints included", () =>
     provide(
       Effect.gen(function* () {
-        yield* Domain.atomically(
+        yield* Transaction.atomically(
           Aggregate.execute(Note, "n-1", new Write({ tags: ["a"], at: 12n })),
         );
-        const loaded = yield* Domain.atomically(Note.Repository.use((repo) => repo.load("n-1")));
+        const loaded = yield* Transaction.atomically(
+          Note.Repository.use((repo) => repo.load("n-1")),
+        );
         expect(loaded).toEqual(Option.some({ state: { tags: ["a"], at: 12n }, version: 0n }));
       }),
     ),
@@ -138,7 +146,7 @@ export const suite = (driver: Driver) => {
     provide(
       Effect.gen(function* () {
         const save = (expected: Option.Option<bigint>, title = "Visitors") =>
-          Domain.atomically(
+          Transaction.atomically(
             Counter.Repository.use((repo) =>
               repo.save({ id: "c-1", expected, state: { title, count: 1 } }),
             ),
@@ -175,7 +183,7 @@ export const suite = (driver: Driver) => {
       Effect.gen(function* () {
         yield* execute(new Open({ title: "Visitors" }));
         const exit = yield* Effect.exit(
-          Domain.atomically(
+          Transaction.atomically(
             Counter.Repository.use((repo) =>
               repo.save({
                 id: "c-2",
@@ -202,7 +210,7 @@ export const suite = (driver: Driver) => {
       provide(
         Effect.gen(function* () {
           const failed = yield* Effect.exit(
-            Domain.atomically(
+            Transaction.atomically(
               Effect.andThen(
                 Aggregate.execute(Counter, "c-1", new Open({ title: "Visitors" })),
                 Effect.fail("abandoned" as const),
@@ -213,11 +221,11 @@ export const suite = (driver: Driver) => {
           expect(yield* load()).toEqual(Option.none());
           expect(yield* outbox).toHaveLength(0);
 
-          const inner = yield* Domain.atomically(
+          const inner = yield* Transaction.atomically(
             Effect.gen(function* () {
               yield* Aggregate.execute(Counter, "c-1", new Open({ title: "Visitors" }));
               return yield* Effect.exit(
-                Domain.atomically(
+                Transaction.atomically(
                   Effect.andThen(
                     Aggregate.execute(Counter, "c-1", new Increment({ by: 1 })),
                     Effect.fail("abandoned" as const),
@@ -238,7 +246,7 @@ export const suite = (driver: Driver) => {
   it.effect("runs several aggregates' commands in one transaction", () =>
     provide(
       Effect.gen(function* () {
-        yield* Domain.atomically(
+        yield* Transaction.atomically(
           Effect.all(
             [
               Aggregate.execute(Counter, "c-1", new Open({ title: "One" })),

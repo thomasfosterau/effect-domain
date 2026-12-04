@@ -125,6 +125,12 @@ importers:
       '@effect/language-service':
         specifier: 'catalog:'
         version: 0.87.5
+      '@effect/sql-pg':
+        specifier: 'catalog:'
+        version: 4.1.5(effect@4.1.5)
+      '@effect/sql-sqlite-node':
+        specifier: 'catalog:'
+        version: 4.1.5(effect@4.1.5)
       '@effect/vitest':
         specifier: 'catalog:'
         version: 4.1.5(effect@4.1.5)(vitest@5.1.1)
@@ -207,36 +213,6 @@ importers:
       drizzle-orm:
         specifier: 'catalog:'
         version: 1.0.0-rc.6(@effect/sql-pg@4.1.5(effect@4.1.5))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(effect@4.1.5)
-      effect:
-        specifier: 4.1.5
-        version: 4.1.5
-
-  packages/effect-domain-sql:
-    devDependencies:
-      '@effect/docgen':
-        specifier: 'catalog:'
-        version: 4.1.5(@typescript/typescript6@6.0.2)(redis@6.3.1)(tsx@4.23.15)
-      '@effect/language-service':
-        specifier: 'catalog:'
-        version: 0.87.5
-      '@effect/sql-pg':
-        specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
-      '@effect/sql-sqlite-node':
-        specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
-      '@effect/vitest':
-        specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)(vitest@5.1.1)
-      '@thomasfosterau/effect-domain':
-        specifier: workspace:*
-        version: link:../effect-domain
-      '@types/node':
-        specifier: 'catalog:'
-        version: 26.6.11
-      '@vitest/coverage-istanbul':
-        specifier: 'catalog:'
-        version: 5.1.1(vitest@5.1.1)
       effect:
         specifier: 4.1.5
         version: 4.1.5

@@ -42,10 +42,6 @@
         "patterns": ["packages/effect-domain-alchemy/**"]
       },
       {
-        "name": "effect-domain-sql",
-        "patterns": ["packages/effect-domain-sql/**"]
-      },
-      {
         "name": "dist-consumer",
         "patterns": ["tests/dist-consumer/**"]
       }
@@ -64,17 +60,8 @@
         "allow": ["effect-domain"]
       },
       {
-        "from": "effect-domain-sql",
-        "allow": ["effect-domain"]
-      },
-      {
         "from": "dist-consumer",
-        "allow": [
-          "effect-domain",
-          "effect-domain-drizzle-pg",
-          "effect-domain-alchemy",
-          "effect-domain-sql"
-        ]
+        "allow": ["effect-domain", "effect-domain-drizzle-pg", "effect-domain-alchemy"]
       }
     ]
   },

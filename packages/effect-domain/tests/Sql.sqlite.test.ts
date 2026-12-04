@@ -3,7 +3,7 @@
  */
 import * as SqliteClient from "@effect/sql-sqlite-node/SqliteClient";
 import { describe } from "vite-plus/test";
-import { suite } from "./suite.ts";
+import { suite } from "./Sql.suite.ts";
 
 describe("on SQLite", () => {
   suite({

@@ -5,13 +5,9 @@
  *
  * @since 0.1.0
  */
-import type { Aggregate, Tagged } from "@thomasfosterau/effect-domain/Aggregate";
-import {
-  ConstraintViolated,
-  type TransientFailure,
-  VersionConflict,
-} from "@thomasfosterau/effect-domain/Errors";
-import type * as Repository from "@thomasfosterau/effect-domain/Repository";
+import type { Aggregate, Tagged } from "./Aggregate.ts";
+import { ConstraintViolated, type TransientFailure, VersionConflict } from "./Errors.ts";
+import type * as Repository from "./Repository.ts";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -22,7 +18,7 @@ import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import * as SqlClient from "effect/sql/SqlClient";
 import { isSqlError, type SqlError } from "effect/sql/SqlError";
-import { fromSqlError, openClient } from "./Transaction.ts";
+import { fromSqlError, openClient } from "./SqlTransaction.ts";
 
 /**
  * A column value as a driver binds and returns it: a scalar, or a JSON value
@@ -152,9 +148,8 @@ const jsonColumns = <State>(schema: Schema.Codec<State, unknown>): Columns<State
  *
  * @example
  * ```ts
- * import { Aggregate } from "@thomasfosterau/effect-domain";
+ * import { Aggregate, SqlRepository } from "@thomasfosterau/effect-domain";
  * import * as Schema from "effect/Schema";
- * import { TableRepository } from "@thomasfosterau/effect-domain-sql";
  *
  * const List = Aggregate.make("List", {
  *   id: Schema.String,
@@ -162,7 +157,7 @@ const jsonColumns = <State>(schema: Schema.Codec<State, unknown>): Columns<State
  *   events: [],
  * });
  *
- * TableRepository.keys(List, "l-1"); // { List: ["l-1"] }
+ * SqlRepository.keys(List, "l-1"); // { List: ["l-1"] }
  * ```
  *
  * @category constructors
@@ -201,13 +196,19 @@ export const keys = <Id>(
  * @example
  * ```ts
  * import * as SqliteClient from "@effect/sql-sqlite-node/SqliteClient";
- * import { Aggregate, Decision, Transaction as Domain } from "@thomasfosterau/effect-domain";
+ * import {
+ *   Aggregate,
+ *   Decision,
+ *   SqlOutbox,
+ *   SqlRepository,
+ *   SqlTransaction,
+ *   Transaction,
+ * } from "@thomasfosterau/effect-domain";
  * import * as Effect from "effect/Effect";
  * import * as Layer from "effect/Layer";
  * import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
  * import * as SqlClient from "effect/sql/SqlClient";
- * import { Outbox, TableRepository, Transaction } from "@thomasfosterau/effect-domain-sql";
  *
  * class Opened extends Schema.TaggedClass<Opened>()("Opened", { title: Schema.String }) {}
  * class Open extends Schema.TaggedClass<Open>()("Open", { title: Schema.String }) {}
@@ -223,14 +224,14 @@ import * as SchemaTransformation from "effect/SchemaTransformation";
  * const program = Effect.gen(function* () {
  *   const sql = yield* SqlClient.SqlClient;
  *   yield* sql`CREATE TABLE lists (id TEXT PRIMARY KEY, version INTEGER NOT NULL, title TEXT NOT NULL)`;
- *   yield* Outbox.createTable();
- *   yield* Domain.atomically(Aggregate.execute(List, "l-1", new Open({ title: "Groceries" })));
+ *   yield* SqlOutbox.createTable();
+ *   yield* Transaction.atomically(Aggregate.execute(List, "l-1", new Open({ title: "Groceries" })));
  * });
  *
  * const Live = Layer.mergeAll(
- *   Transaction.layer,
- *   Outbox.layer(),
- *   TableRepository.layer(List, {
+ *   SqlTransaction.layer,
+ *   SqlOutbox.layer(),
+ *   SqlRepository.layer(List, {
  *     table: "lists",
  *     columns: Schema.Struct({ title: Schema.String }),
  *   }),
