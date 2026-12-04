@@ -50,6 +50,11 @@
     "./Tenancy": "./src/Tenancy.ts",
     "./Transaction": "./src/Transaction.ts",
     "./Type": "./src/Type.ts",
+    "./SqlIdempotency": "./src/SqlIdempotency.ts",
+    "./SqlOutbox": "./src/SqlOutbox.ts",
+    "./SqlQueueOutbox": "./src/SqlQueueOutbox.ts",
+    "./SqlRepository": "./src/SqlRepository.ts",
+    "./SqlTransaction": "./src/SqlTransaction.ts",
     "./Testing": "./src/Testing.ts"
   },
   "publishConfig": {
@@ -126,6 +131,26 @@
         "types": "./dist/Type.d.ts",
         "default": "./dist/Type.js"
       },
+      "./SqlIdempotency": {
+        "types": "./dist/SqlIdempotency.d.ts",
+        "default": "./dist/SqlIdempotency.js"
+      },
+      "./SqlOutbox": {
+        "types": "./dist/SqlOutbox.d.ts",
+        "default": "./dist/SqlOutbox.js"
+      },
+      "./SqlQueueOutbox": {
+        "types": "./dist/SqlQueueOutbox.d.ts",
+        "default": "./dist/SqlQueueOutbox.js"
+      },
+      "./SqlRepository": {
+        "types": "./dist/SqlRepository.d.ts",
+        "default": "./dist/SqlRepository.js"
+      },
+      "./SqlTransaction": {
+        "types": "./dist/SqlTransaction.d.ts",
+        "default": "./dist/SqlTransaction.js"
+      },
       "./Testing": {
         "types": "./dist/Testing.d.ts",
         "default": "./dist/Testing.js"
@@ -135,6 +160,8 @@
   "devDependencies": {
     "@effect/docgen": "catalog:",
     "@effect/language-service": "catalog:",
+    "@effect/sql-pg": "catalog:",
+    "@effect/sql-sqlite-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "@vitest/coverage-istanbul": "catalog:",

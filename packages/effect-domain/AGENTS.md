@@ -4,7 +4,8 @@ The kernel. The adapter packages build on it; it never imports them. Invariant I
 
 ## Boundary
 
-- Import only `effect` (a peer). Never `node:*`, a driver, Drizzle, effect-jsonapi or legation: the kernel runs in the browser, where `decide` runs against a client replica. The rule `effect-domain/kernel-stays-backend-free` in `fallow-rules.json` enforces it.
+- Import only `effect` (a peer), including its unstable `effect/sql`, `effect/persistence` and `effect/reactivity` for the `Sql*` modules. Never `node:*`, a driver, Drizzle, effect-jsonapi or legation: the kernel runs in the browser, where `decide` runs against a client replica. The rule `effect-domain/kernel-stays-backend-free` in `fallow-rules.json` enforces it.
+- The `Sql*` modules never import a driver package (`@effect/sql-pg`, `@effect/sql-sqlite-*`): those are the application's, and the tests' dev dependencies. Driver-specific SQL goes through `sql.onDialectOrElse`.
 - The in-memory backend is public as `./Testing`, one copy shared by the kernel's suites, the adapters' parity suites and the applications' stories. It is off the root barrel and imported by no other kernel module. It enforces exactly the port contracts in [docs/README.md](../../docs/README.md#the-ports): change a contract and the fake together.
 
 ## Invariants
@@ -20,6 +21,7 @@ The kernel. The adapter packages build on it; it never imports them. Invariant I
 - **A relationship's targets are checked at commit, never in `decide`** (`REL-001`): a backend reports a missing or out-of-range target as `ConstraintViolated` on the relationship's `<domain>.<field>` constraint, and `Relationship.rejectOutOfRange` turns it into `RelationshipOutOfRange`. Inverses are derived, never stored; a malformed relationship declaration throws `DeclarationError` (`REL-002`).
 - **A trait is never a type and never an aggregate** (`TRAIT-001`, `TRAIT-002`). Its commands join the including type's aggregate and change only the trait's fields; a field clash between traits, or with the type's own or inherited fields, throws `DeclarationError`.
 - **Stamps are filled at commit** (`STAMP-001`, `TENANT-001`, `ARCHIVE-001`). `execute` reads the clock, actor and tenant and stamps the next state after the handler decides; never pass them to a handler, and never add a hard delete.
+- **The SQL backend writes only in the open transaction** (`TX-001`, `TX-002`, `AGG-001`, `AGG-003`). `SqlTransaction.layer` never joins an ambient transaction; every port operation checks for one with `openClient` and dies with `NoOpenTransaction` without it, and never opens one. `SqlRepository.save` creates with `ON CONFLICT (id) DO NOTHING` and updates guarded on `version = expected`, a write returning no row is `VersionConflict`, a named constraint violation is `ConstraintViolated`, and other driver failures go through `fromSqlError`. A save invalidates only through the transaction's `Reactivity`, which the client defers to the commit.
 - **Handlers have no requirements.** `decide` is an `Effect<_, Rejection, never>`, so it runs identically offline and on the server. Anything that needs a service belongs outside the handler.
 
 ## Terms
@@ -40,3 +42,7 @@ The kernel. The adapter packages build on it; it never imports them. Invariant I
 - **Stamped field**: a kernel-managed field `execute` fills at commit (`Stamp`): the tenant (`Tenancy`), the created and updated stamps (`Audit`) and `archivedAt` (`Archive`).
 - **Open statement**: a property and value an instance carries beyond its declared fields (`OpenStatement`), versioned with it and never interpreted.
 - **Relationship**: a declared field holding target ids (`Relationship.one` / `.many`), with a range type over its extent, a cardinality and an optional named inverse; resolved per type by `ontology.relationships`.
+
+## Tests
+
+- `tests/Sql.suite.ts` is the SQL backend's contract suite, run on node:sqlite in memory by `tests/Sql.sqlite.test.ts` and on PostgreSQL by `tests/integration/postgres.test.ts` (`vp run test:integration`), which also races two writers on separate connections. `tests/integration/global-setup.ts` creates a fresh database on the `PG*` server, or uses `DATABASE_URL_TEST`.

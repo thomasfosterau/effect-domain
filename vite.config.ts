@@ -126,6 +126,15 @@ export default defineConfig({
           "promise/valid-params": "off",
         },
       },
+      // SQL NULL is the driver's wire form for an empty column, so
+      // `SqlRepository`'s column type names it; a columns codec maps it to an
+      // `Option` (`Schema.OptionFromNullOr`).
+      {
+        files: ["packages/effect-domain/src/SqlRepository.ts"],
+        rules: {
+          "effect/prefer-option-over-null": "off",
+        },
+      },
       // Build/test configs are evaluated by Vite and Vitest in bare Node,
       // before any Effect runtime exists: `process.env` is the only thing
       // that works there.
