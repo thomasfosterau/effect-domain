@@ -34,7 +34,9 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./Idempotency": "./src/Idempotency.ts",
     "./Outbox": "./src/Outbox.ts",
+    "./QueueOutbox": "./src/QueueOutbox.ts",
     "./TableRepository": "./src/TableRepository.ts",
     "./Transaction": "./src/Transaction.ts"
   },
@@ -44,9 +46,17 @@
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
       },
+      "./Idempotency": {
+        "types": "./dist/Idempotency.d.ts",
+        "default": "./dist/Idempotency.js"
+      },
       "./Outbox": {
         "types": "./dist/Outbox.d.ts",
         "default": "./dist/Outbox.js"
+      },
+      "./QueueOutbox": {
+        "types": "./dist/QueueOutbox.d.ts",
+        "default": "./dist/QueueOutbox.js"
       },
       "./TableRepository": {
         "types": "./dist/TableRepository.d.ts",

@@ -17,6 +17,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
+import { Reactivity } from "effect/reactivity/Reactivity";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -145,6 +146,36 @@ const jsonColumns = <State>(schema: Schema.Codec<State, unknown>): Columns<State
 };
 
 /**
+ * The `Reactivity` keys a save of `id` invalidates: the aggregate's name,
+ * holding the encoded id. Pass them to `sql.reactive` or `Reactivity.query`
+ * for a read that refreshes when the instance changes.
+ *
+ * @example
+ * ```ts
+ * import { Aggregate } from "@thomasfosterau/effect-domain";
+ * import * as Schema from "effect/Schema";
+ * import { TableRepository } from "@thomasfosterau/effect-domain-sql";
+ *
+ * const List = Aggregate.make("List", {
+ *   id: Schema.String,
+ *   state: Schema.Struct({ title: Schema.String }),
+ *   events: [],
+ * });
+ *
+ * TableRepository.keys(List, "l-1"); // { List: ["l-1"] }
+ * ```
+ *
+ * @category constructors
+ * @since 0.1.0
+ */
+export const keys = <Id>(
+  aggregate: { readonly name: string; readonly id: Schema.Codec<Id, string> },
+  id: Id,
+) => ({
+  [aggregate.name]: [Schema.encodeSync(aggregate.id)(id)],
+});
+
+/**
  * `aggregate`'s repository on `options.table`, through the `SqlClient` in
  * context.
  *
@@ -157,6 +188,9 @@ const jsonColumns = <State>(schema: Schema.Codec<State, unknown>): Columns<State
  * - A write that breaks another named constraint fails `ConstraintViolated`
  *   with the driver's constraint name (`AGG-003`): PostgreSQL's constraint
  *   name; SQLite's `table.column` for a unique one and the CHECK's name.
+ * - A save invalidates the instance's {@link keys} on the `Reactivity` in
+ *   context, when there is one: the client defers it to the commit, and a
+ *   rolled-back save invalidates nothing.
  * - A driver failure is `TransientFailure` when retryable, a defect
  *   otherwise. Every operation requires `InTransaction` and dies outside a
  *   `SqlClient` transaction (`TX-002`).
@@ -294,10 +328,15 @@ export const layer = <
         const rows = yield* written.pipe(
           Effect.catchIf(isSqlError, (error) => fromWriteError(id, error)),
         );
-        return yield* Option.match(Arr.head(rows), {
+        const saved = yield* Option.match(Arr.head(rows), {
           onNone: () => Effect.fail(conflict(id)),
           onSome: (row) => versionOf(row),
         });
+        const reactivity = yield* Effect.serviceOption(Reactivity);
+        if (Option.isSome(reactivity)) {
+          yield* reactivity.value.invalidate(keys(aggregate, id));
+        }
+        return saved;
       });
 
       return aggregate.Repository.of({ load, save });
