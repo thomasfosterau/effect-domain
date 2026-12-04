@@ -241,6 +241,36 @@ describe("execute", () => {
     );
   });
 
+  it("commits or rolls back a saga across instances as one transaction (TX-001)", async () => {
+    const OTHER = CounterId.make("00000000-0000-4000-8000-0000000000c3");
+    // Moves `by` from one counter to another: two commands, one transaction.
+    const transfer = (by: number) =>
+      Transaction.atomically(
+        Effect.andThen(
+          Aggregate.execute(Counter, ID, new Increment({ by: -by })),
+          Aggregate.execute(Counter, OTHER, new Increment({ by })),
+        ),
+      );
+    const counts = Effect.all([load(), load(OTHER)], { concurrency: 1 }).pipe(
+      Effect.map(Arr.map(Option.map(({ state }) => state.count))),
+    );
+    await run(
+      Effect.gen(function* () {
+        yield* execute(new Open({ title: "From" }));
+        yield* execute(new Open({ title: "To" }), OTHER);
+        yield* execute(new Increment({ by: 10 }));
+        yield* execute(new Increment({ by: 8 }), OTHER);
+        yield* transfer(2);
+        expect(yield* counts).toEqual([Option.some(8), Option.some(10)]);
+        // The second step overflows, so the first one's decrement rolls back with it.
+        const exit = yield* Effect.exit(transfer(1));
+        expect(Exit.findErrorOption(exit)).toEqual(Option.some(new TooBig({ limit: LIMIT })));
+        expect(yield* counts).toEqual([Option.some(8), Option.some(10)]);
+        expect(yield* readOutbox()).toHaveLength(6);
+      }),
+    );
+  });
+
   it("fails AggregateNotFound for an update to an unknown instance", async () => {
     await run(
       Effect.gen(function* () {
