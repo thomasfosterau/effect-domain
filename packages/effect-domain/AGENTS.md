@@ -41,6 +41,7 @@ The kernel. The adapter packages build on it; it never imports them. Invariant I
 - **Trait**: fields and commands from `Trait.make` a type includes (`Type.make`'s `traits`); its commands join the type's own aggregate, and it has no instances (ADR-0011).
 - **Stamped field**: a kernel-managed field `execute` fills at commit (`Stamp`): the tenant (`Tenancy`), the created and updated stamps (`Audit`) and `archivedAt` (`Archive`).
 - **Open statement**: a property and value an instance carries beyond its declared fields (`OpenStatement`), versioned with it and never interpreted.
+- **Reaction**: an experimental "when this event is recorded, run that command" from `Reaction.on`, collected in a policy that `Reaction.run` follows inside the caller's transaction.
 - **Relationship**: a declared field holding target ids (`Relationship.one` / `.many`), with a range type over its extent, a cardinality and an optional named inverse; resolved per type by `ontology.relationships`.
 
 ## Tests

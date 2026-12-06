@@ -32,6 +32,14 @@ export * as FieldRole from "./FieldRole.ts";
 export * as Outbox from "./Outbox.ts";
 
 /**
+ * Reactions ("when this event is recorded, run that command") run inside the
+ * open transaction. Experimental.
+ *
+ * @since 0.1.0
+ */
+export * as Reaction from "./Reaction.ts";
+
+/**
  * @since 0.1.0
  */
 export * as Relationship from "./Relationship.ts";
