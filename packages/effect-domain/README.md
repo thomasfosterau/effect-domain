@@ -1,6 +1,6 @@
 # @thomasfosterau/effect-domain
 
-The domain-driven design kernel: aggregates, commands decided by pure Effects, and the `Transaction`, `Repository` and `Outbox` ports an adapter fills. It imports only `effect`, so it runs in the browser as well as on the server.
+The domain-driven design kernel: aggregates, commands decided by pure Effects, declared reads, and the `Transaction`, `Repository`, `Outbox` and read ports an adapter fills. It imports only `effect` and effect-ext's `Query`, so it runs in the browser as well as on the server.
 
 > [!CAUTION]
 > Experimental and pre-1.0. The API may change in any release.
@@ -15,9 +15,10 @@ Its model of commands, events, rejections and pure `decide` functions follows [A
 | `./Aggregate` | `make`, `.creates`, `.handles`, `.onConstraint`, `execute`. |
 | `./Type` | `make`, `of`, `refine`, `isSubtypeOf`: the types of an ontology and their instances. |
 | `./Ontology` | `make`: a closed set of types, with each type's extent, its instance schema, and its relationships and inverses. |
-| `./Trait` | `make`, `.handles`: fields and commands a library ships for types to include. |
+| `./Trait` | `make`, `.handles`: fields, commands and computed fields a library ships for types to include. |
 | `./Correspondence` | `equivalent`, `narrower`, `close`, `annotate`: correspondences from types and fields to published ontologies, and `classesOf` and `fields` for encodings. |
 | `./FieldRole` | `managed`, `sensitive`, `writeOnce`: field roles every encoding honours, the create and update payloads derived from them, and `create` / `update` / `checkTransition` for handlers. |
+| `./Read` | `make`, `.where`, `evaluate`, `run`: reads of a type's extent, filtered, sorted and windowed by effect-ext's `Query`, with their in-memory implementation and the `Implementation` port a backend fills. |
 | `./Relationship` | `one`, `many`: relationship fields holding target ids; `declarationOf`; `rejectOutOfRange`. |
 | `./Tenancy` | `fields`, `CurrentTenant`, `withTenant`: the tenant scope `execute` enforces. |
 | `./Audit` | `fields`, `CurrentActor`, `withActor`: created and updated stamps, set at commit. |
@@ -29,14 +30,14 @@ Its model of commands, events, rejections and pure `decide` functions follows [A
 | `./Repository` | The repository port and `Version`. |
 | `./Outbox` | The outbox port and its `Entry`. |
 | `./Errors` | `AggregateNotFound`, `AggregateAlreadyExists`, `VersionConflict`, `ConstraintViolated`, `TransientFailure`, `DeclarationError`, `InvalidRefinement`, `RelationshipOutOfRange`. |
-| `./Testing` | An in-memory backend for every port, in either transaction mode (`layer`, `layerStaged`). |
+| `./Testing` | An in-memory backend for every port, in either transaction mode (`layer`, `layerStaged`), reads over it (`reads`), and the read conformance suite (`readConformance`, `verifyReads`). |
 | `./Errors` | `AggregateNotFound`, `AggregateAlreadyExists`, `VersionConflict`, `ConstraintViolated`, `TransientFailure`, `DeclarationError`, `InvalidRefinement`, `RelationshipOutOfRange`, `CrossTenantAccess`, `InstanceArchived`. |
 | `./SqlTransaction` | `layer`: `Transaction` over the `SqlClient` in context, one transaction per `atomically` and a SAVEPOINT for a nested one. `fromSqlError` maps a driver failure to `TransientFailure` (retryable) or a defect. |
 | `./SqlRepository` | `layer(aggregate, { table, columns })`: the aggregate's repository on one table, a row per instance with a `version` column as the concurrency token. A taken id, a moved version or a concurrent writer is `VersionConflict`; a named constraint violation is `ConstraintViolated`. Without `columns`, the state is stored as JSON in one `state` column. A save invalidates `keys(aggregate, id)` on the `Reactivity` in context, deferred to the commit. |
 | `./SqlOutbox` | `layer()`: `Outbox` on the `effect_domain_outbox` table, a row per event. `createTable()` creates it for a migration. |
 | `./SqlQueueOutbox` | `layer()`: `Outbox` as a durable work queue on `effect/persistence`'s `PersistedQueue`, enqueued in the command's transaction; `queue()` is the queue a worker `take`s from, at least once. |
 | `./SqlIdempotency` | `make({ storeId, success })`: `once(key, work)` stores a command's result under its idempotency key through `effect/persistence`'s `Persistence`, in the same transaction, and replays it for a retry. |
-| `./Testing` | An in-memory backend for every port, in either transaction mode (`layer`, `layerStaged`). |
+| `./Testing` | An in-memory backend for every port, in either transaction mode (`layer`, `layerStaged`), reads over it (`reads`), and the read conformance suite (`readConformance`, `verifyReads`). |
 
 The [guide](../../docs/README.md) explains the model and each port's contract.
 

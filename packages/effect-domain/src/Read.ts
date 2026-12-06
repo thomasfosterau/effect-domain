@@ -1,0 +1,667 @@
+/**
+ * Reads: a declared, persistence-neutral way to fetch the instances of a
+ * type's extent, as rows of its fields and computed fields, filtered, sorted
+ * and windowed by effect-ext's `Query`. A read is data: each backend supplies
+ * an implementation, and {@link evaluate} is the in-memory one every other
+ * must agree with (ADR-0006).
+ *
+ * @since 0.1.0
+ */
+import * as Arr from "effect/Array";
+import * as Context from "effect/Context";
+import type * as Effect from "effect/Effect";
+import * as MutableHashMap from "effect/MutableHashMap";
+import * as Option from "effect/Option";
+import * as P from "effect/Predicate";
+import * as R from "effect/Record";
+import * as Schema from "effect/Schema";
+import * as Query from "@thomasfosterau/effect-ext/Query";
+import { DeclarationError, type TransientFailure } from "./Errors.ts";
+import type * as Relationship from "./Relationship.ts";
+import type * as Type from "./Type.ts";
+
+/**
+ * A computed field: a pure function of an instance's declared fields and the
+ * schema of its value. It is never stored or decided; a read evaluates it for
+ * each row, and filters and sorts on it like any field.
+ *
+ * @category models
+ * @since 0.1.0
+ */
+export interface Computed<Fields, S extends Schema.Top = Schema.Top> {
+  readonly schema: S;
+  compute(fields: Fields): S["Type"];
+}
+
+/**
+ * Computed fields by name, over the declared fields `Fields`.
+ *
+ * @category models
+ * @since 0.1.0
+ */
+export type ComputedFields<Fields = unknown> = R.ReadonlyRecord<string, Computed<Fields>>;
+
+/**
+ * Declares one computed field, from the schema of its value and the pure
+ * function that derives it from the declared fields. A read or a trait hands
+ * it to its `computed` option, typed by the fields it computes over.
+ *
+ * @category models
+ * @since 0.1.0
+ */
+export type Field<Fields> = <S extends Schema.Top>(
+  schema: S,
+  compute: (fields: Fields) => S["Type"],
+) => Computed<Fields, S>;
+
+/**
+ * The {@link Field} constructor `computed` options receive.
+ *
+ * @category constructors
+ * @since 0.1.0
+ */
+export const field = <S extends Schema.Top, Fields>(
+  schema: S,
+  compute: (fields: Fields) => S["Type"],
+): Computed<Fields, S> => ({ schema, compute });
+
+/**
+ * The schemas of a row's fields: its id, its instance type's name, the read
+ * type's declared and inherited fields and the computed fields.
+ *
+ * @category type-level
+ * @since 0.1.0
+ */
+export type RowFields<T extends Type.Any, C extends R.ReadonlyRecord<string, Computed<unknown>>> = {
+  readonly id: typeof Schema.String;
+  readonly type: typeof Schema.String;
+} & T["fields"] & { readonly [K in keyof C]: C[K]["schema"] };
+
+/**
+ * One row of a read's result.
+ *
+ * @category type-level
+ * @since 0.1.0
+ */
+export type Row<F extends Schema.Struct.Fields> = Schema.Struct.Type<F>;
+
+/**
+ * `F` without its index signature: the fields named when `F` was inferred,
+ * none when it was left out and inferred as its constraint.
+ *
+ * @category type-level
+ * @since 0.1.0
+ */
+export type Known<F> = { readonly [K in keyof F as string extends K ? never : K]: F[K] };
+
+/**
+ * Decoded parameters of any read.
+ *
+ * @category models
+ * @since 0.1.0
+ */
+export type AnyParams = Schema.Struct.Type<Schema.Struct.Fields>;
+
+type UnionToIntersection<U> = (U extends unknown ? (u: U) => void : never) extends (
+  i: infer I,
+) => void
+  ? I
+  : never;
+
+/**
+ * The computed fields a type's traits declare, merged.
+ *
+ * @category type-level
+ * @since 0.1.0
+ */
+export type TraitComputed<T extends Type.Any> = [T["traits"][number]] extends [never]
+  ? unknown
+  : UnionToIntersection<T["traits"][number]["computed"]>;
+
+/**
+ * The computed fields of the supertype reads a read composes, merged.
+ *
+ * @category type-level
+ * @since 0.1.0
+ */
+export type Composed<Supers extends ReadonlyArray<Any>> = [Supers[number]] extends [never]
+  ? unknown
+  : UnionToIntersection<Supers[number]["computed"]>;
+
+/**
+ * The parameters of the supertype reads a read composes, merged.
+ *
+ * @category type-level
+ * @since 0.1.0
+ */
+export type ComposedParameters<Supers extends ReadonlyArray<Any>> = [Supers[number]] extends [never]
+  ? unknown
+  : UnionToIntersection<Supers[number]["parameters"]["fields"]>;
+
+/**
+ * What a read needs of the ontology: an `Ontology.Ontology` is one.
+ *
+ * @category models
+ * @since 0.1.0
+ */
+export interface OntologyView {
+  get(name: string): Option.Option<Type.Any>;
+  extent(type: Type.Any): ReadonlyArray<Type.Any>;
+  relationships(type: Type.Any): ReadonlyArray<Relationship.Relationship>;
+  inverses(type: Type.Any): ReadonlyArray<Relationship.Inverse>;
+  targets(instance: Type.Instance<Type.Any>): ReadonlyArray<Relationship.Targets>;
+}
+
+/**
+ * The service key a read's implementations are provided under.
+ *
+ * @category models
+ * @since 0.1.0
+ */
+export interface For<in out Name extends string> {
+  readonly read: Name;
+}
+
+/**
+ * A read implementation: answers the read for one backend. It receives the
+ * decoded parameters and the caller's query, narrows the query by the read's
+ * own filter for those parameters (`read.filter(params)`), and returns the
+ * window of rows; it agrees with {@link evaluate} (`READ-001`).
+ *
+ * @category models
+ * @since 0.1.0
+ */
+export interface Implementation<in Params, in out RowType> {
+  readonly run: (
+    params: Params,
+    query: Query.Query<RowType>,
+  ) => Effect.Effect<ReadonlyArray<RowType>, TransientFailure>;
+}
+
+/**
+ * A read, erased: what a backend walks to implement any read.
+ *
+ * @category models
+ * @since 0.1.0
+ */
+export interface Any {
+  readonly name: string;
+  readonly type: Type.Any;
+  readonly ontology: OntologyView;
+  readonly parameters: Schema.Struct<Schema.Struct.Fields>;
+  readonly computed: R.ReadonlyRecord<string, Computed<unknown>>;
+  readonly result: Schema.Struct<Schema.Struct.Fields>;
+  readonly supertypes: ReadonlyArray<Any>;
+  /** The read's own filter for given parameters. */
+  filter(params: AnyParams): Query.Expr;
+  readonly relationships: Query.Relationships;
+}
+
+/**
+ * A read declared by {@link make}.
+ *
+ * @category models
+ * @since 0.1.0
+ */
+export interface Read<
+  Name extends string,
+  T extends Type.Any,
+  P extends Schema.Struct.Fields,
+  C extends R.ReadonlyRecord<string, Computed<unknown>>,
+> extends Any {
+  readonly name: Name;
+  readonly type: T;
+  readonly parameters: Schema.Struct<P>;
+  /** Every computed field of a row: the read's own, its traits' and its supertype reads'. */
+  readonly computed: C;
+  /** The schema of one row. */
+  readonly result: Schema.Struct<RowFields<T, C>>;
+  /** The read's own filter for given parameters, its supertype reads' included. */
+  filter(params: Schema.Struct.Type<P>): Query.Filter<Row<RowFields<T, C>>>;
+  /** The JSON codec of a whole query over the rows, `Exists` over every relationship included. */
+  readonly Query: Schema.Codec<Query.Query<Row<RowFields<T, C>>>, Query.QueryEncoded>;
+  /** Typed filter and sort constructors over the rows. */
+  readonly fields: Query.Fields<Row<RowFields<T, C>>>;
+  /**
+   * Narrows the read by a filter of its own, from its parameters; the
+   * caller's query narrows it further. Each call adds one, and all must hold.
+   */
+  where(
+    filter: (
+      params: Schema.Struct.Type<P>,
+      row: Query.Fields<Row<RowFields<T, C>>>,
+    ) => Query.Filter<Row<RowFields<T, C>>>,
+  ): Read<Name, T, P, C>;
+  /** Where the read's implementation is provided: `Layer.succeed(read.Implementation, …)`. */
+  readonly Implementation: Context.Service<
+    For<Name>,
+    Implementation<Schema.Struct.Type<P>, Row<RowFields<T, C>>>
+  >;
+}
+
+/**
+ * The parameters a read takes.
+ *
+ * @category type-level
+ * @since 0.1.0
+ */
+export type ParamsOf<R extends Any> = Schema.Struct.Type<R["parameters"]["fields"]>;
+
+/**
+ * One row of a read's result.
+ *
+ * @category type-level
+ * @since 0.1.0
+ */
+export type RowOf<R extends Any> = Schema.Struct.Type<R["result"]["fields"]>;
+
+/**
+ * How {@link make} declares a read.
+ *
+ * @category models
+ * @since 0.1.0
+ */
+export interface Options<
+  T extends Type.Any,
+  P extends Schema.Struct.Fields,
+  Own extends R.ReadonlyRecord<string, Computed<Type.FieldsOf<T>>>,
+  Supers extends ReadonlyArray<Any>,
+> {
+  /** The ontology `type` belongs to. */
+  readonly ontology: OntologyView;
+  /** The type read; its rows are its extent's instances. */
+  readonly type: T;
+  /** Reads on `type`'s supertypes this one extends with its own fields. */
+  readonly supertypes?: Supers;
+  readonly parameters?: P;
+  /** Computed fields over `type`'s declared and inherited fields, built with `make`. */
+  computed?(make: Field<Type.FieldsOf<T>>): Own;
+}
+
+const reserved = ["id", "type"] as const;
+
+const declarationError = (type: string, message: string) => new DeclarationError({ type, message });
+
+const mergeChecked = <A>(
+  type: string,
+  what: string,
+  layers: ReadonlyArray<readonly [string, R.ReadonlyRecord<string, A>]>,
+  taken: ReadonlyArray<string>,
+): R.ReadonlyRecord<string, A> =>
+  Arr.reduce(layers, R.empty<string, A>(), (merged, [from, layer]) =>
+    Arr.reduce(R.toEntries(layer), merged, (acc, [name, value]) => {
+      if (Arr.contains(taken, name)) {
+        throw declarationError(type, `${from}'s ${what} ${name} clashes with a field of the row`);
+      }
+      return Option.match(R.get(acc, name), {
+        onNone: () => R.set(acc, name, value),
+        onSome: (existing) => {
+          if (existing !== value) {
+            throw declarationError(type, `two ${what}s named ${name} reach ${type}'s read`);
+          }
+          return acc;
+        },
+      });
+    }),
+  );
+
+/** The fields of a related record a nested filter tests: no computed fields. */
+const relatedSchema = (type: Type.Any): Schema.Struct<Schema.Struct.Fields> =>
+  Schema.Struct({ id: Schema.String, type: Schema.String, ...type.fields });
+
+const relationshipsOf = (ontology: OntologyView): ((type: Type.Any) => Query.Relationships) => {
+  const memo = MutableHashMap.empty<string, Query.Relationships>();
+  const of = (type: Type.Any): Query.Relationships => {
+    const known = MutableHashMap.get(memo, type.name);
+    if (Option.isSome(known)) {
+      return known.value;
+    }
+    const forward = Arr.map(
+      ontology.relationships(type),
+      (relationship) =>
+        [
+          relationship.name,
+          {
+            schema: relatedSchema(relationship.range),
+            relationships: () => of(relationship.range),
+          },
+        ] as const,
+    );
+    const backward = Arr.map(
+      ontology.inverses(type),
+      (inverse) =>
+        [
+          inverse.name,
+          { schema: relatedSchema(inverse.of.domain), relationships: () => of(inverse.of.domain) },
+        ] as const,
+    );
+    const relationships = R.fromEntries([...forward, ...backward]);
+    MutableHashMap.set(memo, type.name, relationships);
+    return relationships;
+  };
+  return of;
+};
+
+/**
+ * Declares a read of `type`'s extent. Its rows hold each instance's id
+ * (encoded), its instance type's name, `type`'s declared and inherited
+ * fields, and the computed fields: its own, those of the traits `type`
+ * includes, and those of the supertype reads it extends, whose parameters and
+ * filters it takes too. A filter may cross every relationship and inverse of
+ * `type` with `Query.exists`; the related record's fields are its range
+ * type's, with its id and type but no computed fields.
+ *
+ * Throws `DeclarationError` when a supertype read is not on a supertype of
+ * `type`, when two computed fields or parameters of the same name reach the
+ * read, or when one is named `id`, `type` or after a declared field.
+ *
+ * @example
+ * ```ts
+ * import { Ontology, Read, Type } from "@thomasfosterau/effect-domain"
+ * import * as Query from "@thomasfosterau/effect-ext/Query"
+ * import * as Schema from "effect/Schema"
+ *
+ * const Post = Type.make("Post", { fields: { title: Schema.String, words: Schema.Number } })
+ * const ontology = Ontology.make([Post])
+ *
+ * const Long = Read.make("LongPosts", {
+ *   ontology,
+ *   type: Post,
+ *   parameters: { atLeast: Schema.Number },
+ *   computed: (field) => ({ minutes: field(Schema.Number, (post) => Math.ceil(post.words / 200)) }),
+ * }).where(({ atLeast }, post) => post.gte("words", atLeast))
+ *
+ * const rows = Read.evaluate(
+ *   Long,
+ *   [
+ *     { id: "p-1", instance: Type.of(Post, { title: "Short", words: 120 }) },
+ *     { id: "p-2", instance: Type.of(Post, { title: "Long", words: 900 }) },
+ *   ],
+ *   { atLeast: 500 },
+ *   Query.make(),
+ * )
+ * console.log(rows.map((row) => [row.title, row.minutes]))
+ * // → [ [ 'Long', 5 ] ]
+ * ```
+ *
+ * @category constructors
+ * @since 0.1.0
+ */
+export function make<
+  const Name extends string,
+  T extends Type.Any,
+  const P extends Schema.Struct.Fields,
+  const Own extends R.ReadonlyRecord<string, Computed<Type.FieldsOf<T>>>,
+  const Supers extends ReadonlyArray<Any> = readonly [],
+>(
+  name: Name,
+  options: Options<T, P, Own, Supers>,
+): Read<
+  Name,
+  T,
+  Known<P> & ComposedParameters<Supers>,
+  Known<Own> & TraitComputed<T> & Composed<Supers>
+>;
+export function make(
+  name: string,
+  options: {
+    readonly ontology: OntologyView;
+    readonly type: Type.Any;
+    readonly supertypes?: ReadonlyArray<Any>;
+    readonly parameters?: Schema.Struct.Fields;
+    computed?(make: Field<never>): R.ReadonlyRecord<string, Computed<unknown>>;
+  },
+): Any {
+  const { ontology, type } = options;
+  const supertypes = options.supertypes ?? [];
+  if (Option.isNone(ontology.get(type.name))) {
+    throw declarationError(type.name, `${name} reads ${type.name}, which is not in the ontology`);
+  }
+  const foreign = Arr.findFirst(
+    supertypes,
+    (read) => read.type === type || !Arr.contains(type.ancestors, read.type.name),
+  );
+  if (Option.isSome(foreign)) {
+    throw declarationError(
+      type.name,
+      `${name} extends ${foreign.value.name}, which reads ${foreign.value.type.name}, not a supertype of ${type.name}`,
+    );
+  }
+  const taken = [...reserved, ...R.keys(type.fields)];
+  const computedFields = mergeChecked(
+    type.name,
+    "computed field",
+    [
+      ...Arr.map(supertypes, (read) => [read.name, read.computed] as const),
+      ...Arr.map(type.traits, (trait) => [trait.name, trait.computed] as const),
+      [
+        name,
+        options.computed === undefined
+          ? R.empty<string, Computed<unknown>>()
+          : options.computed(field),
+      ] as const,
+    ],
+    taken,
+  );
+  const parameterFields = mergeChecked(
+    type.name,
+    "parameter",
+    [
+      ...Arr.map(supertypes, (read) => [read.name, read.parameters.fields] as const),
+      [name, options.parameters ?? R.empty<string, Schema.Constraint>()] as const,
+    ],
+    [],
+  );
+  const result = Schema.Struct({
+    id: Schema.String,
+    type: Schema.String,
+    ...type.fields,
+    ...R.map(computedFields, (each) => each.schema),
+  });
+  const relationships = relationshipsOf(ontology)(type);
+  return assemble(
+    {
+      name,
+      type,
+      ontology,
+      parameters: Schema.Struct(parameterFields),
+      computed: computedFields,
+      result,
+      supertypes,
+      relationships,
+      Query: Query.QueryFor(result, { relationships }),
+      fields: Query.fields<never>(),
+      Implementation: Context.Service<For<string>, Implementation<AnyParams, unknown>>(
+        `effect-domain/Read/${name}`,
+      ),
+    },
+    [],
+  );
+}
+
+type Where = (params: AnyParams, row: Query.Fields<never>) => Query.Expr;
+
+/** A read with its own filters; `where` adds one. */
+const assemble = <Base extends Omit<Any, "filter"> & { readonly fields: Query.Fields<never> }>(
+  base: Base,
+  wheres: ReadonlyArray<Where>,
+) => ({
+  ...base,
+  filter: (params: AnyParams): Query.Expr =>
+    Query.and(
+      ...Arr.map(base.supertypes, (read) => read.filter(params)),
+      ...Arr.map(wheres, (where) => where(params, base.fields)),
+    ),
+  where: (where: Where) => assemble(base, [...wheres, where]),
+});
+
+/**
+ * One stored instance as a read sees it: its encoded id and its value.
+ *
+ * @category models
+ * @since 0.1.0
+ */
+export interface Stored {
+  readonly id: string;
+  readonly instance: Type.Instance<Type.Any>;
+}
+
+const rowOf = (read: Any, stored: Stored): R.ReadonlyRecord<string, unknown> => ({
+  id: stored.id,
+  type: stored.instance.type,
+  ...R.filter(stored.instance.fields, (_, name) => R.has(read.type.fields, name)),
+  ...R.map(read.computed, (each) => each.compute(stored.instance.fields)),
+});
+
+const relatedOf = (ontology: OntologyView, stored: Stored): R.ReadonlyRecord<string, unknown> => ({
+  ...Option.match(ontology.get(stored.instance.type), {
+    onNone: () => ({}),
+    onSome: (type) => R.filter(stored.instance.fields, (_, name) => R.has(type.fields, name)),
+  }),
+  id: stored.id,
+  type: stored.instance.type,
+});
+
+const resolverOf = (ontology: OntologyView, instances: ReadonlyArray<Stored>): Query.Resolver => {
+  const byId = MutableHashMap.fromIterable(
+    Arr.map(instances, (stored) => [stored.id, stored] as const),
+  );
+  const typeOf = (stored: Stored) => ontology.get(stored.instance.type);
+  const inExtent = (range: Type.Any) => (stored: Stored) =>
+    Option.exists(typeOf(stored), (type) => Arr.contains(type.ancestors, range.name));
+  const related = (ids: ReadonlyArray<string>, range: Type.Any) =>
+    Arr.map(
+      Arr.filter(Arr.getSomes(Arr.map(ids, (id) => MutableHashMap.get(byId, id))), inExtent(range)),
+      (stored) => relatedOf(ontology, stored),
+    );
+  return (name, record) => {
+    const subject =
+      P.hasProperty(record, "id") && P.isString(record.id)
+        ? MutableHashMap.get(byId, record.id)
+        : Option.none<Stored>();
+    return Option.match(subject, {
+      onNone: () => [],
+      onSome: (stored) => {
+        const forward = Arr.findFirst(
+          ontology.targets(stored.instance),
+          (targets) => targets.relationship.name === name,
+        );
+        if (Option.isSome(forward)) {
+          return related(forward.value.ids, forward.value.relationship.range);
+        }
+        return Option.match(
+          Option.flatMap(typeOf(stored), (type) =>
+            Arr.findFirst(ontology.inverses(type), (inverse) => inverse.name === name),
+          ),
+          {
+            onNone: () => [],
+            onSome: (inverse) =>
+              Arr.map(
+                Arr.filter(
+                  instances,
+                  (candidate) =>
+                    inExtent(inverse.of.domain)(candidate) &&
+                    Arr.some(
+                      ontology.targets(candidate.instance),
+                      (targets) =>
+                        targets.relationship.constraint === inverse.of.constraint &&
+                        Arr.contains(targets.ids, stored.id),
+                    ),
+                ),
+                (candidate) => relatedOf(ontology, candidate),
+              ),
+          },
+        );
+      },
+    });
+  };
+};
+
+/** `query` over any record, narrowed by `filter`. */
+const erase = (query: Query.Query<never>, filter: Query.Expr): Query.Query<unknown> => {
+  const own: Query.Expr = query.filter;
+  return {
+    filter: Query.and<unknown>(filter, own),
+    sort: Arr.map(query.sort, (key) => ({ field: key.field, direction: key.direction })),
+    offset: query.offset,
+    limit: query.limit,
+  };
+};
+
+/**
+ * The in-memory implementation every read has, derived from its declaration:
+ * the rows of the instances in the read type's extent, computed fields
+ * evaluated, run through `Query.run` with the read's own filter for `params`
+ * and the caller's `query`. `Exists` finds related instances among
+ * `instances` by id, through a relationship or its inverse. Every other
+ * implementation of the read agrees with it (`READ-001`).
+ *
+ * @example
+ * ```ts
+ * import { Ontology, Read, Relationship, Type } from "@thomasfosterau/effect-domain"
+ * import * as Query from "@thomasfosterau/effect-ext/Query"
+ * import * as Schema from "effect/Schema"
+ *
+ * const Person = Type.make("Person", { fields: { name: Schema.String } })
+ * const Post = Type.make("Post", {
+ *   fields: { title: Schema.String, author: Relationship.one("Person", { inverse: "posts" }) },
+ * })
+ * const ontology = Ontology.make([Person, Post])
+ * const People = Read.make("People", { ontology, type: Person })
+ *
+ * const instances = [
+ *   { id: "u-1", instance: Type.of(Person, { name: "Ada" }) },
+ *   { id: "u-2", instance: Type.of(Person, { name: "Bo" }) },
+ *   { id: "p-1", instance: Type.of(Post, { title: "Engines", author: "u-1" }) },
+ * ]
+ * const post = Query.fields<{ readonly title: string }>()
+ * const authors = Query.where(Query.make(), Query.exists("posts", post.contains("title", "Engine")))
+ * console.log(Read.evaluate(People, instances, {}, authors).map((row) => row.name))
+ * // → [ 'Ada' ]
+ * ```
+ *
+ * @category evaluation
+ * @since 0.1.0
+ */
+export function evaluate<Rd extends Any>(
+  read: Rd,
+  instances: Iterable<Stored>,
+  params: ParamsOf<Rd>,
+  query: Query.Query<RowOf<Rd>>,
+): Array<RowOf<Rd>>;
+export function evaluate(
+  read: Any,
+  instances: Iterable<Stored>,
+  params: AnyParams,
+  query: Query.Query<never>,
+): Array<unknown> {
+  const all = Arr.fromIterable(instances);
+  const extent = Arr.map(read.ontology.extent(read.type), (type) => type.name);
+  const rows: Array<unknown> = Arr.map(
+    Arr.filter(all, (stored) => Arr.contains(extent, stored.instance.type)),
+    (stored) => rowOf(read, stored),
+  );
+  return Query.run(erase(query, read.filter(params)), rows, {
+    resolve: resolverOf(read.ontology, all),
+  });
+}
+
+/**
+ * Answers a read through its implementation in context: the rows of the
+ * read's extent that match both its own filter for `params` and `query`,
+ * sorted and windowed by `query`.
+ *
+ * @category running
+ * @since 0.1.0
+ */
+export const run = <
+  Name extends string,
+  T extends Type.Any,
+  P extends Schema.Struct.Fields,
+  C extends R.ReadonlyRecord<string, Computed<unknown>>,
+>(
+  read: Read<Name, T, P, C>,
+  params: Schema.Struct.Type<P>,
+  query: Query.Query<Row<RowFields<T, C>>>,
+): Effect.Effect<ReadonlyArray<Row<RowFields<T, C>>>, TransientFailure, For<Name>> =>
+  read.Implementation.use((implementation) => implementation.run(params, query));

@@ -6,6 +6,7 @@
  *
  * @since 0.1.0
  */
+import * as Query from "@thomasfosterau/effect-ext/Query";
 import * as Context from "effect/Context";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -16,14 +17,18 @@ import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as R from "effect/Record";
 import * as Ref from "effect/Ref";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import type { Aggregate, Tagged } from "./Aggregate.ts";
 import { ConstraintViolated, VersionConflict } from "./Errors.ts";
-import type * as Ontology from "./Ontology.ts";
+import * as Ontology from "./Ontology.ts";
+import * as Read from "./Read.ts";
 import { Outbox, type Entry } from "./Outbox.ts";
 import * as Repository from "./Repository.ts";
-import type * as Type from "./Type.ts";
+import * as Relationship from "./Relationship.ts";
+import * as Trait from "./Trait.ts";
+import * as Type from "./Type.ts";
 import * as Transaction_ from "./Transaction.ts";
 import { InTransaction, Transaction } from "./Transaction.ts";
 
@@ -56,6 +61,10 @@ export class MemoryBackend extends Context.Service<
     readonly registerLookup: (lookup: Lookup) => Effect.Effect<void>;
     /** The instance types of the instances, across every repository, held under `key`. */
     readonly lookup: (key: string) => Effect.Effect<ReadonlyArray<string>>;
+    /** Registers a repository's committed instances, for {@link reads}. */
+    readonly registerScan: (scan: Effect.Effect<ReadonlyArray<Read.Stored>>) => Effect.Effect<void>;
+    /** Every repository's committed instances, as a read sees them. */
+    readonly instances: Effect.Effect<ReadonlyArray<Read.Stored>>;
     /** Apply `write` now (interactive) or stage it for the commit (staged). */
     readonly write: (
       write: MemoryWrite,
@@ -72,6 +81,7 @@ const makeLayer = (staged: Option.Option<{ readonly attempts?: number }>) =>
       const participants = yield* Ref.make<ReadonlyArray<Participant>>([snapshotOf(outbox)]);
       const writer = yield* Semaphore.make(1);
       const lookups = yield* Ref.make<ReadonlyArray<Lookup>>([]);
+      const scans = yield* Ref.make<ReadonlyArray<Effect.Effect<ReadonlyArray<Read.Stored>>>>([]);
 
       /** Run `effect`, restoring every participant if it fails, dies or is interrupted. */
       const restoringOnError = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
@@ -115,6 +125,11 @@ const makeLayer = (staged: Option.Option<{ readonly attempts?: number }>) =>
           outbox,
           register: (participant) => Ref.update(participants, (all) => [...all, participant]),
           registerLookup: (lookup) => Ref.update(lookups, (all) => [...all, lookup]),
+          registerScan: (scan) => Ref.update(scans, (all) => [...all, scan]),
+          instances: Effect.map(
+            Effect.flatMap(Ref.get(scans), (all) => Effect.all(all, { concurrency: 1 })),
+            Arr.flatten,
+          ),
           lookup: (key) =>
             Effect.flatMap(Ref.get(lookups), (all) =>
               Effect.map(
@@ -167,7 +182,7 @@ export const layer: Layer.Layer<Transaction | Outbox | MemoryBackend> = makeLaye
  * import { strictEqual } from "node:assert"
  *
  * class Count extends Schema.TaggedClass<Count>()("Count", {}) {}
- * const Counter = Aggregate.make("Counter", { id: Schema.String, state: Schema.Number, events: [] })
+ * const Counter = Aggregate.make("Counter", { id: Schema.String, state: Schema.Finite, events: [] })
  *   .handles(Count, (n) => Effect.succeed(Decision.accept(n + 1)))
  *
  * const program = Transaction.atomically(Aggregate.execute(Counter, "c-1", new Count()))
@@ -241,6 +256,13 @@ export const repository = <
       const rows = yield* Ref.make<HashMap.HashMap<string, Repository.Loaded<State>>>(initial);
       const memory = yield* MemoryBackend;
       yield* memory.register(snapshotOf(rows));
+      yield* memory.registerScan(
+        Effect.map(Ref.get(rows), (all) =>
+          Arr.filterMap(Arr.fromIterable(all), ([id, { state }]) =>
+            isInstance(state) ? Result.succeed({ id, instance: state }) : Result.failVoid,
+          ),
+        ),
+      );
       yield* memory.registerLookup((key) =>
         Effect.map(Ref.get(rows), (all) =>
           Option.flatMap(HashMap.get(all, key), ({ state }) =>
@@ -370,3 +392,477 @@ const isInstance = <A>(state: A): state is A & Type.Instance<Type.Any> =>
   P.isString(state.type) &&
   P.hasProperty(state, "fields") &&
   P.isObject(state.fields);
+
+/**
+ * The in-memory implementation of `read`, over every instance the
+ * repositories built by {@link repository} hold: `Read.evaluate` over their
+ * committed rows.
+ *
+ * @example
+ * ```ts
+ * import { Aggregate, Ontology, Read, Type } from "@thomasfosterau/effect-domain"
+ * import * as Testing from "@thomasfosterau/effect-domain/Testing"
+ * import * as Query from "@thomasfosterau/effect-ext/Query"
+ * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
+ * import * as Schema from "effect/Schema"
+ * import { deepStrictEqual } from "node:assert"
+ *
+ * const Note = Type.make("Note", { fields: { text: Schema.String } })
+ * const ontology = Ontology.make([Note])
+ * const Notes = Aggregate.make("Notes", { id: Schema.String, state: ontology.instance(Note), events: [] })
+ * const AllNotes = Read.make("AllNotes", { ontology, type: Note })
+ *
+ * const backend = Testing.reads(AllNotes).pipe(
+ *   Layer.provideMerge(Testing.repository(Notes, { given: [["n-1", Type.of(Note, { text: "hi" })]] })),
+ *   Layer.provideMerge(Testing.layer),
+ * )
+ * const rows = Effect.runSync(Read.run(AllNotes, {}, Query.make()).pipe(Effect.provide(backend)))
+ * deepStrictEqual(rows, [{ id: "n-1", type: "Note", text: "hi" }])
+ * ```
+ *
+ * @category layers
+ * @since 0.1.0
+ */
+export const reads = <
+  Name extends string,
+  T extends Type.Any,
+  P extends Schema.Struct.Fields,
+  C extends R.ReadonlyRecord<string, Read.Computed<unknown>>,
+>(
+  read: Read.Read<Name, T, P, C>,
+): Layer.Layer<Read.For<Name>, never, MemoryBackend> =>
+  Layer.effect(
+    read.Implementation,
+    MemoryBackend.useSync((memory) =>
+      read.Implementation.of({
+        run: (params, query) =>
+          Effect.map(memory.instances, (instances) =>
+            Read.evaluate(read, instances, params, query),
+          ),
+      }),
+    ),
+  );
+
+/** The conformance fixture's types: people, works, articles and the publication trait. */
+const Person = Type.make("Person", {
+  fields: {
+    name: Schema.String,
+    nickname: Schema.Option(Schema.String),
+    address: Schema.Struct({ city: Schema.String, postcode: Schema.Option(Schema.String) }),
+  },
+});
+
+const Publication = Trait.make("Publication", {
+  fields: { publishedAt: Schema.Option(Schema.Finite) },
+  computed: (field) => ({
+    isPublished: field(Schema.Boolean, (fields) => Option.isSome(fields.publishedAt)),
+  }),
+});
+
+const Work = Type.make("Work", {
+  fields: {
+    title: Schema.String,
+    rating: Schema.Finite,
+    author: Relationship.one("Person", { inverse: "works" }),
+  },
+  traits: [Publication],
+});
+
+const Article = Type.make("Article", {
+  supertypes: [Work],
+  fields: {
+    words: Schema.Finite,
+    cites: Relationship.many("Work", { inverse: "citedBy" }),
+  },
+});
+
+const fixtureOntology = Ontology.make([Person, Work, Article]);
+
+const People = Read.make("Conformance.People", { ontology: fixtureOntology, type: Person });
+
+const Works = Read.make("Conformance.Works", {
+  ontology: fixtureOntology,
+  type: Work,
+  computed: (field) => ({ shouted: field(Schema.String, (work) => work.title.toUpperCase()) }),
+});
+
+const ByAuthor = Read.make("Conformance.ByAuthor", {
+  ontology: fixtureOntology,
+  type: Work,
+  parameters: { author: Schema.String },
+}).where(({ author }, work) => work.eq("author", author));
+
+const PublishedWorks = Read.make("Conformance.PublishedWorks", {
+  ontology: fixtureOntology,
+  type: Work,
+}).where((_, work) => work.eq("isPublished", true));
+
+const Articles = Read.make("Conformance.Articles", {
+  ontology: fixtureOntology,
+  type: Article,
+  supertypes: [Works],
+  computed: (field) => ({
+    minutes: field(Schema.Finite, (article) => Math.ceil(article.words / 200)),
+  }),
+});
+
+const PublishedArticles = Read.make("Conformance.PublishedArticles", {
+  ontology: fixtureOntology,
+  type: Article,
+  supertypes: [Works, PublishedWorks],
+});
+
+const person = (
+  name: string,
+  nickname: Option.Option<string>,
+  city: string,
+  postcode: Option.Option<string>,
+) => Type.of(Person, { name, nickname, address: { city, postcode } });
+
+const fixtureInstances: ReadonlyArray<Read.Stored> = [
+  { id: "u-1", instance: person("Ada", Option.some("Countess"), "London", Option.none()) },
+  { id: "u-2", instance: person("Bo", Option.none(), "Paris", Option.none()) },
+  { id: "u-3", instance: person("Cy", Option.none(), "Oslo", Option.some("0150")) },
+  {
+    id: "w-1",
+    instance: Type.of(Work, {
+      title: "Engines",
+      rating: 5,
+      author: "u-1",
+      publishedAt: Option.some(10),
+    }),
+  },
+  {
+    id: "w-2",
+    instance: Type.of(Work, {
+      title: "Notes",
+      rating: 3,
+      author: "u-2",
+      publishedAt: Option.none(),
+    }),
+  },
+  {
+    id: "a-1",
+    instance: Type.of(Article, {
+      title: "Analytical",
+      rating: 4,
+      author: "u-1",
+      publishedAt: Option.some(20),
+      words: 900,
+      cites: ["w-1"],
+    }),
+  },
+  {
+    id: "a-2",
+    instance: Type.of(Article, {
+      title: "Brief",
+      rating: 3,
+      author: "u-2",
+      publishedAt: Option.none(),
+      words: 120,
+      cites: ["w-1", "a-1"],
+    }),
+  },
+];
+
+/**
+ * One check of the read conformance suite: a read, its parameters and a
+ * query, and the ids of the rows every implementation returns, in order when
+ * `ordered`.
+ *
+ * @category conformance
+ * @since 0.1.0
+ */
+export interface ReadCase {
+  readonly name: string;
+  readonly read: Read.Any;
+  readonly params: Read.ParamsOf<Read.Any>;
+  readonly query: Query.Query<unknown>;
+  readonly expected: ReadonlyArray<string>;
+  readonly ordered: boolean;
+}
+
+/**
+ * A case whose rows differed from the in-memory implementation's.
+ *
+ * @category conformance
+ * @since 0.1.0
+ */
+export interface ReadMismatch {
+  readonly name: string;
+  readonly reason: string;
+}
+
+interface Spec<A> {
+  readonly filter?: Query.Filter<A>;
+  readonly sort?: ReadonlyArray<Query.Sort<A>>;
+  readonly offset?: number;
+  readonly limit?: number;
+}
+
+const readCase = <Rd extends Read.Any>(
+  name: string,
+  read: Rd,
+  params: Read.ParamsOf<Rd>,
+  spec: (row: Query.Fields<Read.RowOf<Rd>>) => Spec<Read.RowOf<Rd>>,
+  expected: ReadonlyArray<string>,
+  ordered = false,
+): ReadCase => {
+  const { filter = Query.all, sort = [], offset = 0, limit } = spec(Query.fields());
+  const expr: Query.Expr = filter;
+  return {
+    name,
+    read,
+    params,
+    query: {
+      filter: expr,
+      sort: Arr.map(sort, ({ field, direction }) => ({ field, direction })),
+      offset,
+      limit: Option.fromUndefinedOr(limit),
+    },
+    expected,
+    ordered,
+  };
+};
+
+const named = <A>() => Query.fields<A>();
+const byName = named<{ readonly name: string }>();
+const byTitle = named<{ readonly title: string }>();
+const byRating = named<{ readonly rating: number }>();
+
+const readCases: ReadonlyArray<ReadCase> = [
+  readCase("every instance", People, {}, () => ({}), ["u-1", "u-2", "u-3"]),
+  readCase("the extent", Works, {}, () => ({}), ["w-1", "w-2", "a-1", "a-2"]),
+  readCase("eq", Works, {}, (w) => ({ filter: w.eq("title", "Notes") }), ["w-2"]),
+  readCase("ne", Works, {}, (w) => ({ filter: w.ne("rating", 3) }), ["w-1", "a-1"]),
+  readCase("gte", Works, {}, (w) => ({ filter: w.gte("rating", 4) }), ["w-1", "a-1"]),
+  readCase("lt", Works, {}, (w) => ({ filter: w.lt("rating", 4) }), ["w-2", "a-2"]),
+  readCase("oneOf", Works, {}, (w) => ({ filter: w.oneOf("rating", [3, 5]) }), [
+    "w-1",
+    "w-2",
+    "a-2",
+  ]),
+  readCase("contains", Works, {}, (w) => ({ filter: w.contains("title", "n") }), ["w-1", "a-1"]),
+  readCase("startsWith", Works, {}, (w) => ({ filter: w.startsWith("title", "B") }), ["a-2"]),
+  readCase("endsWith", Works, {}, (w) => ({ filter: w.endsWith("title", "es") }), ["w-1", "w-2"]),
+  readCase("eq on an Option", People, {}, (p) => ({ filter: p.eq("nickname", "Countess") }), [
+    "u-1",
+  ]),
+  readCase(
+    "ne never matches None",
+    People,
+    {},
+    (p) => ({ filter: p.ne("nickname", "Countess") }),
+    [],
+  ),
+  readCase("isSome", People, {}, (p) => ({ filter: p.isSome("nickname") }), ["u-1"]),
+  readCase("isNone", People, {}, (p) => ({ filter: p.isNone("nickname") }), ["u-2", "u-3"]),
+  readCase("a nested path", People, {}, (p) => ({ filter: p.eq("address.city", "Paris") }), [
+    "u-2",
+  ]),
+  readCase(
+    "an Option inside a path",
+    People,
+    {},
+    (p) => ({ filter: p.isSome("address.postcode") }),
+    ["u-3"],
+  ),
+  readCase(
+    "and, or and not",
+    Works,
+    {},
+    (w) => ({
+      filter: Query.or(
+        Query.and(w.eq("rating", 3), Query.not(w.eq("title", "Brief"))),
+        w.eq("title", "Engines"),
+      ),
+    }),
+    ["w-1", "w-2"],
+  ),
+  readCase(
+    "exists through a relationship",
+    Works,
+    {},
+    () => ({ filter: Query.exists("author", byName.eq("name", "Ada")) }),
+    ["w-1", "a-1"],
+  ),
+  readCase(
+    "exists through an inverse",
+    People,
+    {},
+    () => ({ filter: Query.exists("works", byRating.gte("rating", 4)) }),
+    ["u-1"],
+  ),
+  readCase(
+    "not exists",
+    People,
+    {},
+    () => ({ filter: Query.not(Query.exists("works", Query.all)) }),
+    ["u-3"],
+  ),
+  readCase(
+    "exists through an inverse of a many relationship",
+    Works,
+    {},
+    () => ({ filter: Query.exists("citedBy", byTitle.eq("title", "Brief")) }),
+    ["w-1", "a-1"],
+  ),
+  readCase(
+    "nested exists",
+    Articles,
+    {},
+    () => ({ filter: Query.exists("cites", Query.exists("author", byName.eq("name", "Ada"))) }),
+    ["a-1", "a-2"],
+  ),
+  readCase("a computed field", Works, {}, (w) => ({ filter: w.eq("shouted", "NOTES") }), ["w-2"]),
+  readCase("a trait's computed field", Works, {}, (w) => ({ filter: w.eq("isPublished", true) }), [
+    "w-1",
+    "a-1",
+  ]),
+  readCase(
+    "sorted, ties broken",
+    Works,
+    {},
+    (w) => ({ sort: [w.desc("rating"), w.asc("title")] }),
+    ["w-1", "a-1", "a-2", "w-2"],
+    true,
+  ),
+  readCase(
+    "None sorts first",
+    People,
+    {},
+    (p) => ({ sort: [p.asc("nickname"), p.asc("name")] }),
+    ["u-2", "u-3", "u-1"],
+    true,
+  ),
+  readCase(
+    "a window",
+    Works,
+    {},
+    (w) => ({ sort: [w.asc("title")], offset: 1, limit: 2 }),
+    ["a-2", "w-1"],
+    true,
+  ),
+  readCase(
+    "sorted by a computed field",
+    Articles,
+    {},
+    (a) => ({ sort: [a.desc("minutes")] }),
+    ["a-1", "a-2"],
+    true,
+  ),
+  readCase("parameters", ByAuthor, { author: "u-2" }, () => ({}), ["w-2", "a-2"]),
+  readCase(
+    "parameters and a query",
+    ByAuthor,
+    { author: "u-1" },
+    (w) => ({ filter: w.lt("rating", 5) }),
+    ["a-1"],
+  ),
+  readCase("a read's own filter", PublishedWorks, {}, () => ({}), ["w-1", "a-1"]),
+  readCase("a supertype read's filter", PublishedArticles, {}, () => ({}), ["a-1"]),
+  readCase(
+    "a supertype read's computed field",
+    Articles,
+    {},
+    (a) => ({ filter: a.eq("shouted", "BRIEF") }),
+    ["a-2"],
+  ),
+];
+
+/**
+ * The read conformance suite every backend's read implementation passes: an
+ * ontology of people, works and articles (with a trait, relationships,
+ * inverses, `Option` and nested fields), the instances to seed, the reads
+ * declared over them and the cases to run. It is plain Effect, not tied to a
+ * test runner: seed `instances` in the backend, then run {@link verifyReads}
+ * and expect no mismatches.
+ *
+ * @category conformance
+ * @since 0.1.0
+ */
+export const readConformance = {
+  ontology: fixtureOntology,
+  types: { Person, Work, Article },
+  traits: { Publication },
+  reads: { People, Works, ByAuthor, PublishedWorks, Articles, PublishedArticles },
+  instances: fixtureInstances,
+  cases: readCases,
+} as const;
+
+type AnyRow = Read.RowOf<Read.Any>;
+
+const idsOf = (rows: ReadonlyArray<AnyRow>): ReadonlyArray<string> =>
+  Arr.map(rows, (row) => (P.isString(row["id"]) ? row["id"] : "?"));
+
+const sameRows = (ordered: boolean, a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
+  ordered
+    ? Arr.makeEquivalence(Eq.asEquivalence<string>())(a, b)
+    : a.length === b.length && Arr.every(a, (id) => Arr.contains(b, id));
+
+/**
+ * Runs every case of {@link readConformance} through `run` (a backend's read
+ * implementation, over the fixture's instances) and through the in-memory
+ * one, and reports each case whose ids differ from the expected ones or
+ * whose rows differ (by `Equal`) from the in-memory implementation's.
+ *
+ * @example
+ * ```ts
+ * import { Read } from "@thomasfosterau/effect-domain"
+ * import * as Testing from "@thomasfosterau/effect-domain/Testing"
+ * import * as Effect from "effect/Effect"
+ * import { deepStrictEqual } from "node:assert"
+ *
+ * const { instances } = Testing.readConformance
+ * const inMemory = Testing.verifyReads((read, params, query) =>
+ *   Effect.succeed(Read.evaluate(read, instances, params, query)),
+ * )
+ * deepStrictEqual(Effect.runSync(inMemory), [])
+ * ```
+ *
+ * @category conformance
+ * @since 0.1.0
+ */
+export const verifyReads = <E, Rq>(
+  run: (
+    read: Read.Any,
+    params: Read.ParamsOf<Read.Any>,
+    query: Query.Query<unknown>,
+  ) => Effect.Effect<ReadonlyArray<AnyRow>, E, Rq>,
+): Effect.Effect<ReadonlyArray<ReadMismatch>, E, Rq> =>
+  Effect.map(
+    Effect.forEach(
+      readCases,
+      (each) =>
+        Effect.map(run(each.read, each.params, each.query), (rows): Option.Option<ReadMismatch> => {
+          const ids = idsOf(rows);
+          if (!sameRows(each.ordered, ids, each.expected)) {
+            return Option.some({
+              name: each.name,
+              reason: `expected ${each.expected.join(", ") || "no rows"}, got ${ids.join(", ") || "no rows"}`,
+            });
+          }
+          const expected = Read.evaluate(each.read, fixtureInstances, each.params, each.query);
+          const differing = Arr.findFirst(ids, (id) => {
+            const byId = (row: AnyRow) => row["id"] === id;
+            return Option.isSome(
+              Option.filter(
+                Option.zipWith(
+                  Arr.findFirst(rows, byId),
+                  Arr.findFirst(expected, byId),
+                  (a, b) => [a, b] as const,
+                ),
+                ([a, b]) => !Eq.equals(a, b),
+              ),
+            );
+          });
+          return Option.map(differing, (id) => ({
+            name: each.name,
+            reason: `row ${id} differs from the in-memory implementation's`,
+          }));
+        }),
+      { concurrency: 1 },
+    ),
+    Arr.getSomes,
+  );
