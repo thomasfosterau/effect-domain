@@ -43,6 +43,7 @@
     "./Ontology": "./src/Ontology.ts",
     "./OpenStatement": "./src/OpenStatement.ts",
     "./Outbox": "./src/Outbox.ts",
+    "./Reaction": "./src/Reaction.ts",
     "./Relationship": "./src/Relationship.ts",
     "./Repository": "./src/Repository.ts",
     "./Trait": "./src/Trait.ts",
@@ -102,6 +103,10 @@
       "./Outbox": {
         "types": "./dist/Outbox.d.ts",
         "default": "./dist/Outbox.js"
+      },
+      "./Reaction": {
+        "types": "./dist/Reaction.d.ts",
+        "default": "./dist/Reaction.js"
       },
       "./Relationship": {
         "types": "./dist/Relationship.d.ts",

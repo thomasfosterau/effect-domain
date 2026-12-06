@@ -4,11 +4,14 @@ import { Aggregate, Decision } from "@thomasfosterau/effect-domain";
 
 // Two aggregates a saga spans: an order, and the stock its lines reserve.
 
-class Placed extends Schema.TaggedClass<Placed, { readonly brand: unique symbol }>()("Placed", {
-  sku: Schema.String,
-  quantity: Schema.Int,
-}) {}
-class Reserved extends Schema.TaggedClass<Reserved, { readonly brand: unique symbol }>()(
+export class Placed extends Schema.TaggedClass<Placed, { readonly brand: unique symbol }>()(
+  "Placed",
+  {
+    sku: Schema.String,
+    quantity: Schema.Int,
+  },
+) {}
+export class Reserved extends Schema.TaggedClass<Reserved, { readonly brand: unique symbol }>()(
   "Reserved",
   { order: Schema.String, quantity: Schema.Int },
 ) {}
@@ -20,6 +23,11 @@ export class Place extends Schema.TaggedClass<Place, { readonly brand: unique sy
 export class Reserve extends Schema.TaggedClass<Reserve, { readonly brand: unique symbol }>()(
   "Reserve",
   { order: Schema.String, quantity: Schema.Int },
+) {}
+
+export class Restock extends Schema.TaggedClass<Restock, { readonly brand: unique symbol }>()(
+  "Restock",
+  { quantity: Schema.Int },
 ) {}
 
 export class OutOfStock extends Schema.TaggedError<OutOfStock, { readonly brand: unique symbol }>()(
@@ -39,10 +47,14 @@ export const Stock = Aggregate.make("Stock", {
   id: Schema.String,
   state: Schema.Struct({ available: Schema.Int }),
   events: [Reserved],
-}).handles(Reserve, ({ available }, { order, quantity }) =>
-  quantity > available
-    ? Effect.fail(new OutOfStock({ available }))
-    : Effect.succeed(
-        Decision.accept({ available: available - quantity }, [new Reserved({ order, quantity })]),
-      ),
-);
+})
+  .handles(Reserve, ({ available }, { order, quantity }) =>
+    quantity > available
+      ? Effect.fail(new OutOfStock({ available }))
+      : Effect.succeed(
+          Decision.accept({ available: available - quantity }, [new Reserved({ order, quantity })]),
+        ),
+  )
+  .handles(Restock, ({ available }, { quantity }) =>
+    Effect.succeed(Decision.accept({ available: available + quantity })),
+  );

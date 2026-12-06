@@ -108,6 +108,27 @@ const placeOrder = (order: string, sku: string, quantity: number) =>
 
 The outbox still records each step's events, for consumers outside the transaction. On a [staged-batch](#staged-batches) backend a saga must not run two commands on one instance, since a load sees committed state.
 
+### Reactions (experimental)
+
+`Reaction` declares the same saga in domain terms, as "when this event is recorded, run that command". `Reaction.on(aggregate, Event, react)` starts a policy and `.on(...)` adds to it; `react` gets the event and the command's outcome (`{ id, state, version }`) and returns the commands to run next, each built with `Reaction.dispatch(aggregate, id, command)`. Like a handler it needs no service. `Reaction.run(policy, dispatch)` runs the first command and then every reaction to its events, and to theirs, depth first in the order the events were recorded, inside the caller's transaction:
+
+```ts
+const fulfilment = Reaction.on(Orders, Placed, ({ sku, quantity }, { id }) =>
+  Reaction.dispatch(Stock, sku, new Reserve({ order: id, quantity })),
+).on(Stock, Reserved, (_reserved, { id, state }) =>
+  state.available < 2 ? [Reaction.dispatch(Stock, id, new Restock({ quantity: 10 }))] : [],
+);
+
+const placeOrder = Transaction.atomically(
+  Reaction.run(
+    fulfilment,
+    Reaction.dispatch(Orders, "o-1", new Place({ sku: "apple", quantity: 4 })),
+  ),
+);
+```
+
+Every reaction's rejections join the run's typed error channel, so the first one fails the run and the transaction rolls back every step (`TX-001`). A cascade deeper than `maxDepth` (16 by default) fails `ReactionDepthExceeded`, which catches a cycle. The module is experimental: its API may change in any release.
+
 ## In the browser
 
 The kernel and `./Testing` import only `effect`, so aggregates, `decide`, `execute` and whole sagas run in a page or a worker; `tests/browser.test.ts` bundles a saga for the browser and runs it with web-platform globals alone. `Testing.layer` is a complete in-memory backend there (a client replica's working copy, say). A persistent browser backend fills the same ports: SQLite in WebAssembly through an interactive-transaction adapter, or IndexedDB, whose transactions close when they wait on anything else, through `Transaction.staged`.
