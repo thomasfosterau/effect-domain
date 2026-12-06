@@ -12,7 +12,7 @@ Read [README.md](README.md) and [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) fir
 ## Pitfalls
 
 - Use Effect idioms and Effect's own modules over hand-rolled code; the exceptions are in docs/CONTRIBUTING.md.
-- **The kernel is backend-free.** It imports only `effect`: no `node:*`, driver, Drizzle, effect-jsonapi or legation. The rule `effect-domain/kernel-stays-backend-free` in `fallow-rules.json` enforces it. Anything else goes in an adapter package.
+- **The kernel is backend-free.** It imports only `effect` and effect-ext's `Query` (ADR-0010): no `node:*`, driver, Drizzle, effect-jsonapi or legation. The rule `effect-domain/kernel-stays-backend-free` in `fallow-rules.json` enforces it. Anything else goes in an adapter package.
 - **legation never depends on this repository.** The `-legation` adapter depends on legation, not the reverse; don't propose a change to legation that imports the kernel.
 - **JSON:API is a transfer layer.** Resources stay hand-written `Resource.make` definitions in the application; an adapter maps them to commands and state, never derives the domain from them.
 - An invariant ID in a comment (`TX-001`) is defined in [docs/SECURITY.md](docs/SECURITY.md#invariant-ids); grep for it to find every site that honours it, and add a row when you cite a new one.

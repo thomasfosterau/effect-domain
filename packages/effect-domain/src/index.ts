@@ -40,6 +40,15 @@ export * as Outbox from "./Outbox.ts";
 export * as Reaction from "./Reaction.ts";
 
 /**
+ * Reads: declared, persistence-neutral fetches of a type's extent, filtered,
+ * sorted and windowed by effect-ext's `Query`, with an in-memory
+ * implementation every backend agrees with.
+ *
+ * @since 0.1.0
+ */
+export * as Read from "./Read.ts";
+
+/**
  * @since 0.1.0
  */
 export * as Relationship from "./Relationship.ts";

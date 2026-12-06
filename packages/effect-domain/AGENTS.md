@@ -4,7 +4,7 @@ The kernel. The adapter packages build on it; it never imports them. Invariant I
 
 ## Boundary
 
-- Import only `effect` (a peer), including its unstable `effect/sql`, `effect/persistence` and `effect/reactivity` for the `Sql*` modules. Never `node:*`, a driver, Drizzle, effect-jsonapi or legation: the kernel runs in the browser, where `decide` runs against a client replica. The rule `effect-domain/kernel-stays-backend-free` in `fallow-rules.json` enforces it.
+- Import only `effect` (a peer), including its unstable `effect/sql`, `effect/persistence` and `effect/reactivity` for the `Sql*` modules, and `@thomasfosterau/effect-ext/Query` (a dependency, ADR-0010) for reads. Never `node:*`, a driver, Drizzle, effect-jsonapi or legation: the kernel runs in the browser, where `decide` runs against a client replica. The rule `effect-domain/kernel-stays-backend-free` in `fallow-rules.json` enforces it.
 - The `Sql*` modules never import a driver package (`@effect/sql-pg`, `@effect/sql-sqlite-*`): those are the application's, and the tests' dev dependencies. Driver-specific SQL goes through `sql.onDialectOrElse`.
 - The in-memory backend is public as `./Testing`, one copy shared by the kernel's suites, the adapters' parity suites and the applications' stories. It is off the root barrel and imported by no other kernel module. It enforces exactly the port contracts in [docs/README.md](../../docs/README.md#the-ports): change a contract and the fake together.
 
@@ -22,6 +22,7 @@ The kernel. The adapter packages build on it; it never imports them. Invariant I
 - **A trait is never a type and never an aggregate** (`TRAIT-001`, `TRAIT-002`). Its commands join the including type's aggregate and change only the trait's fields; a field clash between traits, or with the type's own or inherited fields, throws `DeclarationError`.
 - **Stamps are filled at commit** (`STAMP-001`, `TENANT-001`, `ARCHIVE-001`). `execute` reads the clock, actor and tenant and stamps the next state after the handler decides; never pass them to a handler, and never add a hard delete.
 - **The SQL backend writes only in the open transaction** (`TX-001`, `TX-002`, `AGG-001`, `AGG-003`). `SqlTransaction.layer` never joins an ambient transaction; every port operation checks for one with `openClient` and dies with `NoOpenTransaction` without it, and never opens one. `SqlRepository.save` creates with `ON CONFLICT (id) DO NOTHING` and updates guarded on `version = expected`, a write returning no row is `VersionConflict`, a named constraint violation is `ConstraintViolated`, and other driver failures go through `fromSqlError`. A save invalidates only through the transaction's `Reactivity`, which the client defers to the commit.
+- **Every read implementation agrees with `Read.evaluate`** (`READ-001`). A backend's `read.Implementation` applies the read's own filter for the parameters, then the caller's query, with `Query.run`'s semantics (an `Option` field is a nullable column, `None` sorts first ascending); `Testing.verifyReads` is the check, and a new read feature adds a conformance case.
 - **Handlers have no requirements.** `decide` is an `Effect<_, Rejection, never>`, so it runs identically offline and on the server. Anything that needs a service belongs outside the handler.
 
 ## Terms
@@ -42,6 +43,7 @@ The kernel. The adapter packages build on it; it never imports them. Invariant I
 - **Stamped field**: a kernel-managed field `execute` fills at commit (`Stamp`): the tenant (`Tenancy`), the created and updated stamps (`Audit`) and `archivedAt` (`Archive`).
 - **Open statement**: a property and value an instance carries beyond its declared fields (`OpenStatement`), versioned with it and never interpreted.
 - **Reaction**: an experimental "when this event is recorded, run that command" from `Reaction.on`, collected in a policy that `Reaction.run` follows inside the caller's transaction.
+- **Read**: a declared fetch of a type's extent (`Read.make`), rows of its fields and computed fields, filtered, sorted and windowed by effect-ext's `Query`; `Read.evaluate` is its in-memory implementation, which every backend's `read.Implementation` agrees with (`Testing.verifyReads`).
 - **Relationship**: a declared field holding target ids (`Relationship.one` / `.many`), with a range type over its extent, a cardinality and an optional named inverse; resolved per type by `ontology.relationships`.
 
 ## Tests

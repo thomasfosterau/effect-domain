@@ -1,16 +1,19 @@
 /**
  * Traits: behaviour a library or an application ships for types to include
- * (ADR-0011). A trait declares fields and the commands that change them; a
- * type that includes it gains them, and its commands join the aggregate the
- * type belongs to. A trait is not a type: it has no instances and no extent.
+ * (ADR-0011). A trait declares fields, the commands that change them and
+ * computed fields for reads; a type that includes it gains them, and its
+ * commands join the aggregate the type belongs to. A trait is not a type: it has no instances and no extent.
  *
  * @since 0.1.0
  */
 import * as Effect from "effect/Effect";
+import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
 import type { HandlerContext, MessageSchema, Tagged } from "./Aggregate.ts";
 import type * as Decision from "./Decision.ts";
 import type * as OpenStatement from "./OpenStatement.ts";
+import { field } from "./Read.ts";
+import type * as Read from "./Read.ts";
 
 /**
  * What a trait's handler sees of an instance of a type that includes it: the
@@ -55,6 +58,7 @@ export interface Any {
   readonly fields: Schema.Struct.Fields;
   readonly events: ReadonlyArray<MessageSchema<Tagged>>;
   readonly handlers: ReadonlyArray<Handler>;
+  readonly computed: R.ReadonlyRecord<string, Read.Computed<unknown>>;
 }
 
 /**
@@ -70,11 +74,17 @@ export interface Trait<
   in out Event extends Tagged,
   out Command extends Tagged,
   out Rejection extends Tagged,
+  out Computed extends R.ReadonlyRecord<string, Read.Computed<unknown>> = R.ReadonlyRecord<
+    string,
+    never
+  >,
 > extends Any {
   readonly name: Name;
   readonly fields: Fields;
   readonly events: ReadonlyArray<MessageSchema<Event>>;
   readonly handlers: ReadonlyArray<Handler<Rejection>>;
+  /** Computed fields every read of an including type adds to its rows. */
+  readonly computed: Computed;
   /** A type-level marker of the commands and rejections; never present at runtime. */
   readonly "~commands"?: { readonly command: Command; readonly rejection: Rejection };
 
@@ -90,7 +100,7 @@ export interface Trait<
       command: C,
       context: HandlerContext<unknown>,
     ) => Effect.Effect<Decision.Decision<Including<Fields>, Event>, R>,
-  ): Trait<Name, Fields, Event, Command | C, Rejection | R>;
+  ): Trait<Name, Fields, Event, Command | C, Rejection | R, Computed>;
 }
 
 /**
@@ -134,10 +144,14 @@ const build = <
   Event extends Tagged,
   Command extends Tagged,
   Rejection extends Tagged,
+  Computed extends R.ReadonlyRecord<string, Read.Computed<unknown>>,
 >(
-  definition: Pick<Trait<Name, Fields, Event, Command, Rejection>, "name" | "fields" | "events">,
+  definition: Pick<
+    Trait<Name, Fields, Event, Command, Rejection, Computed>,
+    "name" | "fields" | "events" | "computed"
+  >,
   handlers: ReadonlyArray<Handler<Rejection>>,
-): Trait<Name, Fields, Event, Command, Rejection> => {
+): Trait<Name, Fields, Event, Command, Rejection, Computed> => {
   const hasFields = Schema.is(Schema.toType(Schema.Struct(definition.fields)));
   const includes = (instance: Including<Schema.Struct.Fields>): instance is Including<Fields> =>
     hasFields(instance.fields);
@@ -153,7 +167,7 @@ const build = <
       ) => Effect.Effect<Decision.Decision<Including<Fields>, Event>, R>,
     ) => {
       const is = Schema.is(command);
-      return build<Name, Fields, Event, Command | C, Rejection | R>(definition, [
+      return build<Name, Fields, Event, Command | C, Rejection | R, Computed>(definition, [
         ...handlers,
         {
           command,
@@ -171,7 +185,9 @@ const build = <
 
 /**
  * Declare a trait with the `fields` it adds to every type that includes it
- * and the `events` its handlers may emit. Its fields may carry field roles
+ * and the `events` its handlers may emit, and the `computed` fields (built
+ * with the `field` it receives, over the trait's fields) every read of an including type
+ * adds to its rows. Its fields may carry field roles
  * and correspondences, which each encoding treats as the including type's
  * own; a type that would get one field from two traits, or from a trait and
  * its own declaration, throws `DeclarationError` when it is declared.
@@ -200,12 +216,37 @@ const build = <
  * @category constructors
  * @since 0.1.0
  */
-export const make = <
+export function make<
   const Name extends string,
   const Fields extends Schema.Struct.Fields,
   const Events extends ReadonlyArray<MessageSchema<Tagged>> = readonly [],
+  const Computed extends R.ReadonlyRecord<string, Read.Computed<unknown>> = R.ReadonlyRecord<
+    string,
+    never
+  >,
 >(
   name: Name,
-  options: { readonly fields: Fields; readonly events?: Events },
-): Trait<Name, Fields, Events[number]["Type"], never, never> =>
-  build({ name, fields: options.fields, events: options.events ?? [] }, []);
+  options: {
+    readonly fields: Fields;
+    readonly events?: Events;
+    computed?(make: Read.Field<Schema.Struct.Type<Fields>>): Computed;
+  },
+): Trait<Name, Fields, Events[number]["Type"], never, never, Read.Known<Computed>>;
+export function make(
+  name: string,
+  options: {
+    readonly fields: Schema.Struct.Fields;
+    readonly events?: ReadonlyArray<MessageSchema<Tagged>>;
+    computed?(make: Read.Field<never>): R.ReadonlyRecord<string, Read.Computed<unknown>>;
+  },
+): Any {
+  return build(
+    {
+      name,
+      fields: options.fields,
+      events: options.events ?? [],
+      computed: options.computed === undefined ? R.empty() : options.computed(field),
+    },
+    [],
+  );
+}

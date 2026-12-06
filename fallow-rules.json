@@ -36,7 +36,7 @@
         "@thomasfosterau/legation"
       ],
       "files": ["packages/effect-domain/src/**"],
-      "message": "The kernel imports only `effect`: it runs in the browser (decide runs offline against a client replica), and every backend, transport and sync engine sits behind an adapter package. See packages/effect-domain/AGENTS.md \u2192 Boundary.",
+      "message": "The kernel imports only `effect` and effect-ext's `Query`: it runs in the browser (decide runs offline against a client replica), and every backend, transport and sync engine sits behind an adapter package. See packages/effect-domain/AGENTS.md \u2192 Boundary.",
       "severity": "error"
     }
   ]

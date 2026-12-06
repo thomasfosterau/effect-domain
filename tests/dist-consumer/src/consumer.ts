@@ -15,6 +15,7 @@ import {
   Decision,
   FieldRole,
   Ontology,
+  Read,
   Relationship,
   Trait,
   Tenancy,
@@ -143,6 +144,25 @@ expectTypeOf<Type.FieldsOf<typeof Work>>().toEqualTypeOf<{
   readonly cites: ReadonlyArray<string>;
 }>();
 export const Works = Relationship.rejectOutOfRange(catalogue, Work)(Account);
+
+// Reads: rows of a type's fields and computed fields, parameters, and a typed filter.
+export const Citing = Read.make("Citing", {
+  ontology: catalogue,
+  type: Work,
+  parameters: { creator: Schema.String },
+  computed: (field) => ({ citations: field(Schema.Finite, (work) => work.cites.length) }),
+}).where(({ creator }, work) => work.eq("creator", creator));
+expectTypeOf<Read.RowOf<typeof Citing>>().toEqualTypeOf<{
+  readonly id: string;
+  readonly type: string;
+  readonly creator: string;
+  readonly cites: ReadonlyArray<string>;
+  readonly citations: number;
+}>();
+expectTypeOf<Read.ParamsOf<typeof Citing>>().toEqualTypeOf<{ readonly creator: string }>();
+export const citing: Layer.Layer<Read.For<"Citing">, never, Testing.MemoryBackend> = Testing.reads(
+  Citing,
+);
 expectTypeOf<Aggregate.RejectionOf<typeof Works>>().toEqualTypeOf<
   Closed | RelationshipOutOfRange
 >();
