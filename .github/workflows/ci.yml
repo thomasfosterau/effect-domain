@@ -65,7 +65,8 @@ jobs:
           restore-keys: |
             vp-task-v2-${{ runner.os }}-node-${{ matrix.node }}-
       - name: vp run ci
-        run: vp run ci
+        # Format, lint and type checks don't depend on Node: the latest leg runs only ci:node.
+        run: vp run ${{ matrix.node == 'lts' && 'ci' || 'ci:node' }}
 
   # Builds .devcontainer/ as Codespaces does; not part of the required `ci` check.
   devcontainer:
