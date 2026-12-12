@@ -12,8 +12,10 @@ import type { Version } from "./Repository.ts";
 import type { InTransaction } from "./Transaction.ts";
 
 /**
- * One encoded event. `payload` is the event's encoded form under its
- * aggregate's event schema, so an adapter can store it as JSON.
+ * One encoded event. `payload` is the event's JSON encoding under its
+ * aggregate's event schema (`Schema.toCodecJson`), so it is always a JSON
+ * value an adapter can store as JSON: a `bigint` field is a string, a `Date`
+ * an ISO string.
  *
  * @category models
  * @since 0.1.0

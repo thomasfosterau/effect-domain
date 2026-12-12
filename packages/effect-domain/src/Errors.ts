@@ -209,3 +209,19 @@ export class InstanceArchived extends Schema.TaggedError<
   id: Schema.String,
   command: Schema.String,
 }) {}
+
+/**
+ * A locale an instance doesn't carry: a translation named it as its source.
+ * Experimental, with the `Locale` module.
+ *
+ * @category errors
+ * @since 0.1.0
+ */
+export class UnknownLocale extends Schema.TaggedError<
+  UnknownLocale,
+  { readonly brand: unique symbol }
+>()("UnknownLocale", {
+  type: Schema.String,
+  locale: Schema.String,
+  message: Schema.String,
+}) {}

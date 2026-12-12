@@ -6,9 +6,9 @@ How the kernel models a domain, what each port promises, and how the adapters fi
 
 1. **The database is the source of truth.** An aggregate is loaded from and saved to the application's own tables through its `Repository`. Events are a by-product recorded in the outbox, never the record; nothing replays them to rebuild state.
 2. **The consistency boundary is a transaction, not an actor.** `Transaction.atomically(work)` is all or nothing (`TX-001`) and has no change tracking: on a backend with interactive transactions every write goes straight to it inside the open transaction, and on one without (Cloudflare D1) the staged-batch mode commits the writes as one version-guarded batch ([below](#staged-batches)). One command per transaction is the default; a JSON:API `atomic:operations` request or a legation push batch runs all its commands in one.
-3. **The kernel is backend-free.** It imports only `effect` and effect-ext's `Query` ([ADR-0010](adr/0010-adapters-live-in-their-library-repositories.md)), so `decide` runs in the browser against a client replica and again on the server against the database.
+3. **The kernel is backend-free.** It imports only `effect` and effect-ext's `Query` and `Langtag` ([ADR-0010](adr/0010-adapters-live-in-their-library-repositories.md)), so `decide` runs in the browser against a client replica and again on the server against the database.
 4. **JSON:API is a transfer layer.** Resources stay hand-written; an adapter maps them to commands and an aggregate's state back to a resource.
-5. **legation can use the kernel but never depends on it.** A command is one more way to write a legation mutation.
+5. **A library's core never depends on the kernel.** Each adapter is a package in the repository of the library it adapts, and only that package depends on effect-domain ([ADR-0010](adr/0010-adapters-live-in-their-library-repositories.md)). A command is one more way to write a legation mutation.
 6. **Versioned, hierarchical models are first-class.** An aggregate can live on an effect-drizzle-ext version chain or tree, with the chain's head version as its concurrency token.
 
 ## Types and the ontology
@@ -34,6 +34,7 @@ A few facts about a declared field hold at every boundary, so the kernel declare
 - `FieldRole.managed(schema)`: an id, version or audit stamp, set at commit and never taken from a payload (`FIELD-001`).
 - `FieldRole.sensitive(schema)`: kept in state and the table encoding, never in the resource encoding, a legation replica or RDF; `FieldRole.exposedFields(type)` is what may leave the server (`FIELD-003`).
 - `FieldRole.writeOnce(schema)`: set on create, never changed after (`FIELD-002`).
+- `FieldRole.translatable(schema)` (experimental): text with a value per locale ([below](#locales-experimental)).
 
 Roles inherit with the fields they mark, and a subtype that narrows a field keeps its roles (`FIELD-004`). `FieldRole.createInput(type)` and `FieldRole.updateInput(type)` are the payload schemas, which refuse the fields they forbid; an aggregate's commands can be declared from their fields. In a handler, `FieldRole.create(type, input, managedValues)` and `FieldRole.update(type, instance, patch)` build the next instance and fail `FieldRoleViolated` on a smuggled managed field or a changed write-once one; `FieldRole.checkTransition` checks a next state built by hand.
 
@@ -56,6 +57,14 @@ A trait's commands join the aggregate its including type belongs to, registered 
 A read ([ADR-0006](adr/0006-reads-are-declared-in-the-domain.md)) is a declared, persistence-neutral way to fetch a type's extent: `Read.make(name, { ontology, type, parameters, computed, supertypes })`. Its rows hold each instance's encoded `id`, its instance type's name as `type`, the read type's declared and inherited fields (a subtype's own fields stay out of a supertype's read) and computed fields, each a pure function of the instance's fields built with the `field` the `computed` option receives. A trait adds its own computed fields (`Trait.make`'s `computed`) to every read of an including type, and a read that names `supertypes` (reads on supertypes of its type) takes their computed fields, parameters and filters too; a computed field or parameter that two of them declare, or one named `id`, `type` or after a field, throws `DeclarationError`. `.where((params, row) => filter)` narrows the read by its parameters.
 
 The filter, sort and window a read accepts are effect-ext's `Query`: `read.fields` builds them typed against the row, and `read.Query` is the JSON codec of a whole query, refusing unknown fields. `Query.exists` crosses any relationship or inverse of the read type, and the related record's fields are its range type's (with `id` and `type`, without computed fields); nested paths (`address.city`) reach struct fields. `Read.evaluate(read, instances, params, query)` is the in-memory implementation every read has; a backend provides its own as `read.Implementation`, and `Read.run(read, params, query)` answers through whichever is in context. `Testing.reads(read)` evaluates over the committed instances of every `Testing.repository`, and `Testing.verifyReads(run)` runs the read conformance suite (`Testing.readConformance`: an ontology, the instances to seed, the reads and the cases) through a backend's implementation, reporting each case whose rows differ from the in-memory ones.
+
+## Locales (experimental)
+
+A type marks its translatable fields with `FieldRole.translatable`; the rest are shared ([ADR-0012](adr/0012-translatable-fields-live-in-locale-facets.md)). An instance's declared fields hold its translatable fields in its **base locale**, and its optional `localisation` holds a **facet** for every other locale, keyed by BCP 47 tag (effect-ext's `LanguageTag`). A facet holds some or all of the translatable fields; one it lacks is served from the base. Every locale shares the instance's id, history and version: a command writes any locale and appends one version of the whole instance, and `decide` sees every locale.
+
+In a handler, `Locale.patch(type, instance, tag, values, translated?)` writes translatable fields in one locale (the first locale written becomes the base) and moves that locale's **revision** on. With `translated: { from, method }` the facet records its **lineage**: the source locale, the source's revision and whether a person or a machine translated it; an unknown source fails `UnknownLocale`. `Locale.stale(instance)` lists the facets whose source has been written since, and `Locale.isStale` checks one. Change translatable fields through `Locale.patch`, since `Type.patch` and `FieldRole.update` don't move a revision on.
+
+`Locale.resolve(instance, preferences)` serves an instance's fields in the first locale it carries by RFC 4647 lookup (`de-CH-1996`, then `de-CH`, then `de`), or its base, and reports the locale it served. A read of a type with translatable fields resolves every row this way with `Read.run(read, params, query, { locales })`, so a `Query` on a translatable field filters and sorts in the served locale, and each row carries `locale` (`None` for an instance no locale has been written for). The read conformance suite has locale cases, and `Read.Implementation.run` receives the preferences. The default SQL repository stores the localisation in the state's JSON; the keyed table encoding of ADR-0012 belongs to the drizzle adapter.
 
 ## Tenancy, audit stamps and archiving
 
@@ -137,7 +146,7 @@ Every reaction's rejections join the run's typed error channel, so the first one
 
 ## In the browser
 
-The kernel and `./Testing` import only `effect` and effect-ext's `Query`, so aggregates, `decide`, `execute` and whole sagas run in a page or a worker; `tests/browser.test.ts` bundles a saga for the browser and runs it with web-platform globals alone. `Testing.layer` is a complete in-memory backend there (a client replica's working copy, say). A persistent browser backend fills the same ports: SQLite in WebAssembly through an interactive-transaction adapter, or IndexedDB, whose transactions close when they wait on anything else, through `Transaction.staged`.
+The kernel and `./Testing` import only `effect` and effect-ext's `Query` and `Langtag`, so aggregates, `decide`, `execute` and whole sagas run in a page or a worker; `tests/browser.test.ts` bundles a saga for the browser and runs it with web-platform globals alone. `Testing.layer` is a complete in-memory backend there (a client replica's working copy, say). A persistent browser backend fills the same ports: SQLite in WebAssembly through an interactive-transaction adapter, or IndexedDB, whose transactions close when they wait on anything else, through `Transaction.staged`.
 
 ## The ports
 
@@ -158,15 +167,17 @@ There is no read-your-writes: a load inside the transaction sees committed state
 
 ## Adapters
 
+An adapter for another library lives in that library's repository ([ADR-0010](adr/0010-adapters-live-in-their-library-repositories.md)); the drizzle-pg adapter below moves to effect-drizzle-ext. The kernel's `Sql*` modules stay here because Effect's SQL client ships in `effect` itself, and the Alchemy adapter because Alchemy isn't one of these libraries.
+
 | Package | Fills |
 | --- | --- |
 | [`@thomasfosterau/effect-domain-drizzle-pg`](../packages/effect-domain-drizzle-pg/README.md) | `Transaction` over effect-drizzle-ext's `transact` (SAVEPOINT nesting); repositories on version-chain leaves, where `save` appends version N+1 and a moved head or a concurrent writer's `(id, version)` collision is `VersionConflict`, and a named unique, foreign key, check or exclusion violation is `ConstraintViolated`; `Outbox` over effect-drizzle-ext-pg's outbox table. |
 | The kernel's `Sql*` modules ([README](../packages/effect-domain/README.md#sql-backend)) | All three over Effect's `SqlClient`, for any Effect SQL driver (PostgreSQL, SQLite in Node or the browser): `Transaction` over `withTransaction` (SAVEPOINT nesting); repositories on application tables, a row per instance whose `version` column guards each write (`INSERT … ON CONFLICT DO NOTHING`, `UPDATE … WHERE version = expected`), with a lost race or taken id as `VersionConflict` and a named constraint violation as `ConstraintViolated`; `Outbox` on an `effect_domain_outbox` table, or as a `PersistedQueue` (`SqlQueueOutbox`) enqueued in the same transaction. Also `SqlIdempotency`, which stores a command's result under its request's key in the same transaction and replays it for a retry, and `Reactivity` invalidation of each saved instance at commit. |
 | [`@thomasfosterau/effect-domain-alchemy`](../packages/effect-domain-alchemy/README.md) | No port: converts an aggregate, its commands and events into [Alchemy Domain](https://alchemy.run/domain) ones, so Alchemy hosts it and its stories specify it. Each converted command runs `Aggregate.decide`, the same decision `execute` makes without a repository; an accepted one records its events and then `<Name>Recorded`, carrying the decided state, which is all the converted `evolve` folds. |
 
-### Planned
+### Planned, in their libraries' repositories
 
 | Package | Fills |
 | --- | --- |
-| `@thomasfosterau/effect-domain-jsonapi` | Maps effect-jsonapi create, update, delete and atomic operations to commands, and an aggregate's state to a hand-written resource. |
-| `@thomasfosterau/effect-domain-legation` | Wraps a command as a legation mutation: `decide` runs offline against the replica, then authoritatively on the server; a rejection is a permanent rejection, `VersionConflict` and `TransientFailure` transient ones. |
+| `@thomasfosterau/effect-domain-jsonapi` (effect-jsonapi) | Maps effect-jsonapi create, update, delete and atomic operations to commands, and an aggregate's state to a hand-written resource. |
+| `@thomasfosterau/effect-domain-legation` (legation) | Wraps a command as a legation mutation: `decide` runs offline against the replica, then authoritatively on the server; a rejection is a permanent rejection, `VersionConflict` and `TransientFailure` transient ones. |

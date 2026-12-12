@@ -44,6 +44,7 @@
     "./OpenStatement": "./src/OpenStatement.ts",
     "./Read": "./src/Read.ts",
     "./Outbox": "./src/Outbox.ts",
+    "./Locale": "./src/Locale.ts",
     "./Reaction": "./src/Reaction.ts",
     "./Relationship": "./src/Relationship.ts",
     "./Repository": "./src/Repository.ts",
@@ -108,6 +109,10 @@
       "./Outbox": {
         "types": "./dist/Outbox.d.ts",
         "default": "./dist/Outbox.js"
+      },
+      "./Locale": {
+        "types": "./dist/Locale.d.ts",
+        "default": "./dist/Locale.js"
       },
       "./Reaction": {
         "types": "./dist/Reaction.d.ts",

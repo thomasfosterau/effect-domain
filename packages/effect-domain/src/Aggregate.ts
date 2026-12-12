@@ -1009,7 +1009,7 @@ const keepTraitFields = (
   instance: Type.Instance<Type.Any>,
   next: Trait.Including<Schema.Struct.Fields>,
 ): Type.Instance<Type.Any> => ({
-  type: instance.type,
+  ...instance,
   fields: {
     ...R.filter(instance.fields, (_, field) => !R.has(trait.fields, field)),
     ...R.filter(next.fields, (_, field) => R.has(trait.fields, field)),
@@ -1356,7 +1356,7 @@ const encodeEvents = <Event extends Tagged>(
   schemas: ReadonlyArray<MessageSchema<Event>>,
   events: ReadonlyArray<Event>,
 ): Effect.Effect<ReadonlyArray<OutboxEvent>> => {
-  const encode = Schema.encodeEffect(Schema.Union(schemas));
+  const encode = Schema.encodeEffect(Schema.toCodecJson(Schema.Union(schemas)));
   return Effect.forEach(
     events,
     (event) =>

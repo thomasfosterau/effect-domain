@@ -1,6 +1,6 @@
 # @thomasfosterau/effect-domain
 
-The domain-driven design kernel: aggregates, commands decided by pure Effects, declared reads, and the `Transaction`, `Repository`, `Outbox` and read ports an adapter fills. It imports only `effect` and effect-ext's `Query`, so it runs in the browser as well as on the server.
+The domain-driven design kernel: aggregates, commands decided by pure Effects, declared reads, and the `Transaction`, `Repository`, `Outbox` and read ports an adapter fills. It imports only `effect` and effect-ext's `Query` and `Langtag`, so it runs in the browser as well as on the server.
 
 > [!CAUTION]
 > Experimental and pre-1.0. The API may change in any release.
@@ -17,7 +17,8 @@ Its model of commands, events, rejections and pure `decide` functions follows [A
 | `./Ontology` | `make`: a closed set of types, with each type's extent, its instance schema, and its relationships and inverses. |
 | `./Trait` | `make`, `.handles`: fields, commands and computed fields a library ships for types to include. |
 | `./Correspondence` | `equivalent`, `narrower`, `close`, `annotate`: correspondences from types and fields to published ontologies, and `classesOf` and `fields` for encodings. |
-| `./FieldRole` | `managed`, `sensitive`, `writeOnce`: field roles every encoding honours, the create and update payloads derived from them, and `create` / `update` / `checkTransition` for handlers. |
+| `./FieldRole` | `managed`, `sensitive`, `writeOnce`, `translatable`: field roles every encoding honours, the create and update payloads derived from them, and `create` / `update` / `checkTransition` for handlers. |
+| `./Locale` | `patch`, `resolve`, `stale`, `isStale`: translatable fields in a base locale and per-locale facets with lineage (experimental, ADR-0012). |
 | `./Read` | `make`, `.where`, `evaluate`, `run`: reads of a type's extent, filtered, sorted and windowed by effect-ext's `Query`, with their in-memory implementation and the `Implementation` port a backend fills. |
 | `./Relationship` | `one`, `many`: relationship fields holding target ids; `declarationOf`; `rejectOutOfRange`. |
 | `./Tenancy` | `fields`, `CurrentTenant`, `withTenant`: the tenant scope `execute` enforces. |
@@ -71,7 +72,6 @@ const program = Transaction.atomically(Aggregate.execute(SharedList, "l-1", new 
 
 - The statements use `INSERT … ON CONFLICT … DO NOTHING` and `RETURNING`, which PostgreSQL and SQLite 3.35+ run.
 - A constraint is named as the driver reports it: PostgreSQL's constraint name, and on SQLite `table.column` for a unique constraint and the name of a `CHECK`. A violation the driver doesn't name (NOT NULL, a SQLite foreign key) is a defect.
-- An event schema must encode to a JSON value; the outbox stores payloads as JSON.
 - `SqlQueueOutbox` and `SqlIdempotency` commit with the command only when their store (`PersistedQueue.layerStoreSql`, `Persistence.layerSql`) runs on the same client.
 
 ## License

@@ -15,6 +15,7 @@ import * as Schema from "effect/Schema";
 import * as Correspondence from "./Correspondence.ts";
 import { DeclarationError, InvalidRefinement } from "./Errors.ts";
 import * as FieldRole from "./FieldRole.ts";
+import * as Locale from "./Locale.ts";
 import * as OpenStatement from "./OpenStatement.ts";
 import type * as Trait from "./Trait.ts";
 
@@ -32,6 +33,7 @@ export type InstanceSchema<
   readonly type: Schema.Literal<Name>;
   readonly fields: Schema.Struct<Fields>;
   readonly statements: typeof OpenStatement.Statements;
+  readonly localisation: Schema.optionalKey<Schema.Codec<Locale.Localisation, unknown>>;
 }>;
 
 /**
@@ -97,6 +99,8 @@ export type Instance<T extends Any> = T extends Any
       readonly type: T["name"];
       readonly fields: Schema.Struct.Type<T["fields"]>;
       readonly statements: OpenStatement.Statements;
+      /** Its locales, once one is written (`Locale`). Experimental. */
+      readonly localisation?: Locale.Localisation;
     }
   : never;
 
@@ -111,6 +115,7 @@ export type InstanceEncoded<T extends Any> = T extends Any
       readonly type: T["name"];
       readonly fields: Schema.Struct.Encoded<T["fields"]>;
       readonly statements: typeof OpenStatement.Statements.Encoded;
+      readonly localisation?: unknown;
     }
   : never;
 
@@ -390,6 +395,9 @@ export function make(
       type: Schema.Literal(name),
       fields: schema,
       statements: OpenStatement.Statements,
+      localisation: Schema.optionalKey(
+        Locale.schemaFor(R.filter(fields, (field) => FieldRole.has(field, "translatable"))),
+      ),
     }),
   };
 }
@@ -468,7 +476,17 @@ export function refine(
   }
   return Schema.decodeEffect(Schema.toType(to.schema))({ ...instance.fields, ...fields }).pipe(
     Effect.mapError((issue) => rejection(issue.message)),
-    Effect.map((refined) => ({ type: to.name, fields: refined, statements: instance.statements })),
+    Effect.map((refined) =>
+      Option.match(Option.fromNullishOr(instance.localisation), {
+        onNone: () => ({ type: to.name, fields: refined, statements: instance.statements }),
+        onSome: (localisation) => ({
+          type: to.name,
+          fields: refined,
+          statements: instance.statements,
+          localisation,
+        }),
+      }),
+    ),
   );
 }
 

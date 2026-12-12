@@ -2,7 +2,8 @@
  * Field roles: facts about a declared field that every encoding honours. A
  * kernel-managed field is set at commit and never taken from a payload; a
  * sensitive one stays in state and the table encoding and never leaves the
- * server; a write-once one is set on create and never changed.
+ * server; a write-once one is set on create and never changed; a translatable
+ * one (experimental) has a value per locale (`Locale`).
  *
  * @since 0.1.0
  */
@@ -23,7 +24,7 @@ import type * as Type from "./Type.ts";
  * @category schemas
  * @since 0.1.0
  */
-export const Role = Schema.Literals(["managed", "sensitive", "writeOnce"]);
+export const Role = Schema.Literals(["managed", "sensitive", "writeOnce", "translatable"]);
 
 /**
  * @category models
@@ -176,6 +177,30 @@ export const sensitive: <S extends Schema.Top>(schema: S) => S & Roled<"sensitiv
  */
 export const writeOnce: <S extends Schema.Top>(schema: S) => S & Roled<"writeOnce"> =
   mark("writeOnce");
+
+/**
+ * Mark a field translatable: plain text or a rich-text document with a value
+ * per locale (ADR-0012). An instance's declared fields hold it in its base
+ * locale, and `Locale.patch` writes the others. Experimental.
+ *
+ * @example
+ * ```ts
+ * import { FieldRole, Type } from "@thomasfosterau/effect-domain"
+ * import * as Schema from "effect/Schema"
+ * import { deepStrictEqual } from "node:assert"
+ *
+ * const Note = Type.make("Note", {
+ *   fields: { title: FieldRole.translatable(Schema.String), words: Schema.Number },
+ * })
+ *
+ * deepStrictEqual(FieldRole.fieldsWith(Note, "translatable"), ["title"])
+ * ```
+ *
+ * @category annotations
+ * @since 0.1.0
+ */
+export const translatable: <S extends Schema.Top>(schema: S) => S & Roled<"translatable"> =
+  mark("translatable");
 
 /**
  * The keys of `Fields` whose schema carries `R`.
@@ -337,8 +362,12 @@ export function exposedFields(type: Type.Any): Schema.Struct.Fields {
   return R.filter(type.fields, (schema) => !has(schema, "sensitive"));
 }
 
-const violation = (type: Type.Any, field: string, role: Role, message: string) =>
-  new FieldRoleViolated({ type: type.name, field, role, message });
+const violation = (
+  type: Type.Any,
+  field: string,
+  role: Exclude<Role, "translatable">,
+  message: string,
+) => new FieldRoleViolated({ type: type.name, field, role, message });
 
 /**
  * Field values by name, as a payload or an instance's fields hold them.

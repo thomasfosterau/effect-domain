@@ -43,8 +43,7 @@ export type Row = {
   readonly event_index: number;
   readonly event_type: string;
   /**
-   * The event's encoded payload, as JSON text. Its event schema must encode to
-   * a JSON value: a `bigint` in an encoded payload is a defect.
+   * The event's JSON-encoded payload, as JSON text.
    */
   readonly payload: string;
 };
@@ -53,7 +52,7 @@ const encodePayload = Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Un
 
 /**
  * The rows `entry` records, one per event in order. A payload that is not a
- * JSON value is a defect.
+ * JSON value (one an adapter built by hand) is a defect.
  *
  * @category constructors
  * @since 0.1.0

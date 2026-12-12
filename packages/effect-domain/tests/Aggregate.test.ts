@@ -1,10 +1,12 @@
 import { it } from "@effect/vitest";
 import { describe, expect } from "vite-plus/test";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import { Aggregate, Transaction } from "@thomasfosterau/effect-domain";
+import * as Schema from "effect/Schema";
+import { Aggregate, Decision, Transaction } from "@thomasfosterau/effect-domain";
 import * as Testing from "@thomasfosterau/effect-domain/Testing";
 import {
   AddMember,
@@ -122,6 +124,47 @@ describe("execute", () => {
       ).pipe(Effect.flip);
       expect(error._tag).toBe("AggregateAlreadyExists");
     }).pipe(Effect.provide(seeded)),
+  );
+});
+
+class Deposited extends Schema.TaggedClass<Deposited, { readonly brand: unique symbol }>()(
+  "Deposited",
+  { amount: Schema.BigInt, at: Schema.DateTimeUtc },
+) {}
+class Deposit extends Schema.TaggedClass<Deposit, { readonly brand: unique symbol }>()("Deposit", {
+  amount: Schema.BigInt,
+}) {}
+
+const Account = Aggregate.make("Account", {
+  id: Schema.String,
+  state: Schema.Struct({ balance: Schema.BigInt }),
+  events: [Deposited],
+}).creates(Deposit, ({ amount }) =>
+  Effect.succeed(
+    Decision.accept({ balance: amount }, [
+      new Deposited({ amount, at: DateTime.makeUnsafe("2026-01-02T03:04:05.000Z") }),
+    ]),
+  ),
+);
+
+describe("execute's outbox payloads", () => {
+  it.effect("records each event's JSON encoding, whatever its fields' encoded types", () =>
+    Effect.gen(function* () {
+      yield* Transaction.atomically(
+        Aggregate.execute(Account, "a-1", new Deposit({ amount: 9007199254740993n })),
+      );
+      const [entry] = yield* Testing.recorded;
+      expect(entry?.events).toEqual([
+        {
+          _tag: "Deposited",
+          payload: {
+            _tag: "Deposited",
+            amount: "9007199254740993",
+            at: "2026-01-02T03:04:05.000Z",
+          },
+        },
+      ]);
+    }).pipe(Effect.provide(Testing.repository(Account).pipe(Layer.provideMerge(Testing.layer)))),
   );
 });
 

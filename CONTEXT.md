@@ -42,7 +42,7 @@ The language shared by effect-domain and the libraries it joins: an application'
 - **Translatable field**: A declared field held once per locale rather than once per instance. _Avoid_: Localised column, i18n field
 - **Shared field**: A declared field held once for every locale of an instance.
 - **Locale facet**: An instance's translatable fields in one locale, with that locale's lineage. _Avoid_: Translation row, locale level (outside the table encoding)
-- **Lineage**: The source locale, source version and method (human or machine) a locale facet records. _Avoid_: Provenance
+- **Lineage**: The source locale, the source's revision (a count of that locale's writes) and the method (human or machine) a locale facet records. _Avoid_: Provenance
 
 ### Encodings
 

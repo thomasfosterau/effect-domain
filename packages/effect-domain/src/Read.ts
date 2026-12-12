@@ -17,6 +17,8 @@ import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Query from "@thomasfosterau/effect-ext/Query";
 import { DeclarationError, type TransientFailure } from "./Errors.ts";
+import * as FieldRole from "./FieldRole.ts";
+import * as Locale from "./Locale.ts";
 import type * as Relationship from "./Relationship.ts";
 import type * as Type from "./Type.ts";
 
@@ -67,7 +69,8 @@ export const field = <S extends Schema.Top, Fields>(
 
 /**
  * The schemas of a row's fields: its id, its instance type's name, the read
- * type's declared and inherited fields and the computed fields.
+ * type's declared and inherited fields and the computed fields, and the
+ * locale served when the type has translatable fields.
  *
  * @category type-level
  * @since 0.1.0
@@ -75,7 +78,32 @@ export const field = <S extends Schema.Top, Fields>(
 export type RowFields<T extends Type.Any, C extends R.ReadonlyRecord<string, Computed<unknown>>> = {
   readonly id: typeof Schema.String;
   readonly type: typeof Schema.String;
-} & T["fields"] & { readonly [K in keyof C]: C[K]["schema"] };
+} & T["fields"] & { readonly [K in keyof C]: C[K]["schema"] } & LocaleField<T>;
+
+/**
+ * The `locale` field of a row of a type with translatable fields: the locale
+ * its translatable fields were served in, `None` for an instance no locale
+ * has been written for. Experimental.
+ *
+ * @category type-level
+ * @since 0.1.0
+ */
+export type LocaleField<T extends Type.Any> = [Locale.TranslatableKeys<T["fields"]>] extends [never]
+  ? unknown
+  : { readonly locale: Schema.Option<typeof Locale.Tag> };
+
+/**
+ * How a read is run beyond its parameters and query. `locales` is the
+ * caller's locale preference list, most preferred first: each row's
+ * translatable fields are served, and filtered and sorted, in the first
+ * locale its instance carries (`Locale.resolve`). Experimental.
+ *
+ * @category models
+ * @since 0.1.0
+ */
+export interface RunOptions {
+  readonly locales?: ReadonlyArray<string>;
+}
 
 /**
  * One row of a read's result.
@@ -175,6 +203,7 @@ export interface Implementation<in Params, in out RowType> {
   readonly run: (
     params: Params,
     query: Query.Query<RowType>,
+    options?: RunOptions,
   ) => Effect.Effect<ReadonlyArray<RowType>, TransientFailure>;
 }
 
@@ -279,6 +308,10 @@ export interface Options<
 }
 
 const reserved = ["id", "type"] as const;
+
+/** Whether `type` has translatable fields, so its rows carry `locale`. */
+const isLocalised = (type: Type.Any): boolean =>
+  Arr.isReadonlyArrayNonEmpty(FieldRole.fieldsWith(type, "translatable"));
 
 const declarationError = (type: string, message: string) => new DeclarationError({ type, message });
 
@@ -427,7 +460,8 @@ export function make(
       `${name} extends ${foreign.value.name}, which reads ${foreign.value.type.name}, not a supertype of ${type.name}`,
     );
   }
-  const taken = [...reserved, ...R.keys(type.fields)];
+  const localised = isLocalised(type);
+  const taken = [...reserved, ...(localised ? ["locale"] : []), ...R.keys(type.fields)];
   const computedFields = mergeChecked(
     type.name,
     "computed field",
@@ -452,12 +486,15 @@ export function make(
     ],
     [],
   );
-  const result = Schema.Struct({
+  const rowFields: Schema.Struct.Fields = {
     id: Schema.String,
     type: Schema.String,
     ...type.fields,
     ...R.map(computedFields, (each) => each.schema),
-  });
+  };
+  const result = Schema.Struct(
+    localised ? { ...rowFields, locale: Schema.Option(Locale.Tag) } : rowFields,
+  );
   const relationships = relationshipsOf(ontology)(type);
   return assemble(
     {
@@ -506,23 +543,42 @@ export interface Stored {
   readonly instance: Type.Instance<Type.Any>;
 }
 
-const rowOf = (read: Any, stored: Stored): R.ReadonlyRecord<string, unknown> => ({
-  id: stored.id,
-  type: stored.instance.type,
-  ...R.filter(stored.instance.fields, (_, name) => R.has(read.type.fields, name)),
-  ...R.map(read.computed, (each) => each.compute(stored.instance.fields)),
-});
+const rowOf = (
+  read: Any,
+  stored: Stored,
+  locales: ReadonlyArray<string>,
+): R.ReadonlyRecord<string, unknown> => {
+  const resolved = Locale.resolve(stored.instance, locales);
+  const row = {
+    id: stored.id,
+    type: stored.instance.type,
+    ...R.filter(resolved.fields, (_, name) => R.has(read.type.fields, name)),
+    ...R.map(read.computed, (each) => each.compute(resolved.fields)),
+  };
+  return isLocalised(read.type) ? { ...row, locale: resolved.locale } : row;
+};
 
-const relatedOf = (ontology: OntologyView, stored: Stored): R.ReadonlyRecord<string, unknown> => ({
+const relatedOf = (
+  ontology: OntologyView,
+  stored: Stored,
+  locales: ReadonlyArray<string>,
+): R.ReadonlyRecord<string, unknown> => ({
   ...Option.match(ontology.get(stored.instance.type), {
     onNone: () => ({}),
-    onSome: (type) => R.filter(stored.instance.fields, (_, name) => R.has(type.fields, name)),
+    onSome: (type) =>
+      R.filter(Locale.resolve(stored.instance, locales).fields, (_, name) =>
+        R.has(type.fields, name),
+      ),
   }),
   id: stored.id,
   type: stored.instance.type,
 });
 
-const resolverOf = (ontology: OntologyView, instances: ReadonlyArray<Stored>): Query.Resolver => {
+const resolverOf = (
+  ontology: OntologyView,
+  instances: ReadonlyArray<Stored>,
+  locales: ReadonlyArray<string>,
+): Query.Resolver => {
   const byId = MutableHashMap.fromIterable(
     Arr.map(instances, (stored) => [stored.id, stored] as const),
   );
@@ -532,7 +588,7 @@ const resolverOf = (ontology: OntologyView, instances: ReadonlyArray<Stored>): Q
   const related = (ids: ReadonlyArray<string>, range: Type.Any) =>
     Arr.map(
       Arr.filter(Arr.getSomes(Arr.map(ids, (id) => MutableHashMap.get(byId, id))), inExtent(range)),
-      (stored) => relatedOf(ontology, stored),
+      (stored) => relatedOf(ontology, stored, locales),
     );
   return (name, record) => {
     const subject =
@@ -568,7 +624,7 @@ const resolverOf = (ontology: OntologyView, instances: ReadonlyArray<Stored>): Q
                         Arr.contains(targets.ids, stored.id),
                     ),
                 ),
-                (candidate) => relatedOf(ontology, candidate),
+                (candidate) => relatedOf(ontology, candidate, locales),
               ),
           },
         );
@@ -594,7 +650,9 @@ const erase = (query: Query.Query<never>, filter: Query.Expr): Query.Query<unkno
  * evaluated, run through `Query.run` with the read's own filter for `params`
  * and the caller's `query`. `Exists` finds related instances among
  * `instances` by id, through a relationship or its inverse. Every other
- * implementation of the read agrees with it (`READ-001`).
+ * implementation of the read agrees with it (`READ-001`). With
+ * `options.locales`, translatable fields are served in each instance's
+ * preferred locale before filtering and sorting.
  *
  * @example
  * ```ts
@@ -628,28 +686,32 @@ export function evaluate<Rd extends Any>(
   instances: Iterable<Stored>,
   params: ParamsOf<Rd>,
   query: Query.Query<RowOf<Rd>>,
+  options?: RunOptions,
 ): Array<RowOf<Rd>>;
 export function evaluate(
   read: Any,
   instances: Iterable<Stored>,
   params: AnyParams,
   query: Query.Query<never>,
+  options: RunOptions = {},
 ): Array<unknown> {
+  const locales = options.locales ?? [];
   const all = Arr.fromIterable(instances);
   const extent = Arr.map(read.ontology.extent(read.type), (type) => type.name);
   const rows: Array<unknown> = Arr.map(
     Arr.filter(all, (stored) => Arr.contains(extent, stored.instance.type)),
-    (stored) => rowOf(read, stored),
+    (stored) => rowOf(read, stored, locales),
   );
   return Query.run(erase(query, read.filter(params)), rows, {
-    resolve: resolverOf(read.ontology, all),
+    resolve: resolverOf(read.ontology, all, locales),
   });
 }
 
 /**
  * Answers a read through its implementation in context: the rows of the
  * read's extent that match both its own filter for `params` and `query`,
- * sorted and windowed by `query`.
+ * sorted and windowed by `query`, with translatable fields in the locales
+ * `options` prefers.
  *
  * @category running
  * @since 0.1.0
@@ -663,5 +725,6 @@ export const run = <
   read: Read<Name, T, P, C>,
   params: Schema.Struct.Type<P>,
   query: Query.Query<Row<RowFields<T, C>>>,
+  options?: RunOptions,
 ): Effect.Effect<ReadonlyArray<Row<RowFields<T, C>>>, TransientFailure, For<Name>> =>
-  read.Implementation.use((implementation) => implementation.run(params, query));
+  read.Implementation.use((implementation) => implementation.run(params, query, options));
