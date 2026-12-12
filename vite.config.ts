@@ -192,7 +192,6 @@ export default defineConfig({
         command: "echo 'check: every type gate green'",
         dependsOn: [
           "@thomasfosterau/effect-domain#check",
-          "@thomasfosterau/effect-domain-drizzle-pg#check",
           "@thomasfosterau/effect-domain-alchemy#check",
           "@effect-domain/dist-consumer#check",
         ],

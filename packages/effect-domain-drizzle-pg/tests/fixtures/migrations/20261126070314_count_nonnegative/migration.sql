@@ -1,1 +1,0 @@
-ALTER TABLE "domain"."counter_version" ADD CONSTRAINT "counter_version_count_nonnegative" CHECK ("count" >= 0);

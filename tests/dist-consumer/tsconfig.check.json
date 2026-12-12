@@ -11,12 +11,6 @@
     "paths": {
       "@thomasfosterau/effect-domain": ["../../packages/effect-domain/dist/index.d.ts"],
       "@thomasfosterau/effect-domain/*": ["../../packages/effect-domain/dist/*.d.ts"],
-      "@thomasfosterau/effect-domain-drizzle-pg": [
-        "../../packages/effect-domain-drizzle-pg/dist/index.d.ts"
-      ],
-      "@thomasfosterau/effect-domain-drizzle-pg/*": [
-        "../../packages/effect-domain-drizzle-pg/dist/*.d.ts"
-      ],
       "@thomasfosterau/effect-domain-alchemy": [
         "../../packages/effect-domain-alchemy/dist/index.d.ts"
       ],
