@@ -8,12 +8,6 @@
     "paths": {
       "@thomasfosterau/effect-domain": ["../../packages/effect-domain/src/index.ts"],
       "@thomasfosterau/effect-domain/*": ["../../packages/effect-domain/src/*.ts"],
-      "@thomasfosterau/effect-domain-drizzle-pg": [
-        "../../packages/effect-domain-drizzle-pg/src/index.ts"
-      ],
-      "@thomasfosterau/effect-domain-drizzle-pg/*": [
-        "../../packages/effect-domain-drizzle-pg/src/*.ts"
-      ],
       "@thomasfosterau/effect-domain-alchemy": [
         "../../packages/effect-domain-alchemy/src/index.ts"
       ],

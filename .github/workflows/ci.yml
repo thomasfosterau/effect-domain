@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-    # The drizzle-pg adapter's integration suite; provisioning makes a fresh
+    # The kernel's SQL integration suite; its global setup makes a fresh
     # database on it per run.
     services:
       postgres:

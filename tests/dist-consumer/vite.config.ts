@@ -9,7 +9,6 @@ export default defineConfig({
         command: "tsc -p tsconfig.check.json",
         dependsOn: [
           "@thomasfosterau/effect-domain#build",
-          "@thomasfosterau/effect-domain-drizzle-pg#build",
           "@thomasfosterau/effect-domain-alchemy#build",
         ],
         cache: {
@@ -19,10 +18,6 @@ export default defineConfig({
             // `tsc` probes for `packages/*/node_modules` while resolving the
             // emitted declarations' imports; vitest creates it (`.vite`).
             { pattern: "!packages/effect-domain/node_modules", base: "workspace" as const },
-            {
-              pattern: "!packages/effect-domain-drizzle-pg/node_modules",
-              base: "workspace" as const,
-            },
             {
               pattern: "!packages/effect-domain-alchemy/node_modules",
               base: "workspace" as const,
