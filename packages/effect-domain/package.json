@@ -53,6 +53,7 @@
     "./Tenancy": "./src/Tenancy.ts",
     "./Transaction": "./src/Transaction.ts",
     "./Type": "./src/Type.ts",
+    "./VersionTree": "./src/VersionTree.ts",
     "./SqlIdempotency": "./src/SqlIdempotency.ts",
     "./SqlOutbox": "./src/SqlOutbox.ts",
     "./SqlQueueOutbox": "./src/SqlQueueOutbox.ts",
@@ -145,6 +146,10 @@
       "./Type": {
         "types": "./dist/Type.d.ts",
         "default": "./dist/Type.js"
+      },
+      "./VersionTree": {
+        "types": "./dist/VersionTree.d.ts",
+        "default": "./dist/VersionTree.js"
       },
       "./SqlIdempotency": {
         "types": "./dist/SqlIdempotency.d.ts",

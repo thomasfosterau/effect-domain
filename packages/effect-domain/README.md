@@ -15,6 +15,7 @@ Its model of commands, events, rejections and pure `decide` functions follows [A
 | `./Aggregate` | `make`, `.creates`, `.handles`, `.onConstraint`, `execute`. |
 | `./Type` | `make`, `of`, `refine`, `isSubtypeOf`: the types of an ontology and their instances. |
 | `./Ontology` | `make`: a closed set of types, with each type's extent, its instance schema, and its relationships and inverses. |
+| `./VersionTree` | `define`: a hierarchy of levels, markers and leaves, whose every change appends a version; checked at module load, with each level's path and the leaves below it. The model only: an adapter stores it (effect-orm's `effect-orm-domain`). |
 | `./Trait` | `make`, `.handles`: fields, commands and computed fields a library ships for types to include. |
 | `./Correspondence` | `equivalent`, `narrower`, `close`, `annotate`: correspondences from types and fields to published ontologies, and `classesOf` and `fields` for encodings. |
 | `./FieldRole` | `managed`, `sensitive`, `writeOnce`, `translatable`: field roles every encoding honours, the create and update payloads derived from them, and `create` / `update` / `checkTransition` for handlers. |
