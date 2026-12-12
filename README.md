@@ -57,10 +57,10 @@ Provide `Transaction`, `Outbox` and `SharedList.Repository` from an adapter, or 
 | Package | What it is |
 | --- | --- |
 | [`@thomasfosterau/effect-domain`](packages/effect-domain/README.md) | The kernel: aggregates, decisions, the `Transaction`, `Repository` and `Outbox` ports, the ports over Effect's own SQL client for any Effect SQL driver (`SqlTransaction`, `SqlRepository`, `SqlOutbox`, …), and an in-memory backend (`./Testing`). |
-| [`@thomasfosterau/effect-domain-drizzle-pg`](packages/effect-domain-drizzle-pg/README.md) | The ports on PostgreSQL over effect-drizzle-ext: `Transaction` over `transact`, repositories on version chains, and the outbox. Not yet published. |
+| [`@thomasfosterau/effect-domain-drizzle-pg`](packages/effect-domain-drizzle-pg/README.md) | The ports on PostgreSQL over effect-drizzle-ext: `Transaction` over `transact`, repositories on version chains, and the outbox. Not yet published; moving to effect-drizzle-ext. |
 | [`@thomasfosterau/effect-domain-alchemy`](packages/effect-domain-alchemy/README.md) | Converts aggregates, commands and events into Alchemy Domain (`@alchemy.run/domain`) ones, to host them on Alchemy and specify them with its stories. Not yet published. |
 
-Planned: `-jsonapi` (commands and atomic operations from effect-jsonapi endpoints) and `-legation` (commands as legation mutations). See [docs/](docs/README.md).
+Adapters for other libraries live in that library's repository, beside its own packages ([ADR-0010](docs/adr/0010-adapters-live-in-their-library-repositories.md)): `-jsonapi` (commands and atomic operations from effect-jsonapi endpoints) in effect-jsonapi, `-legation` (commands as legation mutations) in legation, and the RDF adapter in effect-rdf. Each library's own packages never depend on effect-domain; only its adapter package does. See [docs/](docs/README.md).
 
 ## Documentation
 

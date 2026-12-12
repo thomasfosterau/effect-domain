@@ -8,7 +8,7 @@ How the kernel models a domain, what each port promises, and how the adapters fi
 2. **The consistency boundary is a transaction, not an actor.** `Transaction.atomically(work)` is all or nothing (`TX-001`) and has no change tracking: on a backend with interactive transactions every write goes straight to it inside the open transaction, and on one without (Cloudflare D1) the staged-batch mode commits the writes as one version-guarded batch ([below](#staged-batches)). One command per transaction is the default; a JSON:API `atomic:operations` request or a legation push batch runs all its commands in one.
 3. **The kernel is backend-free.** It imports only `effect` and effect-ext's `Query` ([ADR-0010](adr/0010-adapters-live-in-their-library-repositories.md)), so `decide` runs in the browser against a client replica and again on the server against the database.
 4. **JSON:API is a transfer layer.** Resources stay hand-written; an adapter maps them to commands and an aggregate's state back to a resource.
-5. **legation can use the kernel but never depends on it.** A command is one more way to write a legation mutation.
+5. **A library's core never depends on the kernel.** Each adapter is a package in the repository of the library it adapts, and only that package depends on effect-domain ([ADR-0010](adr/0010-adapters-live-in-their-library-repositories.md)). A command is one more way to write a legation mutation.
 6. **Versioned, hierarchical models are first-class.** An aggregate can live on an effect-drizzle-ext version chain or tree, with the chain's head version as its concurrency token.
 
 ## Types and the ontology
@@ -158,15 +158,17 @@ There is no read-your-writes: a load inside the transaction sees committed state
 
 ## Adapters
 
+An adapter for another library lives in that library's repository ([ADR-0010](adr/0010-adapters-live-in-their-library-repositories.md)); the drizzle-pg adapter below moves to effect-drizzle-ext. The kernel's `Sql*` modules stay here because Effect's SQL client ships in `effect` itself, and the Alchemy adapter because Alchemy isn't one of these libraries.
+
 | Package | Fills |
 | --- | --- |
 | [`@thomasfosterau/effect-domain-drizzle-pg`](../packages/effect-domain-drizzle-pg/README.md) | `Transaction` over effect-drizzle-ext's `transact` (SAVEPOINT nesting); repositories on version-chain leaves, where `save` appends version N+1 and a moved head or a concurrent writer's `(id, version)` collision is `VersionConflict`, and a named unique, foreign key, check or exclusion violation is `ConstraintViolated`; `Outbox` over effect-drizzle-ext-pg's outbox table. |
 | The kernel's `Sql*` modules ([README](../packages/effect-domain/README.md#sql-backend)) | All three over Effect's `SqlClient`, for any Effect SQL driver (PostgreSQL, SQLite in Node or the browser): `Transaction` over `withTransaction` (SAVEPOINT nesting); repositories on application tables, a row per instance whose `version` column guards each write (`INSERT … ON CONFLICT DO NOTHING`, `UPDATE … WHERE version = expected`), with a lost race or taken id as `VersionConflict` and a named constraint violation as `ConstraintViolated`; `Outbox` on an `effect_domain_outbox` table, or as a `PersistedQueue` (`SqlQueueOutbox`) enqueued in the same transaction. Also `SqlIdempotency`, which stores a command's result under its request's key in the same transaction and replays it for a retry, and `Reactivity` invalidation of each saved instance at commit. |
 | [`@thomasfosterau/effect-domain-alchemy`](../packages/effect-domain-alchemy/README.md) | No port: converts an aggregate, its commands and events into [Alchemy Domain](https://alchemy.run/domain) ones, so Alchemy hosts it and its stories specify it. Each converted command runs `Aggregate.decide`, the same decision `execute` makes without a repository; an accepted one records its events and then `<Name>Recorded`, carrying the decided state, which is all the converted `evolve` folds. |
 
-### Planned
+### Planned, in their libraries' repositories
 
 | Package | Fills |
 | --- | --- |
-| `@thomasfosterau/effect-domain-jsonapi` | Maps effect-jsonapi create, update, delete and atomic operations to commands, and an aggregate's state to a hand-written resource. |
-| `@thomasfosterau/effect-domain-legation` | Wraps a command as a legation mutation: `decide` runs offline against the replica, then authoritatively on the server; a rejection is a permanent rejection, `VersionConflict` and `TransientFailure` transient ones. |
+| `@thomasfosterau/effect-domain-jsonapi` (effect-jsonapi) | Maps effect-jsonapi create, update, delete and atomic operations to commands, and an aggregate's state to a hand-written resource. |
+| `@thomasfosterau/effect-domain-legation` (legation) | Wraps a command as a legation mutation: `decide` runs offline against the replica, then authoritatively on the server; a rejection is a permanent rejection, `VersionConflict` and `TransientFailure` transient ones. |
