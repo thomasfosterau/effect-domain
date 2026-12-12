@@ -9,7 +9,7 @@ How the kernel models a domain, what each port promises, and how the adapters fi
 3. **The kernel is backend-free.** It imports only `effect` and effect-ext's `Query` and `Langtag` ([ADR-0010](adr/0010-adapters-live-in-their-library-repositories.md)), so `decide` runs in the browser against a client replica and again on the server against the database.
 4. **JSON:API is a transfer layer.** Resources stay hand-written; an adapter maps them to commands and an aggregate's state back to a resource.
 5. **A library's core never depends on the kernel.** Each adapter is a package in the repository of the library it adapts, and only that package depends on effect-domain ([ADR-0010](adr/0010-adapters-live-in-their-library-repositories.md)). A command is one more way to write a legation mutation.
-6. **Versioned, hierarchical models are first-class.** An aggregate can live on an effect-drizzle-ext version chain or tree, with the chain's head version as its concurrency token.
+6. **Versioned, hierarchical models are first-class.** `VersionTree.define` declares a tree of levels whose every change appends a version; an adapter stores it (effect-drizzle-ext's version chains, effect-orm's `effect-orm-domain`), and an aggregate can live on one, with the chain's head version as its concurrency token.
 
 ## Types and the ontology
 
@@ -179,5 +179,6 @@ An adapter for another library lives in that library's repository ([ADR-0010](ad
 
 | Package | Fills |
 | --- | --- |
+| `@thomasfosterau/effect-orm-domain` (effect-orm) | No port yet: stores a `VersionTree` on effect-orm's Postgres dialect (identity and append-only version tables per level, fail-closed current-version views) and writes and reads it with `VersionChain`. |
 | `@thomasfosterau/effect-domain-jsonapi` (effect-jsonapi) | Maps effect-jsonapi create, update, delete and atomic operations to commands, and an aggregate's state to a hand-written resource. |
 | `@thomasfosterau/effect-domain-legation` (legation) | Wraps a command as a legation mutation: `decide` runs offline against the replica, then authoritatively on the server; a rejection is a permanent rejection, `VersionConflict` and `TransientFailure` transient ones. |

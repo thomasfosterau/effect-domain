@@ -140,3 +140,8 @@ export * as SqlRepository from "./SqlRepository.ts";
  * @since 0.1.0
  */
 export * as SqlTransaction from "./SqlTransaction.ts";
+
+/**
+ * @since 0.1.0
+ */
+export * as VersionTree from "./VersionTree.ts";
