@@ -41,7 +41,7 @@ describe("role annotations", () => {
     const byRole = (type: Type.Any) =>
       Arr.map(FieldRole.Role.literals, (role) => FieldRole.fieldsWith(type, role));
     expect(byRole(StaffAccount)).toEqual(byRole(Account));
-    expect(byRole(Account)).toEqual([["createdAt"], ["passwordHash"], ["handle"]]);
+    expect(byRole(Account)).toEqual([["createdAt"], ["passwordHash"], ["handle"], []]);
     expect(R.keys(FieldRole.exposedFields(StaffAccount))).toEqual([
       "email",
       "handle",

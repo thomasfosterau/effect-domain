@@ -22,10 +22,23 @@ const { ontology, reads, types, instances } = Testing.readConformance;
 describe("Read conformance", () => {
   it.effect("the in-memory implementation passes every case", () =>
     Effect.gen(function* () {
+      const mismatches = yield* Testing.verifyReads((read, params, query, options) =>
+        Effect.succeed(Read.evaluate(read, instances, params, query, options)),
+      );
+      expect(mismatches).toEqual([]);
+    }),
+  );
+
+  it.effect("reports a backend that ignores the locale preferences", () =>
+    Effect.gen(function* () {
       const mismatches = yield* Testing.verifyReads((read, params, query) =>
         Effect.succeed(Read.evaluate(read, instances, params, query)),
       );
-      expect(mismatches).toEqual([]);
+      expect(mismatches.map((mismatch) => mismatch.name)).toEqual([
+        "a translatable field in the preferred locale",
+        "a preferred locale's prefix",
+        "sorted in the served locale",
+      ]);
     }),
   );
 

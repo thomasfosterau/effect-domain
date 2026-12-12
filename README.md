@@ -1,6 +1,6 @@
 # effect-domain
 
-Domain-driven design on [Effect](https://effect.website): aggregates whose commands are decided by pure Effects and committed through an all-or-nothing transaction onto tables the application defines. The database is the source of truth; events are an outbox by-product. The kernel imports only `effect` and effect-ext's `Query`, so the same `decide` runs offline in the browser and again on the server.
+Domain-driven design on [Effect](https://effect.website): aggregates whose commands are decided by pure Effects and committed through an all-or-nothing transaction onto tables the application defines. The database is the source of truth; events are an outbox by-product. The kernel imports only `effect` and effect-ext's `Query` and `Langtag`, so the same `decide` runs offline in the browser and again on the server.
 
 > [!CAUTION]
 > Experimental and pre-1.0, largely written with Claude Code. The API may change in any release.

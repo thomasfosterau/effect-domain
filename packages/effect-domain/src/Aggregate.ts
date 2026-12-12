@@ -1009,7 +1009,7 @@ const keepTraitFields = (
   instance: Type.Instance<Type.Any>,
   next: Trait.Including<Schema.Struct.Fields>,
 ): Type.Instance<Type.Any> => ({
-  type: instance.type,
+  ...instance,
   fields: {
     ...R.filter(instance.fields, (_, field) => !R.has(trait.fields, field)),
     ...R.filter(next.fields, (_, field) => R.has(trait.fields, field)),

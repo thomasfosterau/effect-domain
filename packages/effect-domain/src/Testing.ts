@@ -22,6 +22,8 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import type { Aggregate, Tagged } from "./Aggregate.ts";
 import { ConstraintViolated, VersionConflict } from "./Errors.ts";
+import * as FieldRole from "./FieldRole.ts";
+import * as Locale from "./Locale.ts";
 import * as Ontology from "./Ontology.ts";
 import * as Read from "./Read.ts";
 import { Outbox, type Entry } from "./Outbox.ts";
@@ -436,9 +438,9 @@ export const reads = <
     read.Implementation,
     MemoryBackend.useSync((memory) =>
       read.Implementation.of({
-        run: (params, query) =>
+        run: (params, query, options) =>
           Effect.map(memory.instances, (instances) =>
-            Read.evaluate(read, instances, params, query),
+            Read.evaluate(read, instances, params, query, options),
           ),
       }),
     ),
@@ -477,7 +479,11 @@ const Article = Type.make("Article", {
   },
 });
 
-const fixtureOntology = Ontology.make([Person, Work, Article]);
+const Notice = Type.make("Notice", {
+  fields: { headline: FieldRole.translatable(Schema.String), pinned: Schema.Boolean },
+});
+
+const fixtureOntology = Ontology.make([Person, Work, Article, Notice]);
 
 const People = Read.make("Conformance.People", { ontology: fixtureOntology, type: Person });
 
@@ -511,6 +517,28 @@ const PublishedArticles = Read.make("Conformance.PublishedArticles", {
   ontology: fixtureOntology,
   type: Article,
   supertypes: [Works, PublishedWorks],
+});
+
+const Notices = Read.make("Conformance.Notices", { ontology: fixtureOntology, type: Notice });
+
+const tag = (value: string): Locale.Tag => Locale.Tag.make(value);
+
+const notice = (
+  headline: string,
+  base: string,
+  facets: R.ReadonlyRecord<string, string>,
+): Type.Instance<typeof Notice> => ({
+  ...Type.of(Notice, { headline, pinned: false }),
+  localisation: {
+    base: tag(base),
+    revision: 0,
+    facets: R.fromEntries(
+      Arr.map(R.toEntries(facets), ([locale, text]) => [
+        tag(locale),
+        { fields: { headline: text }, revision: 0, lineage: Option.none() },
+      ]),
+    ),
+  },
 });
 
 const person = (
@@ -564,6 +592,9 @@ const fixtureInstances: ReadonlyArray<Read.Stored> = [
       cites: ["w-1", "a-1"],
     }),
   },
+  { id: "n-1", instance: notice("Rain", "en", { fr: "Pluie", "de-CH": "Regen" }) },
+  { id: "n-2", instance: notice("Soleil", "fr", { en: "Sun" }) },
+  { id: "n-3", instance: Type.of(Notice, { headline: "Wind", pinned: true }) },
 ];
 
 /**
@@ -581,6 +612,8 @@ export interface ReadCase {
   readonly query: Query.Query<unknown>;
   readonly expected: ReadonlyArray<string>;
   readonly ordered: boolean;
+  /** The locale preferences the read runs with, if any. */
+  readonly options: Read.RunOptions;
 }
 
 /**
@@ -608,6 +641,7 @@ const readCase = <Rd extends Read.Any>(
   spec: (row: Query.Fields<Read.RowOf<Rd>>) => Spec<Read.RowOf<Rd>>,
   expected: ReadonlyArray<string>,
   ordered = false,
+  options: Read.RunOptions = {},
 ): ReadCase => {
   const { filter = Query.all, sort = [], offset = 0, limit } = spec(Query.fields());
   const expr: Query.Expr = filter;
@@ -623,6 +657,7 @@ const readCase = <Rd extends Read.Any>(
     },
     expected,
     ordered,
+    options,
   };
 };
 
@@ -630,6 +665,7 @@ const named = <A>() => Query.fields<A>();
 const byName = named<{ readonly name: string }>();
 const byTitle = named<{ readonly title: string }>();
 const byRating = named<{ readonly rating: number }>();
+const byHeadline = named<{ readonly headline: string }>();
 
 const readCases: ReadonlyArray<ReadCase> = [
   readCase("every instance", People, {}, () => ({}), ["u-1", "u-2", "u-3"]),
@@ -769,6 +805,42 @@ const readCases: ReadonlyArray<ReadCase> = [
     (a) => ({ filter: a.eq("shouted", "BRIEF") }),
     ["a-2"],
   ),
+  readCase(
+    "a translatable field in the preferred locale",
+    Notices,
+    {},
+    () => ({ filter: byHeadline.eq("headline", "Pluie") }),
+    ["n-1"],
+    false,
+    { locales: ["fr"] },
+  ),
+  readCase(
+    "a preferred locale's prefix",
+    Notices,
+    {},
+    () => ({ filter: byHeadline.eq("headline", "Regen") }),
+    ["n-1"],
+    false,
+    { locales: ["de-CH-1996", "fr"] },
+  ),
+  readCase(
+    "the base locale when no preference matches",
+    Notices,
+    {},
+    (n) => ({ sort: [n.asc("headline")] }),
+    ["n-1", "n-2", "n-3"],
+    true,
+    { locales: ["ja"] },
+  ),
+  readCase(
+    "sorted in the served locale",
+    Notices,
+    {},
+    (n) => ({ sort: [n.desc("headline")] }),
+    ["n-3", "n-2", "n-1"],
+    true,
+    { locales: ["en"] },
+  ),
 ];
 
 /**
@@ -784,9 +856,9 @@ const readCases: ReadonlyArray<ReadCase> = [
  */
 export const readConformance = {
   ontology: fixtureOntology,
-  types: { Person, Work, Article },
+  types: { Person, Work, Article, Notice },
   traits: { Publication },
-  reads: { People, Works, ByAuthor, PublishedWorks, Articles, PublishedArticles },
+  reads: { People, Works, ByAuthor, PublishedWorks, Articles, PublishedArticles, Notices },
   instances: fixtureInstances,
   cases: readCases,
 } as const;
@@ -815,8 +887,8 @@ const sameRows = (ordered: boolean, a: ReadonlyArray<string>, b: ReadonlyArray<s
  * import { deepStrictEqual } from "node:assert"
  *
  * const { instances } = Testing.readConformance
- * const inMemory = Testing.verifyReads((read, params, query) =>
- *   Effect.succeed(Read.evaluate(read, instances, params, query)),
+ * const inMemory = Testing.verifyReads((read, params, query, options) =>
+ *   Effect.succeed(Read.evaluate(read, instances, params, query, options)),
  * )
  * deepStrictEqual(Effect.runSync(inMemory), [])
  * ```
@@ -829,39 +901,49 @@ export const verifyReads = <E, Rq>(
     read: Read.Any,
     params: Read.ParamsOf<Read.Any>,
     query: Query.Query<unknown>,
+    options: Read.RunOptions,
   ) => Effect.Effect<ReadonlyArray<AnyRow>, E, Rq>,
 ): Effect.Effect<ReadonlyArray<ReadMismatch>, E, Rq> =>
   Effect.map(
     Effect.forEach(
       readCases,
       (each) =>
-        Effect.map(run(each.read, each.params, each.query), (rows): Option.Option<ReadMismatch> => {
-          const ids = idsOf(rows);
-          if (!sameRows(each.ordered, ids, each.expected)) {
-            return Option.some({
-              name: each.name,
-              reason: `expected ${each.expected.join(", ") || "no rows"}, got ${ids.join(", ") || "no rows"}`,
-            });
-          }
-          const expected = Read.evaluate(each.read, fixtureInstances, each.params, each.query);
-          const differing = Arr.findFirst(ids, (id) => {
-            const byId = (row: AnyRow) => row["id"] === id;
-            return Option.isSome(
-              Option.filter(
-                Option.zipWith(
-                  Arr.findFirst(rows, byId),
-                  Arr.findFirst(expected, byId),
-                  (a, b) => [a, b] as const,
-                ),
-                ([a, b]) => !Eq.equals(a, b),
-              ),
+        Effect.map(
+          run(each.read, each.params, each.query, each.options),
+          (rows): Option.Option<ReadMismatch> => {
+            const ids = idsOf(rows);
+            if (!sameRows(each.ordered, ids, each.expected)) {
+              return Option.some({
+                name: each.name,
+                reason: `expected ${each.expected.join(", ") || "no rows"}, got ${ids.join(", ") || "no rows"}`,
+              });
+            }
+            const expected = Read.evaluate(
+              each.read,
+              fixtureInstances,
+              each.params,
+              each.query,
+              each.options,
             );
-          });
-          return Option.map(differing, (id) => ({
-            name: each.name,
-            reason: `row ${id} differs from the in-memory implementation's`,
-          }));
-        }),
+            const differing = Arr.findFirst(ids, (id) => {
+              const byId = (row: AnyRow) => row["id"] === id;
+              return Option.isSome(
+                Option.filter(
+                  Option.zipWith(
+                    Arr.findFirst(rows, byId),
+                    Arr.findFirst(expected, byId),
+                    (a, b) => [a, b] as const,
+                  ),
+                  ([a, b]) => !Eq.equals(a, b),
+                ),
+              );
+            });
+            return Option.map(differing, (id) => ({
+              name: each.name,
+              reason: `row ${id} differs from the in-memory implementation's`,
+            }));
+          },
+        ),
       { concurrency: 1 },
     ),
     Arr.getSomes,
