@@ -71,7 +71,6 @@ const program = Transaction.atomically(Aggregate.execute(SharedList, "l-1", new 
 
 - The statements use `INSERT … ON CONFLICT … DO NOTHING` and `RETURNING`, which PostgreSQL and SQLite 3.35+ run.
 - A constraint is named as the driver reports it: PostgreSQL's constraint name, and on SQLite `table.column` for a unique constraint and the name of a `CHECK`. A violation the driver doesn't name (NOT NULL, a SQLite foreign key) is a defect.
-- An event schema must encode to a JSON value; the outbox stores payloads as JSON.
 - `SqlQueueOutbox` and `SqlIdempotency` commit with the command only when their store (`PersistedQueue.layerStoreSql`, `Persistence.layerSql`) runs on the same client.
 
 ## License
