@@ -20,7 +20,7 @@ import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
-import type { Aggregate, Tagged } from "./Aggregate.ts";
+import { type Aggregate, scopeLoaded, type Tagged } from "./Aggregate.ts";
 import { ConstraintViolated, VersionConflict } from "./Errors.ts";
 import * as FieldRole from "./FieldRole.ts";
 import * as Locale from "./Locale.ts";
@@ -229,7 +229,8 @@ export interface RepositoryOptions<Id, State> {
 /**
  * An in-memory repository for `aggregate`, keyed by the encoded id. It
  * honours the `Repository` contract: `VersionConflict` for a moved version,
- * and `ConstraintViolated` for a simulated unique constraint.
+ * `ConstraintViolated` for a simulated unique constraint, and
+ * `CrossTenantAccess` for a load outside the instance's tenant.
  *
  * @category layers
  * @since 0.1.0
@@ -273,7 +274,8 @@ export const repository = <
         ),
       );
 
-      const load = (id: Id) => Effect.map(Ref.get(rows), HashMap.get(encode(id)));
+      /** The stored row, whatever its tenant: the write guard's view. */
+      const storedRow = (id: Id) => Effect.map(Ref.get(rows), HashMap.get(encode(id)));
 
       /** The first simulated unique constraint `state` shares with another instance. */
       const violated = (key: string, state: State) =>
@@ -350,10 +352,10 @@ export const repository = <
         expected: Option.Option<Repository.Version>,
         state: State,
       ) {
-        const stored = Option.map(yield* load(id), (loaded) => loaded.version);
+        const current = Option.map(yield* storedRow(id), (loaded) => loaded.version);
         const matches = Option.match(expected, {
-          onNone: () => Option.isNone(stored),
-          onSome: (version) => Option.contains(stored, version),
+          onNone: () => Option.isNone(current),
+          onSome: (version) => Option.contains(current, version),
         });
         if (!matches) {
           return yield* new VersionConflict({ aggregate: aggregate.name, id: key });
@@ -363,7 +365,7 @@ export const repository = <
       });
 
       return aggregate.Repository.of({
-        load,
+        load: (id) => Effect.flatMap(storedRow(id), (loaded) => scopeLoaded(aggregate, id, loaded)),
         save: Effect.fn("Testing.repository.save")(function* ({ id, expected, state }) {
           const key = encode(id);
           // Checked now against committed rows, so a staged save reports them typed too.
@@ -875,7 +877,8 @@ const sameRows = (ordered: boolean, a: ReadonlyArray<string>, b: ReadonlyArray<s
 
 /**
  * Runs every case of {@link readConformance} through `run` (a backend's read
- * implementation, over the fixture's instances) and through the in-memory
+ * implementation, over the fixture's instances, given the query
+ * `Read.narrow` builds, as `Read.run` gives it) and through the in-memory
  * one, and reports each case whose ids differ from the expected ones or
  * whose rows differ (by `Equal`) from the in-memory implementation's.
  *
@@ -909,7 +912,12 @@ export const verifyReads = <E, Rq>(
       readCases,
       (each) =>
         Effect.map(
-          run(each.read, each.params, each.query, each.options),
+          run(
+            each.read,
+            each.params,
+            Read.narrow(each.read, each.params, each.query, Option.none()),
+            each.options,
+          ),
           (rows): Option.Option<ReadMismatch> => {
             const ids = idsOf(rows);
             if (!sameRows(each.ordered, ids, each.expected)) {

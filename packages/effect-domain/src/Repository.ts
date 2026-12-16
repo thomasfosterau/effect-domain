@@ -7,7 +7,12 @@
  */
 import type * as Effect from "effect/Effect";
 import type * as Option from "effect/Option";
-import type { ConstraintViolated, TransientFailure, VersionConflict } from "./Errors.ts";
+import type {
+  ConstraintViolated,
+  CrossTenantAccess,
+  TransientFailure,
+  VersionConflict,
+} from "./Errors.ts";
 import type { InTransaction } from "./Transaction.ts";
 
 /**
@@ -55,7 +60,10 @@ export interface Save<out Id, out State> {
 /**
  * The repository port for one aggregate.
  *
- * - `load` reads the current state and version, or `none`.
+ * - `load` reads the current state and version, or `none`. It passes what
+ *   it read through `Aggregate.scopeLoaded`, so an instance of a
+ *   tenant-scoped type in another tenant, or with no tenant in scope, fails
+ *   `CrossTenantAccess` rather than being returned (`TENANT-001`).
  * - `save` writes `state` as the next version, failing `VersionConflict`
  *   when the stored version is not `expected` (or, for a new instance, when
  *   one exists), and `ConstraintViolated` when the state breaks another
@@ -69,7 +77,11 @@ export interface Save<out Id, out State> {
 export interface Repository<in out Id, in out State> {
   readonly load: (
     id: Id,
-  ) => Effect.Effect<Option.Option<Loaded<State>>, TransientFailure, InTransaction>;
+  ) => Effect.Effect<
+    Option.Option<Loaded<State>>,
+    CrossTenantAccess | TransientFailure,
+    InTransaction
+  >;
   readonly save: (
     write: Save<Id, State>,
   ) => Effect.Effect<

@@ -20,9 +20,9 @@ Its model of commands, events, rejections and pure `decide` functions follows [A
 | `./Correspondence` | `equivalent`, `narrower`, `close`, `annotate`: correspondences from types and fields to published ontologies, and `classesOf` and `fields` for encodings. |
 | `./FieldRole` | `managed`, `sensitive`, `writeOnce`, `translatable`: field roles every encoding honours, the create and update payloads derived from them, and `create` / `update` / `checkTransition` for handlers. |
 | `./Locale` | `patch`, `resolve`, `stale`, `isStale`: translatable fields in a base locale and per-locale facets with lineage (experimental, ADR-0012). |
-| `./Read` | `make`, `.where`, `evaluate`, `run`: reads of a type's extent, filtered, sorted and windowed by effect-ext's `Query`, with their in-memory implementation and the `Implementation` port a backend fills. |
+| `./Read` | `make`, `.where`, `evaluate`, `narrow`, `run`: reads of a type's extent, filtered, sorted and windowed by effect-ext's `Query`, with their in-memory implementation and the `Implementation` port a backend fills. |
 | `./Relationship` | `one`, `many`: relationship fields holding target ids; `declarationOf`; `rejectOutOfRange`. |
-| `./Tenancy` | `fields`, `CurrentTenant`, `withTenant`: the tenant scope `execute` enforces. |
+| `./Tenancy` | `fields`, `CurrentTenant`, `withTenant`: the tenant scope `execute`, `load` and `Read.run` enforce. |
 | `./Audit` | `fields`, `CurrentActor`, `withActor`: created and updated stamps, set at commit. |
 | `./Archive` | `fields`, the `Archive` and `Restore` commands and their handlers and events, and `isActive`, the default read filter. |
 | `./Stamp` | `stamped`, `apply`: the stamped fields `execute` fills at commit. |
@@ -33,12 +33,12 @@ Its model of commands, events, rejections and pure `decide` functions follows [A
 | `./Outbox` | The outbox port and its `Entry`. |
 | `./Errors` | `AggregateNotFound`, `AggregateAlreadyExists`, `VersionConflict`, `ConstraintViolated`, `TransientFailure`, `DeclarationError`, `InvalidRefinement`, `RelationshipOutOfRange`. |
 | `./Testing` | An in-memory backend for every port, in either transaction mode (`layer`, `layerStaged`), reads over it (`reads`), and the read conformance suite (`readConformance`, `verifyReads`). |
-| `./Errors` | `AggregateNotFound`, `AggregateAlreadyExists`, `VersionConflict`, `ConstraintViolated`, `TransientFailure`, `DeclarationError`, `InvalidRefinement`, `RelationshipOutOfRange`, `CrossTenantAccess`, `InstanceArchived`. |
+| `./Errors` | `AggregateNotFound`, `AggregateAlreadyExists`, `VersionConflict`, `ConstraintViolated`, `TransientFailure`, `DeclarationError`, `InvalidRefinement`, `RelationshipOutOfRange`, `CrossTenantAccess`, `IdempotencyConflict`, `InstanceArchived`. |
 | `./SqlTransaction` | `layer`: `Transaction` over the `SqlClient` in context, one transaction per `atomically` and a SAVEPOINT for a nested one. `fromSqlError` maps a driver failure to `TransientFailure` (retryable) or a defect. |
 | `./SqlRepository` | `layer(aggregate, { table, columns })`: the aggregate's repository on one table, a row per instance with a `version` column as the concurrency token. A taken id, a moved version or a concurrent writer is `VersionConflict`; a named constraint violation is `ConstraintViolated`. Without `columns`, the state is stored as JSON in one `state` column. A save invalidates `keys(aggregate, id)` on the `Reactivity` in context, deferred to the commit. |
 | `./SqlOutbox` | `layer()`: `Outbox` on the `effect_domain_outbox` table, a row per event. `createTable()` creates it for a migration. |
 | `./SqlQueueOutbox` | `layer()`: `Outbox` as a durable work queue on `effect/persistence`'s `PersistedQueue`, enqueued in the command's transaction; `queue()` is the queue a worker `take`s from, at least once. |
-| `./SqlIdempotency` | `make({ storeId, success })`: `once(key, work)` stores a command's result under its idempotency key through `effect/persistence`'s `Persistence`, in the same transaction, and replays it for a retry. |
+| `./SqlIdempotency` | `make({ storeId, success, request })`: `once(key, request, work)` stores a command's result under its idempotency key, scoped to the current tenant and actor, with a digest of the request, through `effect/persistence`'s `Persistence`, in the same transaction, and replays it for a retry of the same request. |
 | `./Testing` | An in-memory backend for every port, in either transaction mode (`layer`, `layerStaged`), reads over it (`reads`), and the read conformance suite (`readConformance`, `verifyReads`). |
 
 The [guide](../../docs/README.md) explains the model and each port's contract.

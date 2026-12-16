@@ -182,9 +182,11 @@ export class RelationshipOutOfRange extends Schema.TaggedError<
 }) {}
 
 /**
- * A command reached an instance of a tenant-scoped type outside the current
- * tenant, or with no tenant in scope (`TENANT-001`). Nothing is decided or
- * saved.
+ * A command, load or read reached an instance of a tenant-scoped type outside
+ * the current tenant, or ran with no tenant in scope (`TENANT-001`). Nothing
+ * is decided, saved or returned. `aggregate` names the aggregate, the read
+ * or the idempotency store; `id` is the instance's encoded id, empty for a
+ * read or store.
  *
  * @category errors
  * @since 0.1.0
@@ -193,6 +195,19 @@ export class CrossTenantAccess extends Schema.TaggedError<
   CrossTenantAccess,
   { readonly brand: unique symbol }
 >()("CrossTenantAccess", { aggregate: Schema.String, id: Schema.String }) {}
+
+/**
+ * A request replayed an idempotency key whose stored result answered a
+ * different request (`IDEM-001`). Nothing runs and nothing is replayed; the
+ * client reuses a key only to retry the same request.
+ *
+ * @category errors
+ * @since 0.2.0
+ */
+export class IdempotencyConflict extends Schema.TaggedError<
+  IdempotencyConflict,
+  { readonly brand: unique symbol }
+>()("IdempotencyConflict", { storeId: Schema.String, key: Schema.String }) {}
 
 /**
  * A command other than `Archive.Archive` or `Archive.Restore` reached an
