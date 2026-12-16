@@ -1,5 +1,15 @@
 # @thomasfosterau/effect-domain
 
+## 0.2.0
+
+### Minor Changes
+
+- [#79](https://github.com/thomasfosterau/effect-domain/pull/79) [`43b18c5`](https://github.com/thomasfosterau/effect-domain/commit/43b18c581f8edb32d6d4fb3217214249f83a0851) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Enforce the tenant scope on loads and reads, and scope idempotency keys (`TENANT-001`, `IDEM-001`).
+
+  - `Repository.load` now fails `CrossTenantAccess` for an instance of a tenant-scoped type in another tenant, or with no `Tenancy.CurrentTenant` in scope; its error channel gains `CrossTenantAccess`. `Testing.repository` and `SqlRepository.layer` do this through the new `Aggregate.scopeLoaded`. **Migration:** a hand-written or adapter repository passes what `load` read through `Aggregate.scopeLoaded(aggregate, id, loaded)`; code that loads tenant-scoped instances runs in `Tenancy.withTenant`.
+  - `Read.run` runs in `Tenancy.CurrentTenant`: rows, and every instance an `Exists` walk reaches through a relationship or inverse, match only when stamped with the current tenant, and a read of a tenant-scoped type with no tenant fails `CrossTenantAccess` (now in its error channel). A read through a type whose extent mixes tenant-scoped and other types sees only the other types' instances. `Read.evaluate` takes the tenant as `options.tenant` (the new `Read.ScopedOptions`) and, without one, shows no tenant-scoped instance. **Migration:** `read.Implementation.run` now receives the query `Read.narrow(read, params, query, tenant)` builds, already holding the read's own filter and the tenant scope, and must run it as given rather than applying `read.filter(params)` itself; `Testing.verifyReads` hands a backend the narrowed query. Run reads of tenant-scoped types inside `Tenancy.withTenant`.
+  - `SqlIdempotency.make` takes a `request` schema, and `once(key, request, work)` stores the result under the current tenant and actor with a SHA-256 digest of the encoded request. A replay of a key with a different request fails the new `IdempotencyConflict`; `requireTenant: true` makes `once` fail `CrossTenantAccess` with no tenant in scope. **Migration:** pass the request schema and the request; results stored by earlier versions are under the unscoped key and are no longer replayed.
+
 ## 0.1.0
 
 ### Minor Changes
