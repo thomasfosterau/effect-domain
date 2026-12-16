@@ -1,7 +1,9 @@
 /**
  * The tenant scope: a tenant-scoped type's instances carry the tenant they
  * were created in, and `Aggregate.execute` rejects a command from any other
- * (`TENANT-001`). Repositories and reads scope by the same tenant.
+ * (`TENANT-001`). A repository's `load` refuses another tenant's instance
+ * (`Aggregate.scopeLoaded`), and `Read.run` confines every row and
+ * relationship walk to the current tenant (`Read.narrow`).
  *
  * @since 0.1.0
  */
@@ -12,8 +14,9 @@ import * as Schema from "effect/Schema";
 import * as Stamp from "./Stamp.ts";
 
 /**
- * The tenant a command runs in. A tenant-scoped instance is stamped with it on
- * create, and every later command on it must run in the same one.
+ * The tenant a command, load or read runs in. A tenant-scoped instance is
+ * stamped with it on create, and every later command, load and read of it
+ * must run in the same one.
  *
  * @category services
  * @since 0.1.0

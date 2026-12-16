@@ -5,7 +5,7 @@
  *
  * @since 0.1.0
  */
-import type { Aggregate, Tagged } from "./Aggregate.ts";
+import { type Aggregate, scopeLoaded, type Tagged } from "./Aggregate.ts";
 import { ConstraintViolated, type TransientFailure, VersionConflict } from "./Errors.ts";
 import type * as Repository from "./Repository.ts";
 import * as Arr from "effect/Array";
@@ -174,7 +174,9 @@ export const keys = <Id>(
  * `aggregate`'s repository on `options.table`, through the `SqlClient` in
  * context.
  *
- * - `load` selects the row by id; no row is absent.
+ * - `load` selects the row by id; no row is absent. A tenant-scoped
+ *   instance outside `Tenancy.CurrentTenant` fails `CrossTenantAccess`
+ *   (`TENANT-001`, `Aggregate.scopeLoaded`).
  * - `save` without an expected version inserts the row at version `0`
  *   (`INSERT … ON CONFLICT (id) DO NOTHING`); with one, it updates the row
  *   only where the version is still the expected one, setting the next. A
@@ -296,13 +298,14 @@ export const layer = <
           yield* sql<Row>`SELECT * FROM ${sql(table)} WHERE ${sql(idColumn)} = ${encode(id)}`.pipe(
             Effect.catch(fromSqlError),
           );
-        return yield* Option.match(Arr.head(rows), {
+        const loaded = yield* Option.match(Arr.head(rows), {
           onNone: () => Effect.succeedNone,
           onSome: (row) =>
             Effect.zipWith(columns.decode(row), versionOf(row), (state, version) =>
               Option.some({ state, version }),
             ),
         });
+        return yield* scopeLoaded(aggregate, id, loaded);
       });
 
       const save = Effect.fn(`${aggregate.name}.save`)(function* ({

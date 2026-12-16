@@ -9,17 +9,20 @@
  */
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
-import type * as Effect from "effect/Effect";
+import * as Effect from "effect/Effect";
+import * as Match from "effect/Match";
 import * as MutableHashMap from "effect/MutableHashMap";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Query from "@thomasfosterau/effect-ext/Query";
-import { DeclarationError, type TransientFailure } from "./Errors.ts";
+import { CrossTenantAccess, DeclarationError, type TransientFailure } from "./Errors.ts";
 import * as FieldRole from "./FieldRole.ts";
 import * as Locale from "./Locale.ts";
 import type * as Relationship from "./Relationship.ts";
+import * as Stamp from "./Stamp.ts";
+import { CurrentTenant } from "./Tenancy.ts";
 import type * as Type from "./Type.ts";
 
 /**
@@ -103,6 +106,19 @@ export type LocaleField<T extends Type.Any> = [Locale.TranslatableKeys<T["fields
  */
 export interface RunOptions {
   readonly locales?: ReadonlyArray<string>;
+}
+
+/**
+ * What an implementation and {@link evaluate} receive beyond
+ * {@link RunOptions}: the tenant the read runs in, which {@link run} takes
+ * from `Tenancy.CurrentTenant` and never from its caller (`TENANT-001`).
+ * Absent, no tenant-scoped instance is visible.
+ *
+ * @category models
+ * @since 0.2.0
+ */
+export interface ScopedOptions extends RunOptions {
+  readonly tenant?: string;
 }
 
 /**
@@ -192,9 +208,10 @@ export interface For<in out Name extends string> {
 
 /**
  * A read implementation: answers the read for one backend. It receives the
- * decoded parameters and the caller's query, narrows the query by the read's
- * own filter for those parameters (`read.filter(params)`), and returns the
- * window of rows; it agrees with {@link evaluate} (`READ-001`).
+ * decoded parameters and the query {@link narrow} built for them, already
+ * holding the read's own filter and the tenant scope, runs that query as
+ * given, and returns the window of rows; it agrees with {@link evaluate}
+ * (`READ-001`). `options.tenant` is the tenant {@link run} ran in.
  *
  * @category models
  * @since 0.1.0
@@ -203,7 +220,7 @@ export interface Implementation<in Params, in out RowType> {
   readonly run: (
     params: Params,
     query: Query.Query<RowType>,
-    options?: RunOptions,
+    options?: ScopedOptions,
   ) => Effect.Effect<ReadonlyArray<RowType>, TransientFailure>;
 }
 
@@ -633,23 +650,183 @@ const resolverOf = (
   };
 };
 
-/** `query` over any record, narrowed by `filter`. */
-const erase = (query: Query.Query<never>, filter: Query.Expr): Query.Query<unknown> => {
-  const own: Query.Expr = query.filter;
-  return {
-    filter: Query.and<unknown>(filter, own),
-    sort: Arr.map(query.sort, (key) => ({ field: key.field, direction: key.direction })),
-    offset: query.offset,
-    limit: query.limit,
-  };
+/** A query over any record type, as far as narrowing it needs. */
+interface Window {
+  readonly filter: Query.Expr;
+  readonly sort: ReadonlyArray<{ readonly field: string; readonly direction: "asc" | "desc" }>;
+  readonly offset: number;
+  readonly limit: Option.Option<number>;
+}
+
+/** `query` over any record, with `filter` in place of its own. */
+const withFilter = (query: Window, filter: Query.Expr): Query.Query<unknown> => ({
+  filter,
+  sort: Arr.map(query.sort, (key) => ({ field: key.field, direction: key.direction })),
+  offset: query.offset,
+  limit: query.limit,
+});
+
+/** Whether `type`'s instances carry a tenant stamp. */
+const isTenantScoped = (type: Type.Any): boolean =>
+  Arr.isReadonlyArrayNonEmpty(Stamp.fieldsOf(type, "tenant"));
+
+/** The filter that matches no record. */
+const nothing: Query.Expr = Query.or();
+
+/**
+ * The records of `type`'s extent visible in `tenant`: all of them when none
+ * is tenant-scoped; on a tenant-scoped type, those stamped with `tenant`
+ * (none without one); on a type whose extent mixes the two, which has no
+ * tenant field to test, only the instances of its types that are not
+ * tenant-scoped.
+ */
+const tenantFilter = (
+  ontology: OntologyView,
+  type: Type.Any,
+  tenant: Option.Option<string>,
+): Query.Expr => {
+  const extent = ontology.extent(type);
+  if (!Arr.some(extent, isTenantScoped)) {
+    return Query.all;
+  }
+  const global = Arr.filter(extent, (member) => !isTenantScoped(member));
+  return Option.match(Arr.head(Stamp.fieldsOf(type, "tenant")), {
+    onNone: () =>
+      Query.fields<{ readonly type: string }>().oneOf(
+        "type",
+        Arr.map(global, (each) => each.name),
+      ),
+    onSome: (tenantField) =>
+      Option.match(tenant, {
+        onNone: () => nothing,
+        onSome: (id): Query.Expr => ({ _tag: "Compare", field: tenantField, op: "eq", value: id }),
+      }),
+  });
+};
+
+/** The type a relationship or inverse of `type` named `name` reaches; `none` for an embedded field. */
+const reachedBy = (ontology: OntologyView, type: Type.Any, name: string): Option.Option<Type.Any> =>
+  Option.orElse(
+    Option.map(
+      Arr.findFirst(ontology.relationships(type), (relationship) => relationship.name === name),
+      (relationship) => relationship.range,
+    ),
+    () =>
+      Option.map(
+        Arr.findFirst(ontology.inverses(type), (inverse) => inverse.name === name),
+        (inverse) => inverse.of.domain,
+      ),
+  );
+
+/** `filter` over records of `type` with every relationship walk confined to `tenant`. */
+const scopeWalks = (
+  ontology: OntologyView,
+  type: Type.Any,
+  filter: Query.Expr,
+  tenant: Option.Option<string>,
+): Query.Expr =>
+  Match.value(filter).pipe(
+    Match.tag("Exists", (node): Query.Expr =>
+      Option.match(reachedBy(ontology, type, node.relationship), {
+        onNone: () => node,
+        onSome: (reached) =>
+          Query.exists(
+            node.relationship,
+            Query.and(
+              tenantFilter(ontology, reached, tenant),
+              scopeWalks(ontology, reached, node.filter, tenant),
+            ),
+          ),
+      }),
+    ),
+    Match.tag("And", (node) =>
+      Query.and(...Arr.map(node.filters, (each) => scopeWalks(ontology, type, each, tenant))),
+    ),
+    Match.tag("Or", (node) =>
+      Query.or(...Arr.map(node.filters, (each) => scopeWalks(ontology, type, each, tenant))),
+    ),
+    Match.tag("Not", (node): Query.Expr => ({
+      _tag: "Not",
+      filter: scopeWalks(ontology, type, node.filter, tenant),
+    })),
+    Match.orElse((node) => node),
+  );
+
+/**
+ * The query a read's implementation runs: `query` narrowed by the read's own
+ * filter for `params` and confined to `tenant` (`TENANT-001`). A tenant-scoped
+ * row matches only when stamped with `tenant`, and so does every instance a
+ * relationship or inverse reaches, so neither a row nor an `Exists` sees
+ * another tenant's instance; without a tenant, no tenant-scoped instance
+ * matches. A type whose extent mixes tenant-scoped and other types has no
+ * tenant field to test, so through it only the other types' instances
+ * match: read a tenant-scoped subtype on its own read.
+ *
+ * @example
+ * ```ts
+ * import { Ontology, Read, Tenancy, Type } from "@thomasfosterau/effect-domain"
+ * import * as Option from "effect/Option"
+ * import * as Query from "@thomasfosterau/effect-ext/Query"
+ * import * as Schema from "effect/Schema"
+ * import { deepStrictEqual } from "node:assert"
+ *
+ * const Invoice = Type.make("Invoice", { fields: { total: Schema.Finite, ...Tenancy.fields } })
+ * const Invoices = Read.make("Invoices", { ontology: Ontology.make([Invoice]), type: Invoice })
+ *
+ * deepStrictEqual(Read.narrow(Invoices, {}, Query.make(), Option.some("acme")).filter, {
+ *   _tag: "Compare",
+ *   field: "tenantId",
+ *   op: "eq",
+ *   value: "acme",
+ * })
+ * ```
+ *
+ * @category evaluation
+ * @since 0.2.0
+ */
+export function narrow(
+  read: Any,
+  params: AnyParams,
+  query: Query.Query<unknown>,
+  tenant: Option.Option<string>,
+): Query.Query<unknown>;
+export function narrow<Rd extends Any>(
+  read: Rd,
+  params: ParamsOf<Rd>,
+  query: Query.Query<RowOf<Rd>>,
+  tenant: Option.Option<string>,
+): Query.Query<RowOf<Rd>>;
+export function narrow(
+  read: Any,
+  params: AnyParams,
+  query: Window,
+  tenant: Option.Option<string>,
+): Query.Query<unknown> {
+  return narrowed(read, params, query, tenant);
+}
+
+const narrowed = (
+  read: Any,
+  params: AnyParams,
+  query: Window,
+  tenant: Option.Option<string>,
+): Query.Query<unknown> => {
+  return withFilter(
+    query,
+    Query.and(
+      tenantFilter(read.ontology, read.type, tenant),
+      scopeWalks(read.ontology, read.type, Query.and(read.filter(params), query.filter), tenant),
+    ),
+  );
 };
 
 /**
  * The in-memory implementation every read has, derived from its declaration:
  * the rows of the instances in the read type's extent, computed fields
- * evaluated, run through `Query.run` with the read's own filter for `params`
- * and the caller's `query`. `Exists` finds related instances among
- * `instances` by id, through a relationship or its inverse. Every other
+ * evaluated, run through `Query.run` with the query {@link narrow} builds
+ * from the read's own filter for `params`, the caller's `query` and
+ * `options.tenant`. `Exists` finds related instances among `instances` by
+ * id, through a relationship or its inverse, in the same tenant. Every other
  * implementation of the read agrees with it (`READ-001`). With
  * `options.locales`, translatable fields are served in each instance's
  * preferred locale before filtering and sorting.
@@ -686,14 +863,14 @@ export function evaluate<Rd extends Any>(
   instances: Iterable<Stored>,
   params: ParamsOf<Rd>,
   query: Query.Query<RowOf<Rd>>,
-  options?: RunOptions,
+  options?: ScopedOptions,
 ): Array<RowOf<Rd>>;
 export function evaluate(
   read: Any,
   instances: Iterable<Stored>,
   params: AnyParams,
   query: Query.Query<never>,
-  options: RunOptions = {},
+  options: ScopedOptions = {},
 ): Array<unknown> {
   const locales = options.locales ?? [];
   const all = Arr.fromIterable(instances);
@@ -702,7 +879,7 @@ export function evaluate(
     Arr.filter(all, (stored) => Arr.contains(extent, stored.instance.type)),
     (stored) => rowOf(read, stored, locales),
   );
-  return Query.run(erase(query, read.filter(params)), rows, {
+  return Query.run(narrowed(read, params, query, Option.fromUndefinedOr(options.tenant)), rows, {
     resolve: resolverOf(read.ontology, all, locales),
   });
 }
@@ -711,7 +888,47 @@ export function evaluate(
  * Answers a read through its implementation in context: the rows of the
  * read's extent that match both its own filter for `params` and `query`,
  * sorted and windowed by `query`, with translatable fields in the locales
- * `options` prefers.
+ * `options` prefers. It runs in `Tenancy.CurrentTenant` (`TENANT-001`): the
+ * implementation receives the query {@link narrow} confines to it, so no row
+ * and no relationship walk reaches another tenant's instance. A read of a
+ * tenant-scoped type with no tenant in scope fails `CrossTenantAccess`
+ * (naming the read) and runs nothing.
+ *
+ * @example
+ * ```ts
+ * import { Aggregate, Decision, Ontology, Read, Tenancy, Transaction, Type } from "@thomasfosterau/effect-domain"
+ * import * as Testing from "@thomasfosterau/effect-domain/Testing"
+ * import * as Query from "@thomasfosterau/effect-ext/Query"
+ * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
+ * import * as Schema from "effect/Schema"
+ * import { deepStrictEqual } from "node:assert"
+ *
+ * const Note = Type.make("Note", { fields: { text: Schema.String, ...Tenancy.fields } })
+ * const ontology = Ontology.make([Note])
+ * class Write extends Schema.TaggedClass<Write>()("Write", { text: Schema.String }) {}
+ * const Notes = Aggregate.forRoot(Note, {
+ *   partition: Aggregate.partition(ontology, { roots: [Note] }),
+ *   id: Schema.String,
+ *   events: [],
+ * }).creates(Write, ({ text }) => Effect.succeed(Decision.accept(Type.of(Note, { text, tenantId: "" }))))
+ * const AllNotes = Read.make("AllNotes", { ontology, type: Note })
+ *
+ * const program = Effect.gen(function* () {
+ *   yield* Transaction.atomically(Aggregate.execute(Notes, "n-1", new Write({ text: "ours" })))
+ *   yield* Transaction.atomically(Aggregate.execute(Notes, "n-2", new Write({ text: "theirs" }))).pipe(
+ *     Tenancy.withTenant("globex"),
+ *   )
+ *   return yield* Read.run(AllNotes, {}, Query.make())
+ * }).pipe(Tenancy.withTenant("acme"))
+ *
+ * const backend = Testing.reads(AllNotes).pipe(
+ *   Layer.provideMerge(Testing.repository(Notes)),
+ *   Layer.provideMerge(Testing.layer),
+ * )
+ * const rows = Effect.runSync(program.pipe(Effect.provide(backend)))
+ * deepStrictEqual(rows.map((row) => row.text), ["ours"])
+ * ```
  *
  * @category running
  * @since 0.1.0
@@ -726,5 +943,24 @@ export const run = <
   params: Schema.Struct.Type<P>,
   query: Query.Query<Row<RowFields<T, C>>>,
   options?: RunOptions,
-): Effect.Effect<ReadonlyArray<Row<RowFields<T, C>>>, TransientFailure, For<Name>> =>
-  read.Implementation.use((implementation) => implementation.run(params, query, options));
+): Effect.Effect<
+  ReadonlyArray<Row<RowFields<T, C>>>,
+  TransientFailure | CrossTenantAccess,
+  For<Name>
+> =>
+  Effect.gen(function* () {
+    const tenant = Option.map(yield* Effect.serviceOption(CurrentTenant), ({ id }) => id);
+    if (Option.isNone(tenant) && isTenantScoped(read.type)) {
+      return yield* new CrossTenantAccess({ aggregate: read.name, id: "" });
+    }
+    const implementation = yield* read.Implementation;
+    const locales: ScopedOptions = Option.match(Option.fromUndefinedOr(options?.locales), {
+      onNone: () => ({}),
+      onSome: (preferred) => ({ locales: preferred }),
+    });
+    const scoped: ScopedOptions = Option.match(tenant, {
+      onNone: () => locales,
+      onSome: (id) => ({ ...locales, tenant: id }),
+    });
+    return yield* implementation.run(params, narrow(read, params, query, tenant), scoped);
+  });

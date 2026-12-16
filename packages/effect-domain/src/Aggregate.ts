@@ -1352,6 +1352,61 @@ export const currentCommit: Effect.Effect<Commit> = Effect.all(
   { concurrency: 1 },
 );
 
+/**
+ * What a repository read for `id`, checked against `Tenancy.CurrentTenant`
+ * (`TENANT-001`): an instance of a tenant-scoped type stamped with another
+ * tenant, or read with no tenant in scope, fails `CrossTenantAccess`, so a
+ * `load` never hands one out. Every `Repository.load` passes what it read
+ * through it; on an aggregate with no stamped concerns it changes nothing.
+ *
+ * @example
+ * ```ts
+ * import { Aggregate, Ontology, Tenancy, Type } from "@thomasfosterau/effect-domain"
+ * import * as Effect from "effect/Effect"
+ * import * as Option from "effect/Option"
+ * import * as Schema from "effect/Schema"
+ * import { strictEqual } from "node:assert"
+ *
+ * const Note = Type.make("Note", { fields: { text: Schema.String, ...Tenancy.fields } })
+ * const Notes = Aggregate.forRoot(Note, {
+ *   partition: Aggregate.partition(Ontology.make([Note]), { roots: [Note] }),
+ *   id: Schema.String,
+ *   events: [],
+ * })
+ * const loaded = Option.some({ state: Type.of(Note, { text: "hi", tenantId: "acme" }), version: 0n })
+ *
+ * const elsewhere = Aggregate.scopeLoaded(Notes, "n-1", loaded).pipe(Tenancy.withTenant("globex"))
+ * strictEqual(Effect.runSync(Effect.flip(elsewhere))._tag, "CrossTenantAccess")
+ * ```
+ *
+ * @category execution
+ * @since 0.2.0
+ */
+export const scopeLoaded = <Id, State>(
+  aggregate: {
+    readonly name: string;
+    readonly id: Schema.Codec<Id, string>;
+    readonly concerns: Option.Option<Concerns<State>>;
+  },
+  id: Id,
+  loaded: Option.Option<Repository.Loaded<State>>,
+): Effect.Effect<Option.Option<Repository.Loaded<State>>, CrossTenantAccess> =>
+  Effect.gen(function* () {
+    const stamped = Option.flatMap(
+      Option.zipWith(aggregate.concerns, loaded, (concerns, { state }) => concerns.tenantOf(state)),
+      (tenant) => tenant,
+    );
+    if (Option.isNone(stamped)) {
+      return loaded;
+    }
+    const current = yield* Effect.serviceOption(CurrentTenant);
+    if (Option.exists(current, ({ id: tenant }) => tenant === stamped.value)) {
+      return loaded;
+    }
+    const encodedId = yield* Schema.encodeEffect(aggregate.id)(id).pipe(Effect.orDie);
+    return yield* new CrossTenantAccess({ aggregate: aggregate.name, id: encodedId });
+  });
+
 const encodeEvents = <Event extends Tagged>(
   schemas: ReadonlyArray<MessageSchema<Event>>,
   events: ReadonlyArray<Event>,
