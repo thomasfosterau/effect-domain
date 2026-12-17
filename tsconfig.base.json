@@ -33,10 +33,25 @@
     "plugins": [
       {
         "name": "@effect/language-service",
-        // The severities below keep every Effect rule visible in the editor,
-        // but a "warning" still fails the patched tsc by default — this flag
-        // is what actually makes warnings non-blocking in the check tasks.
-        "ignoreEffectWarningsInTscExitCode": true,
+        // Every rule below is a "warning", which fails the patched tsc and so
+        // the check tasks: a new finding is fixed, or the rule relaxed here
+        // with its reason.
+        "ignoreEffectWarningsInTscExitCode": false,
+        // The unstable modules the packages are built on, by design:
+        // `@effect/vitest` runs every Effect suite; the `Sql*` ports are
+        // Effect's SQL client, persisted queue, reactivity and digest
+        // (packages/effect-domain/AGENTS.md); the suites use the SQLite and
+        // PostgreSQL drivers; Alchemy Domain's commands are RPCs.
+        "allowedUnstableApis": [
+          "@effect/vitest",
+          "@effect/sql-pg",
+          "@effect/sql-sqlite-node",
+          "effect/crypto/Digest",
+          "effect/persistence",
+          "effect/reactivity",
+          "effect/rpc/Rpc",
+          "effect/sql"
+        ],
         "diagnosticSeverity": {
           "abortControllerInEffect": "warning",
           "asyncFunction": "warning",
@@ -60,8 +75,7 @@
           "processEnv": "warning",
           "processEnvInEffect": "warning",
           "unsafeEffectTypeAssertion": "warning",
-          // `@effect/vitest`, the runner of every Effect suite, is marked unstable.
-          "unstableApiUsage": "suggestion"
+          "unstableApiUsage": "warning"
         }
       }
     ]

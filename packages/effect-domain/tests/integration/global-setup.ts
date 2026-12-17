@@ -21,20 +21,21 @@ const serverFromEnv = () => ({
   password: Redacted.make(env.PGPASSWORD ?? ""),
 });
 
-export default async function setup(): Promise<() => Promise<void>> {
+export default function setup(): Promise<() => Promise<void>> {
   if (env.DATABASE_URL_TEST !== undefined) {
-    return async () => {};
+    return Promise.resolve(() => Promise.resolve());
   }
   const server = serverFromEnv();
   const name = `effect_domain_sql_${process.pid}_${process.hrtime.bigint()}`;
   const runtime = ManagedRuntime.make(PgClient.layer({ ...server, database: "postgres" }));
   const run = (statement: string) =>
-    runtime.runPromise(Effect.flatMap(SqlClient.SqlClient, (sql) => sql.unsafe(statement)));
-  await run(`CREATE DATABASE ${name}`);
+    Effect.flatMap(SqlClient.SqlClient, (sql) => sql.unsafe(statement));
   const credentials = `${encodeURIComponent(server.username)}:${encodeURIComponent(Redacted.value(server.password))}`;
-  env.DATABASE_URL_TEST = `postgres://${credentials}@${server.host}:${server.port}/${name}`;
-  return async () => {
-    await run(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
-    await runtime.dispose();
-  };
+  return runtime.runPromise(run(`CREATE DATABASE ${name}`)).then(() => {
+    env.DATABASE_URL_TEST = `postgres://${credentials}@${server.host}:${server.port}/${name}`;
+    return () =>
+      runtime
+        .runPromise(run(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`))
+        .then(() => runtime.dispose());
+  });
 }
