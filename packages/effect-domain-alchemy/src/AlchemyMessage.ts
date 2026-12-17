@@ -110,18 +110,36 @@ export const event = <M extends Message>(
   return made as unknown as AlchemyEvent.EventClass<TagOf<M>, FieldsOf<M>>;
 };
 
+/** `make(key)`, built once per key. */
+const memoize = <K extends object, V>(make: (key: K) => V): ((key: K) => V) => {
+  const cache = new WeakMap<K, V>();
+  return (key) =>
+    Option.getOrElse(Option.fromUndefinedOr(cache.get(key)), () => {
+      const made = make(key);
+      cache.set(key, made);
+      return made;
+    });
+};
+
+/** Encodes a value with a message's fields alone, built once per message. */
+const encodeFields = memoize((from: Message) =>
+  Schema.encodeUnknownEffect(
+    // SAFETY: the fields are a message's, which needs no services, as `Message` (a `Codec` with none) states.
+    Schema.Struct(from.fields) as unknown as Schema.Codec<unknown, unknown>,
+  ),
+);
+
 /**
  * Re-make `value` as a value of `to`: encode it with the fields `from` and
  * `to` share, then decode the result with `to`. A value that is not one of
  * `from`'s is a defect.
  */
-const transcode =
-  <B>(from: Message, to: Schema.Codec<B, unknown>) =>
-  (value: Tagged): Effect.Effect<B> =>
-    Schema.encodeUnknownEffect(
-      // SAFETY: the fields are a message's, which needs no services, as `Message` (a `Codec` with none) states.
-      Schema.Struct(from.fields) as unknown as Schema.Codec<unknown, unknown>,
-    )(value).pipe(Effect.flatMap(Schema.decodeUnknownEffect(to)), Effect.orDie);
+const transcode = <B>(from: Message, to: Schema.Codec<B, unknown>) => {
+  const encode = encodeFields(from);
+  const decode = Schema.decodeUnknownEffect(to);
+  return (value: Tagged): Effect.Effect<B> =>
+    encode(value).pipe(Effect.flatMap(decode), Effect.orDie);
+};
 
 /**
  * Convert a value of `schema`, such as an event a handler decided, to a value
