@@ -1,0 +1,21 @@
+# The workspace and the PostgreSQL server the integration suite runs on, as in CI.
+services:
+  workspace:
+    # Tag = the catalog's `vite-plus` pin; moved by hand with it.
+    image: ghcr.io/voidzero-dev/vite-plus:1.8.0
+    volumes:
+      - ..:/workspaces/effect-domain:cached
+    command: sleep infinity
+    depends_on:
+      postgres:
+        condition: service_healthy
+  postgres:
+    # The same minor as the CI service in .github/workflows/ci.yml.
+    image: postgres:17.12
+    environment:
+      POSTGRES_PASSWORD: postgres
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10

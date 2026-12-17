@@ -24,7 +24,8 @@ A pnpm workspace: the kernel (`packages/effect-domain`), its adapter packages as
 | `vp run -r docgen` | Type-checks and runs every JSDoc `@example`; output under each package's gitignored `docs/`. |
 | `vp run fallow:audit` | Fallow's change-set audit, after `test:coverage` writes the map it reads. |
 | `vp run -r test:integration` | The PostgreSQL suites (the kernel's SQL backend's): set the `PG*` variables for a local server, which gets a fresh database per run, or `DATABASE_URL_TEST`. |
-| `vp run ci` | Everything CI runs, in order, stopping at the first failure (needs the PostgreSQL above). |
+| `vp run ci` | Everything CI runs, in order, stopping at the first failure (needs the PostgreSQL above; the dev container provides one). |
+| `vp run release:dry-run` | Builds and lists what the Release workflow would publish, without publishing. |
 
 [Fallow](https://docs.fallow.tools) checks dead code, duplication, complexity and the package boundaries (`.fallowrc.json`, `fallow-rules.json`). `vp run fallow:audit` (which runs `test:coverage` first, for the CRAP scores) audits your change against `origin/trunk`; the pre-commit hook runs it and blocks on a failing verdict. Its findings are guidance, not dogma, and CI doesn't run it.
 
@@ -49,13 +50,13 @@ Dependabot ([dependabot.yml](../.github/dependabot.yml)) opens `@thomasfosterau/
 
 Every external version lives in the `pnpm-workspace.yaml` catalog (`catalogMode: strict`); after editing it, run `vp install` and commit `pnpm-lock.yaml`. Dependabot groups the sets that must move together. By hand, on the matching PR:
 
-- The `vite` override in `pnpm-workspace.yaml` and the devcontainer image tag (both equal to `vite-plus`), and the npm aliases `typescript` and `@typescript/native`.
+- The `vite` override in `pnpm-workspace.yaml` and the dev container's workspace image tag in `.devcontainer/compose.yaml` (both equal to `vite-plus`), and the npm aliases `typescript` and `@typescript/native`.
 - An `@effect/tsgo` whose `components` table covers the new oxlint, tsrs and `@typescript/native`; `@vitest/coverage-istanbul` equal to vite-plus's `vitest`.
 - `@effect/vitest` moves with `effect`.
 - `catalogs.peers`. The published `effect` peer is `^4.0.0` unless a dependency needs more; name the reason in the catalog comment.
 
 ## Changesets
 
-Every change to a published package's behaviour, or to a doc comment that reaches its `.d.ts`, needs a changeset (`pnpm changeset`) naming each package it changes. Docs-, CI- and tooling-only changes need none, and private packages take none. Never version or publish by hand: the Release workflow opens the `chore: version packages` PR and the owner merges it ([PUBLISHING.md](PUBLISHING.md)).
+Every change to a published package's behaviour, or to a doc comment that reaches its `.d.ts`, needs a changeset (`vp exec changeset`) naming each package it changes. Docs-, CI- and tooling-only changes need none, and private packages take none. Never version or publish by hand: the Release workflow opens the `chore: version packages` PR and the owner merges it ([PUBLISHING.md](PUBLISHING.md)).
 
 All packages version together: `.changeset/config.json` puts every `@thomasfosterau/*` package in one `fixed` group, so each release gives them all the same version. A package marked `private` is left out until it is made public, then joins at the group's version.
