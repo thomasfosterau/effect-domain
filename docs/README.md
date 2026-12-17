@@ -9,7 +9,7 @@ How the kernel models a domain, what each port promises, and how the adapters fi
 3. **The kernel is backend-free.** It imports only `effect` and effect-ext's `Query` and `Langtag` ([ADR-0010](adr/0010-adapters-live-in-their-library-repositories.md)), so `decide` runs in the browser against a client replica and again on the server against the database.
 4. **JSON:API is a transfer layer.** Resources stay hand-written; an adapter maps them to commands and an aggregate's state back to a resource.
 5. **A library's core never depends on the kernel.** Each adapter is a package in the repository of the library it adapts, and only that package depends on effect-domain ([ADR-0010](adr/0010-adapters-live-in-their-library-repositories.md)). A command is one more way to write a legation mutation.
-6. **Versioned, hierarchical models are first-class.** `VersionTree.define` declares a tree of levels whose every change appends a version; an adapter stores it (effect-drizzle-ext's version chains, effect-orm's `effect-orm-domain`), and an aggregate can live on one, with the chain's head version as its concurrency token.
+6. **Versioned, hierarchical models are first-class.** `VersionTree.define` declares a tree of levels whose every change appends a version (`VersionTree.fromOntology` derives it from an ontology, so the hierarchy is stated once); an adapter stores it (effect-drizzle-ext's version chains, effect-orm's `effect-orm-domain`), and an aggregate can live on one, with the chain's head version as its concurrency token.
 
 ## Types and the ontology
 
