@@ -10,7 +10,7 @@ import {
   SqlTransaction,
   Transaction,
 } from "@thomasfosterau/effect-domain";
-import { ConstraintViolated } from "@thomasfosterau/effect-domain/Errors";
+import { ConstraintViolated, StoredStateInvalid } from "@thomasfosterau/effect-domain/Errors";
 import { InTransaction } from "@thomasfosterau/effect-domain/Transaction";
 import type * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
@@ -28,6 +28,7 @@ import {
   Negative,
   Note,
   Open,
+  Retag,
   Write,
 } from "./fixtures/SqlCounter.ts";
 
@@ -138,6 +139,50 @@ export const suite = (driver: Driver) => {
           Note.Repository.use((repo) => repo.load("n-1")),
         );
         expect(loaded).toEqual(Option.some({ state: { tags: ["a"], at: 12n }, version: 0n }));
+      }),
+    ),
+  );
+
+  /** A note row written as the application's older code did, its state as JSON text. */
+  const storeNote = (id: string, state: Schema.Json) =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const text = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Json))(state);
+      yield* sql`INSERT INTO notes (id, version, state) VALUES (${id}, ${0}, ${text})`;
+    });
+  const loadNote = (id: string) =>
+    Transaction.atomically(Note.Repository.use((repo) => repo.load(id)));
+
+  it.effect("upgrades an older stored shape on load, and saves the current shape", () =>
+    provide(
+      Effect.gen(function* () {
+        yield* storeNote("n-1", { tags: ["old"] });
+        expect(yield* loadNote("n-1")).toEqual(
+          Option.some({ state: { tags: ["old"], at: 0n }, version: 0n }),
+        );
+        yield* Transaction.atomically(Aggregate.execute(Note, "n-1", new Retag({ tags: ["new"] })));
+        const sql = yield* SqlClient.SqlClient;
+        const [row] = yield* sql<{ readonly state: unknown }>`SELECT state FROM notes`;
+        const stored = yield* Schema.decodeUnknownEffect(
+          Schema.Union([Schema.fromJsonString(Schema.Unknown), Schema.Unknown]),
+        )(row?.state);
+        expect(stored).toEqual({ tags: ["new"], at: "0" });
+      }),
+    ),
+  );
+
+  it.effect("fails StoredStateInvalid for a stored row that no longer decodes", () =>
+    provide(
+      Effect.gen(function* () {
+        yield* storeNote("n-2", { tags: 3 });
+        const failure = yield* Effect.flip(loadNote("n-2"));
+        expect(failure).toBeInstanceOf(StoredStateInvalid);
+        expect(failure).toMatchObject({ aggregate: "Note", id: "n-2" });
+        expect(
+          yield* errorTag(
+            Transaction.atomically(Aggregate.execute(Note, "n-2", new Retag({ tags: ["new"] }))),
+          ),
+        ).toEqual(Option.some("StoredStateInvalid"));
       }),
     ),
   );

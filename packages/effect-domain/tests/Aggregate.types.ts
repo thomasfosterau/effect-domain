@@ -7,6 +7,7 @@ import type {
   AggregateNotFound,
   CrossTenantAccess,
   InstanceArchived,
+  StoredStateInvalid,
   TransientFailure,
   VersionConflict,
 } from "@thomasfosterau/effect-domain/Errors";
@@ -39,6 +40,7 @@ expectTypeOf<Effect.Error<typeof executed>>().toEqualTypeOf<
   | CrossTenantAccess
   | InstanceArchived
   | VersionConflict
+  | StoredStateInvalid
   | TransientFailure
 >();
 

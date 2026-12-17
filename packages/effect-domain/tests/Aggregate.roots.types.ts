@@ -8,6 +8,7 @@ import type {
   CrossTenantAccess,
   InstanceArchived,
   InvalidRefinement,
+  StoredStateInvalid,
   TransientFailure,
   VersionConflict,
 } from "@thomasfosterau/effect-domain/Errors";
@@ -57,6 +58,7 @@ expectTypeOf<Effect.Error<typeof executed>>().toEqualTypeOf<
   | CrossTenantAccess
   | InstanceArchived
   | VersionConflict
+  | StoredStateInvalid
   | TransientFailure
 >();
 expectTypeOf<Repository.For<"Work">>().toExtend<Effect.Services<typeof executed>>();
@@ -64,3 +66,6 @@ expectTypeOf<Repository.For<"Work">>().toExtend<Effect.Services<typeof executed>
 // A type outside the aggregate cannot declare its commands.
 // @ts-expect-error Seminar belongs to the Event aggregate.
 export const outside = () => Works.on(Seminar);
+
+// An upgrade schema for a rooted aggregate decodes to the same instances.
+expectTypeOf(Works.stored.Type).toEqualTypeOf<typeof Works.state.Type>();

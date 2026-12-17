@@ -5,6 +5,7 @@
 import { Aggregate, Decision } from "@thomasfosterau/effect-domain";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as SchemaTransformation from "effect/SchemaTransformation";
 
 class Opened extends Schema.TaggedClass<Opened, { readonly brand: unique symbol }>()("Opened", {
   title: Schema.String,
@@ -57,11 +58,33 @@ export class Write extends Schema.TaggedClass<Write, { readonly brand: unique sy
   at: Schema.BigInt,
 }) {}
 
-/** A state with a bigint, which only the JSON codec can store as JSON. */
+export class Retag extends Schema.TaggedClass<Retag, { readonly brand: unique symbol }>()("Retag", {
+  tags: Schema.Array(Schema.String),
+}) {}
+
+const NoteState = Schema.Struct({ tags: Schema.Array(Schema.String), at: Schema.BigInt });
+
+/** A note stored before `at` was added, upgraded on load with `at` of `0n`. */
+const NoteV1 = Schema.Struct({ tags: Schema.Array(Schema.String) }).pipe(
+  Schema.decodeTo(
+    NoteState,
+    SchemaTransformation.transform({
+      decode: ({ tags }) => ({ tags, at: 0n }),
+      encode: ({ tags }) => ({ tags }),
+    }),
+  ),
+);
+
+/** A state with a bigint, which only the JSON codec can store as JSON, and an upgrade from v1. */
 export const Note = Aggregate.make("Note", {
   id: Schema.String,
-  state: Schema.Struct({ tags: Schema.Array(Schema.String), at: Schema.BigInt }),
+  state: NoteState,
+  stored: Schema.Union([NoteState, NoteV1]),
   events: [Written],
-}).creates(Write, ({ tags, at }) =>
-  Effect.succeed(Decision.accept({ tags, at }, [new Written({ tags })])),
-);
+})
+  .creates(Write, ({ tags, at }) =>
+    Effect.succeed(Decision.accept({ tags, at }, [new Written({ tags })])),
+  )
+  .handles(Retag, (state, { tags }) =>
+    Effect.succeed(Decision.accept({ ...state, tags }, [new Written({ tags })])),
+  );

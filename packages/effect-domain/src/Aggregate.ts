@@ -28,6 +28,7 @@ import {
   CrossTenantAccess,
   DeclarationError,
   InstanceArchived,
+  type StoredStateInvalid,
   type TransientFailure,
   type VersionConflict,
 } from "./Errors.ts";
@@ -162,6 +163,12 @@ export interface Aggregate<
   readonly name: Name;
   readonly id: Schema.Codec<Id, string>;
   readonly state: Schema.Codec<State, unknown>;
+  /**
+   * How a repository decodes a stored instance: `state`, unless the
+   * aggregate declared an upgrade from older stored shapes (see
+   * {@link make}). Repositories write with `state` and read with this.
+   */
+  readonly stored: Schema.Codec<State, unknown>;
   readonly events: ReadonlyArray<MessageSchema<Event>>;
   readonly commands: ReadonlyArray<Schema.Top>;
   /**
@@ -339,7 +346,7 @@ const build = <
 >(
   definition: Pick<
     Aggregate<Name, Id, State, Event, Command, Rejection>,
-    "name" | "id" | "state" | "events" | "Repository" | "instanceType" | "concerns"
+    "name" | "id" | "state" | "stored" | "events" | "Repository" | "instanceType" | "concerns"
   >,
   commands: ReadonlyArray<Schema.Top>,
   handlers: ReadonlyArray<Handler<Id, State, Event, Rejection>>,
@@ -385,6 +392,13 @@ const build = <
  * lists every event any handler may emit, so the kernel can encode them for
  * the outbox.
  *
+ * `stored`, when given, is how a repository decodes a stored instance in
+ * place of `state`: a union of the current state and older stored shapes
+ * transformed into it (`Schema.decodeTo`), so instances saved before a
+ * breaking change to `state` load upgraded. Writes always use `state`, so an
+ * instance is stored in the current shape at its next accepted change. A
+ * stored instance that `stored` can't decode fails `StoredStateInvalid` on load.
+ *
  * @example
  * ```ts
  * import { Aggregate, Decision } from "@thomasfosterau/effect-domain"
@@ -403,6 +417,38 @@ const build = <
  * )
  * ```
  *
+ * @example
+ * ```ts
+ * // Upgrading instances stored before `priority` was added.
+ * import { Aggregate } from "@thomasfosterau/effect-domain"
+ * import * as Schema from "effect/Schema"
+ * import * as SchemaTransformation from "effect/SchemaTransformation"
+ * import { deepStrictEqual } from "node:assert"
+ *
+ * const Task = Schema.Struct({ title: Schema.String, priority: Schema.Number })
+ * const TaskV1 = Schema.Struct({ title: Schema.String }).pipe(
+ *   Schema.decodeTo(
+ *     Task,
+ *     SchemaTransformation.transform({
+ *       decode: ({ title }) => ({ title, priority: 0 }),
+ *       encode: ({ title }) => ({ title }),
+ *     }),
+ *   ),
+ * )
+ *
+ * const Tasks = Aggregate.make("Tasks", {
+ *   id: Schema.String,
+ *   state: Task,
+ *   stored: Schema.Union([Task, TaskV1]),
+ *   events: [],
+ * })
+ *
+ * deepStrictEqual(Schema.decodeUnknownSync(Tasks.stored)({ title: "Ship" }), {
+ *   title: "Ship",
+ *   priority: 0,
+ * })
+ * ```
+ *
  * @category constructors
  * @since 0.1.0
  */
@@ -416,6 +462,8 @@ export const make = <
   options: {
     readonly id: Schema.Codec<Id, string>;
     readonly state: Schema.Codec<State, unknown>;
+    /** How a stored instance decodes, upgrading older shapes. Default `state`. */
+    readonly stored?: Schema.Codec<State, unknown>;
     readonly events: Events;
   },
 ): Aggregate<Name, Id, State, Events[number]["Type"], never, never> =>
@@ -424,6 +472,7 @@ export const make = <
       name,
       id: options.id,
       state: options.state,
+      stored: options.stored ?? options.state,
       events: options.events,
       Repository: repositoryKey<Name, Id, State>(name),
       instanceType: Option.none(),
@@ -754,6 +803,7 @@ const buildRooted = <
     | "name"
     | "id"
     | "state"
+    | "stored"
     | "events"
     | "Repository"
     | "instanceType"
@@ -884,6 +934,8 @@ export function forRoot<
   options: {
     readonly partition: Partition<Types, Roots, Assign>;
     readonly id: Schema.Codec<Id, string>;
+    /** How a stored instance decodes, upgrading older shapes (see {@link make}). Default the state. */
+    readonly stored?: Schema.Codec<Type.Instance<MembersOf<Types, Root, Assign>>, unknown>;
     readonly events: Events;
   },
 ): Rooted<
@@ -899,6 +951,7 @@ export function forRoot(
   options: {
     readonly partition: Partition<Type.Any, Type.Any, unknown>;
     readonly id: Schema.Codec<unknown, string>;
+    readonly stored?: Schema.Codec<Type.Instance<Type.Any>, unknown>;
     readonly events: ReadonlyArray<MessageSchema<Tagged>>;
   },
 ): Rooted<Type.Any, Type.Any, unknown, Tagged, Tagged, unknown> {
@@ -917,11 +970,13 @@ export function forRoot(
       Arr.findFirst(divided.ontology.types, (type) => type.name === instance.type),
       () => root,
     );
+  const state = divided.instance(root);
   return buildRooted(
     {
       name: root.name,
       id,
-      state: divided.instance(root),
+      state,
+      stored: options.stored ?? state,
       events: Arr.dedupe([...options.events, ...Arr.flatMap(traits, (trait) => trait.events)]),
       Repository: repositoryKey(root.name),
       instanceType: Option.some(typeOf),
@@ -1235,7 +1290,8 @@ export const decide = <
  * fails the effect, and the enclosing `Transaction.atomically` rolls back
  * everything in it. A save that breaks a constraint fails with the rejection
  * declared for it by {@link Aggregate.onConstraint} (`AGG-003`), and dies
- * when none is.
+ * when none is. A stored instance that no longer decodes fails
+ * `StoredStateInvalid` before the handler runs.
  *
  * @example
  * ```ts
@@ -1285,6 +1341,7 @@ export const execute = <
   | CrossTenantAccess
   | InstanceArchived
   | VersionConflict
+  | StoredStateInvalid
   | TransientFailure,
   Repository.For<Name> | Outbox | InTransaction
 > =>

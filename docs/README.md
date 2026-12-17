@@ -153,11 +153,20 @@ The kernel and `./Testing` import only `effect` and effect-ext's `Query` and `La
 | Port | Contract |
 | --- | --- |
 | `Transaction` | `atomically(work)` commits all of `work`'s writes or none; nesting is a savepoint; two writers saving one instance at the same expected version cannot both commit. Backend failures are `TransientFailure`. A backend that cannot honour this does not qualify. |
-| `Repository` (one per aggregate, `aggregate.Repository`) | `load(id)` returns the state and version, or `none`, passing them through `Aggregate.scopeLoaded`, so an instance of a tenant-scoped type in another tenant (or with none in scope) fails `CrossTenantAccess` (`TENANT-001`). `save({ id, expected, state })` writes the next version (`0n` for a new instance), failing `VersionConflict` when the stored version is not `expected`, and `ConstraintViolated { constraint, table, detail }` when the state breaks another constraint the backend enforces. Both require `InTransaction` (`TX-002`). |
+| `Repository` (one per aggregate, `aggregate.Repository`) | `load(id)` returns the state and version, or `none`, passing them through `Aggregate.scopeLoaded`, so an instance of a tenant-scoped type in another tenant (or with none in scope) fails `CrossTenantAccess` (`TENANT-001`). It decodes what it read with `aggregate.stored` and fails `StoredStateInvalid { aggregate, id, message, cause }` when that fails, never a defect. `save({ id, expected, state })` writes the next version (`0n` for a new instance), failing `VersionConflict` when the stored version is not `expected`, and `ConstraintViolated { constraint, table, detail }` when the state breaks another constraint the backend enforces. Both require `InTransaction` (`TX-002`). |
 | `Read.Implementation` (one per read, `read.Implementation`) | `run(params, query, options)` returns the rows of the read's extent that match `query`, sorted and windowed by it, as `Read.evaluate` does. `Read.run` hands it the query `Read.narrow` builds, which already holds the read's own filter for `params` and the tenant scope (`options.tenant`), so it runs that query as given; backend failures are `TransientFailure`. It needs no transaction. `Testing.verifyReads` is its conformance suite. |
 | `Outbox` | `record(entry)` stores one command's encoded events in the open transaction. A drain publishes entries in version order per stream; consumers dedupe on `(aggregate, id, version, index)`. |
 
-`@thomasfosterau/effect-domain/Testing` fills all three in memory: `Testing.layer` provides `Transaction` and `Outbox` (`Testing.layerStaged` in the staged-batch mode), `Testing.repository(aggregate, { given, unique })` provides a repository (`unique` names the state fields each simulated unique constraint covers), and `Testing.recorded` reads the outbox.
+`@thomasfosterau/effect-domain/Testing` fills all three in memory: `Testing.layer` provides `Transaction` and `Outbox` (`Testing.layerStaged` in the staged-batch mode), `Testing.repository(aggregate, { given, givenStored, unique })` provides a repository (`givenStored` seeds instances in their stored JSON form, `unique` names the state fields each simulated unique constraint covers), and `Testing.recorded` reads the outbox. Like a database, the in-memory repository holds each state encoded as JSON and decodes it on load, so a state that doesn't round-trip fails there too.
+
+### Evolving a state schema
+
+Stored instances outlive the code that wrote them, and a repository decodes each one with the aggregate's current schema. Changes every stored instance still satisfies are safe in place: a new optional field, a widened type, a new member of a union. Anything else (a new required field, a narrowed type or literal, a renamed or removed key) needs one of:
+
+- **An upgrade.** Give `Aggregate.make` (or `forRoot`) a `stored` schema: a union of the current state and each older shape transformed into it with `Schema.decodeTo`. Old instances load upgraded, and the next accepted change writes them in the current shape. A repository with its own column codec (`SqlRepository`'s `columns`) takes the same union in that codec instead.
+- **A data migration** that rewrites the stored instances before the new code reads them.
+
+An instance that neither decodes fails `StoredStateInvalid`, naming the aggregate, the id and the schema issue, rather than a defect.
 
 ### Staged batches
 

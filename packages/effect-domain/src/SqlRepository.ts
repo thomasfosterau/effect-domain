@@ -6,7 +6,12 @@
  * @since 0.1.0
  */
 import { type Aggregate, scopeLoaded, type Tagged } from "./Aggregate.ts";
-import { ConstraintViolated, type TransientFailure, VersionConflict } from "./Errors.ts";
+import {
+  ConstraintViolated,
+  StoredStateInvalid,
+  type TransientFailure,
+  VersionConflict,
+} from "./Errors.ts";
 import type * as Repository from "./Repository.ts";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -63,7 +68,10 @@ export interface Options<State> {
   /**
    * The state's columns: encodes a state to the columns to write and decodes
    * the row the driver returns (its id and version columns too) back. Without
-   * it, the state is stored as JSON in one `state` column (text or `jsonb`).
+   * it, the state is stored as JSON in one `state` column (text or `jsonb`),
+   * written with the aggregate's `state` and read with its `stored`. A codec
+   * given here does both, so to upgrade older rows make its decoding side a
+   * union of the current columns and the older ones transformed into them.
    */
   readonly columns?: Schema.Codec<State, Row>;
 }
@@ -117,27 +125,33 @@ const VersionColumn = Schema.Union([
   ),
 ]);
 
-/** How a state becomes the columns to write, and a driver's row a state and version. */
+/** How a state becomes the columns to write, and a driver's row a state. */
 interface Columns<State> {
   readonly encode: (state: State) => Effect.Effect<Row>;
-  readonly decode: (row: Row) => Effect.Effect<State>;
+  readonly decode: (row: Row) => Effect.Effect<State, Schema.SchemaError>;
 }
 
 const schemaColumns = <State>(codec: Schema.Codec<State, Row>): Columns<State> => ({
   encode: (state) => Effect.orDie(Schema.encodeEffect(codec)(state)),
-  decode: (row) => Effect.orDie(Schema.decodeUnknownEffect(codec)(row)),
+  decode: (row) => Schema.decodeUnknownEffect(codec)(row),
 });
 
-/** The default columns: the whole state as JSON in `state`, a string (text) or a value (`jsonb`). */
-const jsonColumns = <State>(schema: Schema.Codec<State, unknown>): Columns<State> => {
-  const json = Schema.toCodecJson(schema);
-  const fromString = Schema.fromJsonString(json);
-  const row = Schema.Struct({ state: Schema.Union([fromString, json]) });
+/**
+ * The default columns: the whole state as JSON in `state`, a string (text) or
+ * a value (`jsonb`), written with `state` and read with `stored`.
+ */
+const jsonColumns = <State>(
+  state: Schema.Codec<State, unknown>,
+  stored: Schema.Codec<State, unknown>,
+): Columns<State> => {
+  const toText = Schema.fromJsonString(Schema.toCodecJson(state));
+  const json = Schema.toCodecJson(stored);
+  const row = Schema.Struct({ state: Schema.Union([Schema.fromJsonString(json), json]) });
   return {
     encode: (value) =>
-      Effect.map(Effect.orDie(Schema.encodeEffect(fromString)(value)), (text) => ({ state: text })),
+      Effect.map(Effect.orDie(Schema.encodeEffect(toText)(value)), (text) => ({ state: text })),
     decode: (driverRow) =>
-      Effect.map(Effect.orDie(Schema.decodeUnknownEffect(row)(driverRow)), ({ state }) => state),
+      Effect.map(Schema.decodeUnknownEffect(row)(driverRow), ({ state: decoded }) => decoded),
   };
 };
 
@@ -174,9 +188,12 @@ export const keys = <Id>(
  * `aggregate`'s repository on `options.table`, through the `SqlClient` in
  * context.
  *
- * - `load` selects the row by id; no row is absent. A tenant-scoped
- *   instance outside `Tenancy.CurrentTenant` fails `CrossTenantAccess`
- *   (`TENANT-001`, `Aggregate.scopeLoaded`).
+ * - `load` selects the row by id; no row is absent. A row that doesn't
+ *   decode (with `options.columns`, or as JSON with the aggregate's
+ *   `stored` schema), or whose version isn't an integer, fails
+ *   `StoredStateInvalid`. A tenant-scoped instance outside
+ *   `Tenancy.CurrentTenant` fails `CrossTenantAccess` (`TENANT-001`,
+ *   `Aggregate.scopeLoaded`).
  * - `save` without an expected version inserts the row at version `0`
  *   (`INSERT … ON CONFLICT (id) DO NOTHING`); with one, it updates the row
  *   only where the version is still the expected one, setting the next. A
@@ -209,7 +226,6 @@ export const keys = <Id>(
  * import * as Effect from "effect/Effect";
  * import * as Layer from "effect/Layer";
  * import * as Schema from "effect/Schema";
-import * as SchemaTransformation from "effect/SchemaTransformation";
  * import * as SqlClient from "effect/sql/SqlClient";
  *
  * class Opened extends Schema.TaggedClass<Opened>()("Opened", { title: Schema.String }) {}
@@ -260,11 +276,20 @@ export const layer = <
   const idColumn = options.idColumn ?? "id";
   const versionColumn = options.versionColumn ?? "version";
   const columns =
-    options.columns === undefined ? jsonColumns(aggregate.state) : schemaColumns(options.columns);
+    options.columns === undefined
+      ? jsonColumns(aggregate.state, aggregate.stored)
+      : schemaColumns(options.columns);
   const encode = Schema.encodeSync(aggregate.id);
   const port = `${aggregate.name} repository`;
-  const versionOf = (row: Row): Effect.Effect<Repository.Version> =>
-    Effect.orDie(Schema.decodeUnknownEffect(VersionColumn)(row[versionColumn]));
+  const versionOf = (row: Row): Effect.Effect<Repository.Version, Schema.SchemaError> =>
+    Schema.decodeUnknownEffect(VersionColumn)(row[versionColumn]);
+  const invalid = (id: Id) => (error: Schema.SchemaError) =>
+    new StoredStateInvalid({
+      aggregate: aggregate.name,
+      id: encode(id),
+      message: error.message,
+      cause: error,
+    });
   const conflict = (id: Id) => new VersionConflict({ aggregate: aggregate.name, id: encode(id) });
 
   /** A write's driver failure: a named constraint violation, or whatever `fromSqlError` makes of it. */
@@ -303,7 +328,7 @@ export const layer = <
           onSome: (row) =>
             Effect.zipWith(columns.decode(row), versionOf(row), (state, version) =>
               Option.some({ state, version }),
-            ),
+            ).pipe(Effect.mapError(invalid(id))),
         });
         return yield* scopeLoaded(aggregate, id, loaded);
       });
@@ -334,7 +359,7 @@ export const layer = <
         );
         const saved = yield* Option.match(Arr.head(rows), {
           onNone: () => Effect.fail(conflict(id)),
-          onSome: (row) => versionOf(row),
+          onSome: (row) => Effect.orDie(versionOf(row)),
         });
         const reactivity = yield* Effect.serviceOption(Reactivity);
         if (Option.isSome(reactivity)) {
