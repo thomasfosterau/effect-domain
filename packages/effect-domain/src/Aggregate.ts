@@ -1464,11 +1464,24 @@ export const scopeLoaded = <Id, State>(
     return yield* new CrossTenantAccess({ aggregate: aggregate.name, id: encodedId });
   });
 
+/** Each aggregate's event codec, built once per `events` list rather than per command. */
+const eventEncoders = new WeakMap<
+  ReadonlyArray<MessageSchema<Tagged>>,
+  (event: Tagged) => Effect.Effect<unknown, Schema.SchemaError>
+>();
+
+const encoderFor = (schemas: ReadonlyArray<MessageSchema<Tagged>>) =>
+  Option.getOrElse(Option.fromUndefinedOr(eventEncoders.get(schemas)), () => {
+    const encode = Schema.encodeEffect(Schema.toCodecJson(Schema.Union(schemas)));
+    eventEncoders.set(schemas, encode);
+    return encode;
+  });
+
 const encodeEvents = <Event extends Tagged>(
   schemas: ReadonlyArray<MessageSchema<Event>>,
   events: ReadonlyArray<Event>,
 ): Effect.Effect<ReadonlyArray<OutboxEvent>> => {
-  const encode = Schema.encodeEffect(Schema.toCodecJson(Schema.Union(schemas)));
+  const encode = encoderFor(schemas);
   return Effect.forEach(
     events,
     (event) =>
