@@ -31,6 +31,7 @@ import type {
   RelationshipOutOfRange,
   CrossTenantAccess,
   InstanceArchived,
+  StoredStateInvalid,
 } from "@thomasfosterau/effect-domain/Errors";
 import * as Testing from "@thomasfosterau/effect-domain/Testing";
 
@@ -68,6 +69,7 @@ expectTypeOf<Effect.Error<typeof program>>().toEqualTypeOf<
   | CrossTenantAccess
   | InstanceArchived
   | VersionConflict
+  | StoredStateInvalid
   | TransientFailure
 >();
 expectTypeOf<Effect.Success<typeof program>["state"]>().toEqualTypeOf<{

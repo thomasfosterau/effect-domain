@@ -21,7 +21,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { type Aggregate, scopeLoaded, type Tagged } from "./Aggregate.ts";
-import { ConstraintViolated, VersionConflict } from "./Errors.ts";
+import { ConstraintViolated, StoredStateInvalid, VersionConflict } from "./Errors.ts";
 import * as FieldRole from "./FieldRole.ts";
 import * as Locale from "./Locale.ts";
 import * as Ontology from "./Ontology.ts";
@@ -42,6 +42,12 @@ const snapshotOf = <A>(ref: Ref.Ref<A>): Participant =>
 
 /** The instance type of what a repository stores under an encoded id, if it stores an instance. */
 type Lookup = (key: string) => Effect.Effect<Option.Option<string>>;
+
+/** An instance as {@link repository} holds it: encoded as JSON, as a database would. */
+interface StoredRow {
+  readonly encoded: Schema.Json;
+  readonly version: Repository.Version;
+}
 
 /** A write to the in-memory backend: it checks its guard against the current rows, then applies. */
 type MemoryWrite = Effect.Effect<void, VersionConflict | ConstraintViolated>;
@@ -211,6 +217,12 @@ export interface RepositoryOptions<Id, State> {
   /** Instances already present, each at version `0n`. */
   readonly given?: Iterable<readonly [Id, State]>;
   /**
+   * Instances already present in their stored form, as JSON values, each at
+   * version `0n`: an older shape the aggregate's `stored` schema upgrades, or
+   * one it no longer decodes, which `load` fails `StoredStateInvalid` for.
+   */
+  readonly givenStored?: Iterable<readonly [Id, Schema.Json]>;
+  /**
    * Unique constraints to simulate, by constraint name: the state fields each
    * covers. A save whose values for those fields equal another instance's
    * fails `ConstraintViolated`, as a database's unique index would.
@@ -230,7 +242,40 @@ export interface RepositoryOptions<Id, State> {
  * An in-memory repository for `aggregate`, keyed by the encoded id. It
  * honours the `Repository` contract: `VersionConflict` for a moved version,
  * `ConstraintViolated` for a simulated unique constraint, and
- * `CrossTenantAccess` for a load outside the instance's tenant.
+ * `CrossTenantAccess` for a load outside the instance's tenant. Like a
+ * database, it holds each instance encoded as JSON with the aggregate's
+ * `state` and decodes it with its `stored` schema on load, failing
+ * `StoredStateInvalid` when it doesn't decode; a state that doesn't encode
+ * to JSON is a defect on save.
+ *
+ * @example
+ * ```ts
+ * import { Aggregate, Transaction } from "@thomasfosterau/effect-domain"
+ * import * as Testing from "@thomasfosterau/effect-domain/Testing"
+ * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
+ * import * as Schema from "effect/Schema"
+ * import { strictEqual } from "node:assert"
+ *
+ * const List = Aggregate.make("List", {
+ *   id: Schema.String,
+ *   state: Schema.Struct({ title: Schema.String, owner: Schema.String }),
+ *   events: [],
+ * })
+ *
+ * // Stored before `owner` was required, with no upgrade declared.
+ * const backend = Testing.repository(List, { givenStored: [["l-1", { title: "Groceries" }]] }).pipe(
+ *   Layer.provideMerge(Testing.layer),
+ * )
+ *
+ * const failure = Effect.runSync(
+ *   Transaction.atomically(List.Repository.use((repository) => repository.load("l-1"))).pipe(
+ *     Effect.flip,
+ *     Effect.provide(backend),
+ *   ),
+ * )
+ * strictEqual(failure._tag, "StoredStateInvalid")
+ * ```
  *
  * @category layers
  * @since 0.1.0
@@ -247,28 +292,44 @@ export const repository = <
   options: RepositoryOptions<Id, State> = {},
 ): Layer.Layer<Repository.For<Name>, never, MemoryBackend> => {
   const encode = Schema.encodeSync(aggregate.id);
-  const initial = HashMap.fromIterable(
-    Array.from(options.given ?? [], ([id, state]) => [
-      encode(id),
-      { state, version: Repository.initialVersion },
-    ]),
-  );
+  const encodeState = (state: State) =>
+    Effect.orDie(Schema.encodeEffect(Schema.toCodecJson(aggregate.state))(state));
+  const storedJson = Schema.toCodecJson(aggregate.stored);
+  const decodeStored = Schema.decodeUnknownEffect(storedJson);
+  const decodeStoredOption = Schema.decodeUnknownOption(storedJson);
+  /** The decoded instance of a row, when it still decodes: what scans and constraints see. */
+  const stateOf = (row: StoredRow) => decodeStoredOption(row.encoded);
   return Layer.effect(
     aggregate.Repository,
     Effect.gen(function* () {
-      const rows = yield* Ref.make<HashMap.HashMap<string, Repository.Loaded<State>>>(initial);
+      const seeded = yield* Effect.forEach(
+        options.given ?? [],
+        ([id, state]) => Effect.map(encodeState(state), (encoded) => [id, encoded] as const),
+        { concurrency: 1 },
+      );
+      const rows = yield* Ref.make(
+        HashMap.fromIterable(
+          Arr.map([...seeded, ...(options.givenStored ?? [])], ([id, encoded]) => [
+            encode(id),
+            { encoded, version: Repository.initialVersion },
+          ]),
+        ),
+      );
       const memory = yield* MemoryBackend;
       yield* memory.register(snapshotOf(rows));
       yield* memory.registerScan(
         Effect.map(Ref.get(rows), (all) =>
-          Arr.filterMap(Arr.fromIterable(all), ([id, { state }]) =>
-            isInstance(state) ? Result.succeed({ id, instance: state }) : Result.failVoid,
+          Arr.filterMap(Arr.fromIterable(all), ([id, row]) =>
+            Option.match(Option.filter(stateOf(row), isInstance), {
+              onNone: () => Result.failVoid,
+              onSome: (instance) => Result.succeed({ id, instance }),
+            }),
           ),
         ),
       );
       yield* memory.registerLookup((key) =>
         Effect.map(Ref.get(rows), (all) =>
-          Option.flatMap(HashMap.get(all, key), ({ state }) =>
+          Option.flatMap(Option.flatMap(HashMap.get(all, key), stateOf), (state) =>
             isInstance(state) ? Option.some(state.type) : Option.none(),
           ),
         ),
@@ -276,6 +337,20 @@ export const repository = <
 
       /** The stored row, whatever its tenant: the write guard's view. */
       const storedRow = (id: Id) => Effect.map(Ref.get(rows), HashMap.get(encode(id)));
+
+      /** The stored row decoded, failing `StoredStateInvalid` when it no longer decodes. */
+      const decoded = (id: Id, row: StoredRow) =>
+        Effect.map(decodeStored(row.encoded), (state) => ({ state, version: row.version })).pipe(
+          Effect.mapError(
+            (error) =>
+              new StoredStateInvalid({
+                aggregate: aggregate.name,
+                id: encode(id),
+                message: error.message,
+                cause: error,
+              }),
+          ),
+        );
 
       /** The first simulated unique constraint `state` shares with another instance. */
       const violated = (key: string, state: State) =>
@@ -285,7 +360,9 @@ export const repository = <
               all,
               (other, otherKey) =>
                 otherKey !== key &&
-                Arr.every(fields, (field) => Eq.equals(other.state[field], state[field])),
+                Option.exists(stateOf(other), (stored) =>
+                  Arr.every(fields, (field) => Eq.equals(stored[field], state[field])),
+                ),
             ),
           ),
         );
@@ -351,6 +428,7 @@ export const repository = <
         id: Id,
         expected: Option.Option<Repository.Version>,
         state: State,
+        encoded: Schema.Json,
       ) {
         const current = Option.map(yield* storedRow(id), (loaded) => loaded.version);
         const matches = Option.match(expected, {
@@ -361,16 +439,24 @@ export const repository = <
           return yield* new VersionConflict({ aggregate: aggregate.name, id: key });
         }
         yield* constraints(key, state);
-        return yield* Ref.update(rows, HashMap.set(key, { state, version: next(expected) }));
+        return yield* Ref.update(rows, HashMap.set(key, { encoded, version: next(expected) }));
       });
 
       return aggregate.Repository.of({
-        load: (id) => Effect.flatMap(storedRow(id), (loaded) => scopeLoaded(aggregate, id, loaded)),
+        load: Effect.fn("Testing.repository.load")(function* (id) {
+          const row = yield* storedRow(id);
+          const loaded = yield* Option.match(row, {
+            onNone: () => Effect.succeedNone,
+            onSome: (stored) => Effect.asSome(decoded(id, stored)),
+          });
+          return yield* scopeLoaded(aggregate, id, loaded);
+        }),
         save: Effect.fn("Testing.repository.save")(function* ({ id, expected, state }) {
           const key = encode(id);
+          const encoded = yield* encodeState(state);
           // Checked now against committed rows, so a staged save reports them typed too.
           yield* constraints(key, state);
-          yield* memory.write(guarded(key, id, expected, state));
+          yield* memory.write(guarded(key, id, expected, state, encoded));
           return next(expected);
         }),
       });

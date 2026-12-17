@@ -240,3 +240,25 @@ export class UnknownLocale extends Schema.TaggedError<
   locale: Schema.String,
   message: Schema.String,
 }) {}
+
+/**
+ * A stored instance no longer decodes under its aggregate's `stored` schema
+ * (by default its state schema): the state schema changed in a way the
+ * stored row doesn't satisfy, and no upgrade in `stored` covers it. `load`
+ * fails with it rather than dying, so a caller sees which instance needs a
+ * data migration or an upgrade. `message` is the formatted schema issue and
+ * `cause` the `SchemaError`, whose `issue` holds it structured.
+ *
+ * @category errors
+ * @since 0.3.0
+ */
+export class StoredStateInvalid extends Schema.TaggedError<
+  StoredStateInvalid,
+  { readonly brand: unique symbol }
+>()("StoredStateInvalid", {
+  aggregate: Schema.String,
+  /** The instance's encoded id. */
+  id: Schema.String,
+  message: Schema.String,
+  cause: Schema.Defect(),
+}) {}

@@ -10,6 +10,7 @@ import type * as Option from "effect/Option";
 import type {
   ConstraintViolated,
   CrossTenantAccess,
+  StoredStateInvalid,
   TransientFailure,
   VersionConflict,
 } from "./Errors.ts";
@@ -63,7 +64,10 @@ export interface Save<out Id, out State> {
  * - `load` reads the current state and version, or `none`. It passes what
  *   it read through `Aggregate.scopeLoaded`, so an instance of a
  *   tenant-scoped type in another tenant, or with no tenant in scope, fails
- *   `CrossTenantAccess` rather than being returned (`TENANT-001`).
+ *   `CrossTenantAccess` rather than being returned (`TENANT-001`). It
+ *   decodes what it read with the aggregate's `stored` schema, which upgrades
+ *   older stored shapes to the current state, and fails `StoredStateInvalid`
+ *   when the stored instance doesn't decode.
  * - `save` writes `state` as the next version, failing `VersionConflict`
  *   when the stored version is not `expected` (or, for a new instance, when
  *   one exists), and `ConstraintViolated` when the state breaks another
@@ -79,7 +83,7 @@ export interface Repository<in out Id, in out State> {
     id: Id,
   ) => Effect.Effect<
     Option.Option<Loaded<State>>,
-    CrossTenantAccess | TransientFailure,
+    CrossTenantAccess | StoredStateInvalid | TransientFailure,
     InTransaction
   >;
   readonly save: (
