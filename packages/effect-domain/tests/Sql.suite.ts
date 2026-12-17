@@ -20,6 +20,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import type { SqlError } from "effect/sql/SqlError";
+import * as Statement from "effect/sql/Statement";
 import { expect } from "vite-plus/test";
 import {
   Counter,
@@ -167,6 +168,33 @@ export const suite = (driver: Driver) => {
           Schema.Union([Schema.fromJsonString(Schema.Unknown), Schema.Unknown]),
         )(row?.state);
         expect(stored).toEqual({ tags: ["new"], at: "0" });
+      }),
+    ),
+  );
+
+  it.effect("loads only the id, version and state columns", () =>
+    provide(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`ALTER TABLE counters ADD COLUMN search TEXT`;
+        yield* execute(new Open({ title: "Visitors" }));
+        yield* Transaction.atomically(
+          Aggregate.execute(Note, "n-1", new Write({ tags: ["a"], at: 1n })),
+        );
+        const selects: Array<string> = [];
+        const recording: Statement.Transformer = (statement) =>
+          Effect.sync(() => {
+            const [text] = statement.compile();
+            if (text.startsWith("SELECT")) selects.push(text);
+            return statement;
+          });
+        yield* Effect.all([load(), loadNote("n-1")], { concurrency: 1 }).pipe(
+          Effect.provideService(Statement.CurrentTransformer, recording),
+        );
+        expect(selects.map((text) => text.replace(/[`"]/gu, ""))).toEqual([
+          expect.stringMatching(/^SELECT id,version,title,count FROM counters WHERE/u),
+          expect.stringMatching(/^SELECT id,version,state FROM notes WHERE/u),
+        ]);
       }),
     ),
   );
