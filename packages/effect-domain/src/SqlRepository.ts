@@ -18,8 +18,10 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
+import * as P from "effect/Predicate";
 import { Reactivity } from "effect/reactivity/Reactivity";
 import * as Schema from "effect/Schema";
+import * as SchemaAST from "effect/SchemaAST";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import * as SqlClient from "effect/sql/SqlClient";
 import { isSqlError, type SqlError } from "effect/sql/SqlError";
@@ -129,11 +131,29 @@ const VersionColumn = Schema.Union([
 interface Columns<State> {
   readonly encode: (state: State) => Effect.Effect<Row>;
   readonly decode: (row: Row) => Effect.Effect<State, Schema.SchemaError>;
+  /** The columns `decode` reads, or `none` when they can't be known statically. */
+  readonly reads: Option.Option<ReadonlyArray<string>>;
 }
+
+/**
+ * The keys of a codec's encoded side when it is a plain struct, the only
+ * columns its decoding reads; `none` for anything else (a union, a record).
+ */
+const encodedKeys = (codec: Schema.Top): Option.Option<ReadonlyArray<string>> => {
+  const encoded = SchemaAST.toEncoded(codec.ast);
+  return SchemaAST.isObjects(encoded) && Arr.isReadonlyArrayEmpty(encoded.indexSignatures)
+    ? Option.all(
+        Arr.map(encoded.propertySignatures, ({ name }) =>
+          Option.filter(Option.some(name), P.isString),
+        ),
+      )
+    : Option.none();
+};
 
 const schemaColumns = <State>(codec: Schema.Codec<State, Row>): Columns<State> => ({
   encode: (state) => Effect.orDie(Schema.encodeEffect(codec)(state)),
   decode: (row) => Schema.decodeUnknownEffect(codec)(row),
+  reads: encodedKeys(codec),
 });
 
 /**
@@ -152,6 +172,7 @@ const jsonColumns = <State>(
       Effect.map(Effect.orDie(Schema.encodeEffect(toText)(value)), (text) => ({ state: text })),
     decode: (driverRow) =>
       Effect.map(Schema.decodeUnknownEffect(row)(driverRow), ({ state: decoded }) => decoded),
+    reads: Option.some(["state"]),
   };
 };
 
@@ -188,7 +209,10 @@ export const keys = <Id>(
  * `aggregate`'s repository on `options.table`, through the `SqlClient` in
  * context.
  *
- * - `load` selects the row by id; no row is absent. A row that doesn't
+ * - `load` selects the row by id; no row is absent. It reads the id and
+ *   version columns and the state's: `state`, or the keys of
+ *   `options.columns`' encoded side when that is a struct (every column
+ *   otherwise), so other columns on the table cost nothing. A row that doesn't
  *   decode (with `options.columns`, or as JSON with the aggregate's
  *   `stored` schema), or whose version isn't an integer, fails
  *   `StoredStateInvalid`. A tenant-scoped instance outside
@@ -280,6 +304,9 @@ export const layer = <
       ? jsonColumns(aggregate.state, aggregate.stored)
       : schemaColumns(options.columns);
   const encode = Schema.encodeSync(aggregate.id);
+  const selected = Option.map(columns.reads, (reads) =>
+    Arr.dedupe([idColumn, versionColumn, ...reads]),
+  );
   const port = `${aggregate.name} repository`;
   const versionOf = (row: Row): Effect.Effect<Repository.Version, Schema.SchemaError> =>
     Schema.decodeUnknownEffect(VersionColumn)(row[versionColumn]);
@@ -319,8 +346,12 @@ export const layer = <
 
       const load = Effect.fn(`${aggregate.name}.load`)(function* (id: Id) {
         const sql = yield* openClient(client, port);
+        const projection = Option.match(selected, {
+          onNone: () => sql.literal("*"),
+          onSome: (names) => sql.csv(Arr.map(names, (name) => sql`${sql(name)}`)),
+        });
         const rows =
-          yield* sql<Row>`SELECT * FROM ${sql(table)} WHERE ${sql(idColumn)} = ${encode(id)}`.pipe(
+          yield* sql<Row>`SELECT ${projection} FROM ${sql(table)} WHERE ${sql(idColumn)} = ${encode(id)}`.pipe(
             Effect.catch(fromSqlError),
           );
         const loaded = yield* Option.match(Arr.head(rows), {
