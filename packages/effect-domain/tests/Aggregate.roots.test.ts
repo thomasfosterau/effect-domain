@@ -139,7 +139,7 @@ describe("execute on a rooted aggregate", () => {
     Effect.gen(function* () {
       const by = (id: string) =>
         Effect.map(run(id, new Describe()), ({ events }) =>
-          events.map((event) => (event instanceof Described ? event.by : event._tag)),
+          events.map((event) => (Schema.is(Described)(event) ? event.by : event._tag)),
         );
       expect(yield* by("w-1")).toEqual(["Work"]);
       expect(yield* by("b-1")).toEqual(["Book"]);
