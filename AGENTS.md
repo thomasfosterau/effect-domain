@@ -17,7 +17,7 @@ Read [README.md](README.md) and [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) fir
 - **JSON:API is a transfer layer.** Resources stay hand-written `Resource.make` definitions in the application; an adapter maps them to commands and state, never derives the domain from them.
 - An invariant ID in a comment (`TX-001`) is defined in [docs/SECURITY.md](docs/SECURITY.md#invariant-ids); grep for it to find every site that honours it, and add a row when you cite a new one.
 - `vp run -r docgen` executes every `@example`; a missing `@since` fails it.
-- `vp run -r test:integration` (part of `vp run ci`) needs PostgreSQL: the `PG*` variables or `DATABASE_URL_TEST`. If none is reachable, say so in the PR body.
+- `vp run -r test:integration` (part of `vp run ci`) needs PostgreSQL: the `PG*` variables or `DATABASE_URL_TEST`. The dev container provides it (a `postgres` service, with `PG*` set); elsewhere, if none is reachable, say so in the PR body.
 - There is no root `CLAUDE.md`; `.claude/CLAUDE.md` imports this file.
 
 ## Tests

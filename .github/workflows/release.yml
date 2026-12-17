@@ -69,7 +69,7 @@ jobs:
       - name: Create or update the version PR
         uses: changesets/action/version@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
-          script: pnpm run version
+          script: vp run changeset:version
           commit-message: "chore: version packages"
           pr-title: "chore: version packages"
 
@@ -99,16 +99,14 @@ jobs:
           cache: false
           run-install: |
             - args: ["--frozen-lockfile", "--ignore-scripts"]
-      # The build runs on the Effect-patched tsc.
-      - name: Patch the toolchain
-        run: pnpm run prepare
-      - name: Build
-        run: vp run -r build
-      # `pnpm publish` rewrites `catalog:` / `workspace:` specifiers and does OIDC
+      # No `prepare`: the Effect patch adds diagnostics to `tsc`, not emit, so
+      # `dist/` is the same without it, and nothing rewrites the toolchain here.
+      # `vp run release` (vite.config.ts) builds every package, then `vp pm
+      # publish` rewrites `catalog:` / `workspace:` specifiers and does OIDC
       # trusted publishing itself. Provenance stays off while the repo is private.
       - name: Publish to npm
         uses: changesets/action/publish@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
-          script: pnpm run release
+          script: vp run release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

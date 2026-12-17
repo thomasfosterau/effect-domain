@@ -1,10 +1,21 @@
 {
   "name": "effect-domain",
-  // Tag = the catalog's `vite-plus` pin; moved by hand with it.
-  "image": "ghcr.io/voidzero-dev/vite-plus:1.8.0",
+  // The workspace image and a PostgreSQL service for `vp run -r test:integration`; see compose.yaml.
+  "dockerComposeFile": "compose.yaml",
+  "service": "workspace",
+  "runServices": ["workspace", "postgres"],
+  "shutdownAction": "stopCompose",
+  // Pinned: an unpinned feature resolves `latest` through the rate-limited GitHub API.
   "features": {
-    "ghcr.io/devcontainers/features/github-cli:1": {},
+    "ghcr.io/devcontainers/features/github-cli:1": { "version": "2.89.0" },
     "ghcr.io/anthropics/devcontainer-features/claude-code:1.0": {}
+  },
+  // The integration suite's global setup reads these, as CI sets them.
+  "remoteEnv": {
+    "PGHOST": "postgres",
+    "PGPORT": "5432",
+    "PGUSER": "postgres",
+    "PGPASSWORD": "postgres"
   },
   "postCreateCommand": "vp install --frozen-lockfile",
   "customizations": {

@@ -207,6 +207,37 @@ export default defineConfig({
         command: "vp exec fallow --summary",
         cache: false,
       },
+      // Run by .github/workflows/release.yml's `version` job.
+      "changeset:version": {
+        command: "changeset version && vp fmt && pnpm install --lockfile-only",
+        cache: false,
+      },
+      // The publish job's script: pnpm publishes each public package whose
+      // version isn't on npm yet, runs no lifecycle scripts, and does the OIDC
+      // trusted-publishing exchange itself; then `changeset git-tag` tags each
+      // untagged version for the Changesets action to push. A failed publish
+      // stops before tagging, and a re-run publishes only what is missing.
+      // List a new package's build here.
+      release: {
+        command: [
+          "vp pm publish -r --access public --no-git-checks -- --ignore-scripts",
+          "changeset git-tag",
+        ],
+        dependsOn: [
+          "@thomasfosterau/effect-domain#build",
+          "@thomasfosterau/effect-domain-alchemy#build",
+        ],
+        cache: false,
+      },
+      // What `release` would publish, without publishing or tagging.
+      "release:dry-run": {
+        command: "vp pm publish -r --access public --dry-run --no-git-checks -- --ignore-scripts",
+        dependsOn: [
+          "@thomasfosterau/effect-domain#build",
+          "@thomasfosterau/effect-domain-alchemy#build",
+        ],
+        cache: false,
+      },
       // One Istanbul map at coverage/coverage-final.json for fallow; thresholds are per package.
       "test:coverage": {
         command: "vp test run --coverage",
