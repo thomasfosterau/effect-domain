@@ -235,6 +235,11 @@ export const define = <const S extends Spec<S, C>, C = unknown>(
   const columnName = options.columnName ?? ((key: string) => key);
   const entries: Readonly<Record<string, LevelSpec<string, C>>> = spec;
   const names = R.keys(entries);
+  /** A level's spec; every name passed is a key of `entries`, checked where a parent is named. */
+  const entryOf = (name: string): LevelSpec<string, C> =>
+    Option.getOrElse(R.get(entries, name), () =>
+      fail(name, `"${name}" is not a level of this tree`),
+    );
   if (Arr.isReadonlyArrayEmpty(names)) fail("", "a tree needs at least one level");
   Arr.forEach(names, (name) => {
     if (name === "" || isArrayIndex(name)) {
@@ -243,7 +248,7 @@ export const define = <const S extends Spec<S, C>, C = unknown>(
         `level name "${name}" is not allowed: an empty name or an array index loses its order`,
       );
     }
-    const parent = entries[name].parent;
+    const parent = entryOf(name).parent;
     if (P.isNotUndefined(parent) && !R.has(entries, parent)) {
       fail(name, `level "${name}" names parent "${parent}", which is not a level of this tree`);
     }
@@ -254,24 +259,28 @@ export const define = <const S extends Spec<S, C>, C = unknown>(
     current: string,
     trail: ReadonlyArray<string>,
   ): ReadonlyArray<string> => {
-    const parent = entries[current].parent;
+    const parent = entryOf(current).parent;
     if (P.isUndefined(parent)) return trail;
     if (parent === name || Arr.contains(trail, parent)) {
       fail(name, `the parents of "${name}" form a cycle: ${[name, ...trail, parent].join(" → ")}`);
     }
     return ancestorsOf(name, parent, Arr.prepend(trail, parent));
   };
-  const ancestors = R.fromEntries(Arr.map(names, (name) => [name, ancestorsOf(name, name, [])]));
+  const ancestorTable = R.fromEntries(
+    Arr.map(names, (name) => [name, ancestorsOf(name, name, [])]),
+  );
+  const ancestors = (name: string): ReadonlyArray<string> =>
+    Option.getOrElse(R.get(ancestorTable, name), () => ancestorsOf(name, name, []));
   const leaves = Arr.filter(names, (name): name is LeafName<S> =>
-    P.isNotUndefined(entries[name].leaf),
+    P.isNotUndefined(entryOf(name).leaf),
   );
 
   const levels = Arr.map(names, (name): Level<C> => {
-    const entry = entries[name];
+    const entry = entryOf(name);
     const isLeaf = P.isNotUndefined(entry.leaf);
     const subtreeLeaves = Arr.filter(
       leaves,
-      (leaf) => leaf === name || Arr.contains(ancestors[leaf], name),
+      (leaf) => leaf === name || Arr.contains(ancestors(leaf), name),
     );
     if (!isLeaf && Arr.isReadonlyArrayEmpty(subtreeLeaves)) {
       fail(
@@ -295,7 +304,7 @@ export const define = <const S extends Spec<S, C>, C = unknown>(
     return {
       name,
       parent: Option.fromUndefinedOr(entry.parent),
-      ancestors: ancestors[name],
+      ancestors: ancestors(name),
       isLeaf,
       subtreeLeaves,
       columns,
@@ -308,7 +317,7 @@ export const define = <const S extends Spec<S, C>, C = unknown>(
   // Every leaf's storage joins its whole path, so a field key or stored name
   // appears once per path.
   const own = (level: string): ReadonlyArray<PathColumn> => {
-    const entry = entries[level];
+    const entry = entryOf(level);
     const of = (columns: Columns<C> = {}): ReadonlyArray<PathColumn> =>
       Arr.map(R.toEntries(columns), ([key, column]) => ({
         level,
@@ -334,7 +343,7 @@ export const define = <const S extends Spec<S, C>, C = unknown>(
     }),
   );
   Arr.forEach(leaves, (leaf) => {
-    const path = Arr.flatMap([...ancestors[leaf], leaf], own);
+    const path = Arr.flatMap([...ancestors(leaf), leaf], own);
     Arr.forEach(path, (later, i) =>
       Option.map(
         Arr.findFirst(
