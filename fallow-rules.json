@@ -36,7 +36,43 @@
         "@thomasfosterau/legation"
       ],
       "files": ["packages/effect-domain/src/**"],
-      "message": "The kernel imports only `effect` and effect-ext's `Query`: it runs in the browser (decide runs offline against a client replica), and every backend, transport and sync engine sits behind an adapter package. See packages/effect-domain/AGENTS.md \u2192 Boundary.",
+      "message": "The kernel imports only `effect` and effect-ext's `Query`: it runs in the browser (decide runs offline against a client replica), and every backend, transport and sync engine sits behind an adapter package. See packages/effect-domain/AGENTS.md → Boundary.",
+      "severity": "error"
+    },
+    {
+      "id": "aggregate-declaration-stays-off-the-ports",
+      "kind": "banned-import",
+      "specifiers": [
+        "./Archive.ts",
+        "./Audit.ts",
+        "./Outbox.ts",
+        "./Repository.ts",
+        "./Tenancy.ts",
+        "./Transaction.ts"
+      ],
+      "ignoreTypeOnly": true,
+      "files": ["packages/effect-domain/src/Aggregate.ts"],
+      "message": "Aggregate.ts declares aggregates; running them against the ports (Repository, Outbox, Transaction) and the stamps lives in src/internal/aggregate/execute.ts, which it re-exports. Import a port there, or as a type.",
+      "severity": "error"
+    },
+    {
+      "id": "aggregate-definition-stays-off-the-ports",
+      "kind": "banned-import",
+      "specifiers": [
+        "../../Archive.ts",
+        "../../Audit.ts",
+        "../../Outbox.ts",
+        "../../Repository.ts",
+        "../../Tenancy.ts",
+        "../../Transaction.ts",
+        "./execute.ts"
+      ],
+      "ignoreTypeOnly": true,
+      "files": [
+        "packages/effect-domain/src/internal/aggregate/definition.ts",
+        "packages/effect-domain/src/internal/aggregate/partition.ts"
+      ],
+      "message": "Defining and partitioning aggregates never runs them: the ports (Repository, Outbox, Transaction) and the commit's actor, tenant and archive intent belong to src/internal/aggregate/execute.ts. Import a port as a type only.",
       "severity": "error"
     }
   ]
