@@ -69,7 +69,7 @@ export interface Options<A, I, Request, RequestEncoded> {
    * The request's schema: a SHA-256 digest of its JSON encoding is stored
    * with the result, and a replay must carry the same.
    *
-   * @since 0.2.0
+   * @since 0.1.0
    */
   readonly request: Schema.Codec<Request, RequestEncoded>;
   /** How long a result stays replayable. Default: forever. */
@@ -79,7 +79,7 @@ export interface Options<A, I, Request, RequestEncoded> {
    * with no `Tenancy.CurrentTenant` in scope, and runs nothing. Set it in an
    * application with tenant-scoped types. Default `false`.
    *
-   * @since 0.2.0
+   * @since 0.1.0
    */
   readonly requireTenant?: boolean;
 }

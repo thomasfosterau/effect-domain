@@ -202,7 +202,7 @@ export class CrossTenantAccess extends Schema.TaggedError<
  * client reuses a key only to retry the same request.
  *
  * @category errors
- * @since 0.2.0
+ * @since 0.1.0
  */
 export class IdempotencyConflict extends Schema.TaggedError<
   IdempotencyConflict,
@@ -250,7 +250,7 @@ export class UnknownLocale extends Schema.TaggedError<
  * `cause` the `SchemaError`, whose `issue` holds it structured.
  *
  * @category errors
- * @since 0.3.0
+ * @since 0.1.0
  */
 export class StoredStateInvalid extends Schema.TaggedError<
   StoredStateInvalid,

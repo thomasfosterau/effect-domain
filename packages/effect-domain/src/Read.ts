@@ -115,7 +115,7 @@ export interface RunOptions {
  * Absent, no tenant-scoped instance is visible.
  *
  * @category models
- * @since 0.2.0
+ * @since 0.1.0
  */
 export interface ScopedOptions extends RunOptions {
   readonly tenant?: string;
@@ -782,7 +782,7 @@ const scopeWalks = (
  * ```
  *
  * @category evaluation
- * @since 0.2.0
+ * @since 0.1.0
  */
 export function narrow(
   read: Any,
