@@ -36,6 +36,16 @@ The language shared by effect-domain and the libraries it joins: an application'
 - **Correspondence**: A declared link from an app's type, field or relationship to a term of a published ontology, with a strength: equivalent, narrower or close. _Avoid_: Mapping, alignment, sameAs
 - **Asserted class**: A class an imported source states an instance belongs to, kept as an open statement; never its instance type. _Avoid_: Secondary type
 
+### Statements
+
+- **Statement**: One fact about an instance: a subject, a property, a value, a rank and an optional EDTF time, held in exactly one place on the path from open statement to typed relator type. _Avoid_: Claim, triple (outside the RDF encoding), assertion
+- **Property statement**: A statement whose property is a governed declaration (datatype, domain, range) but has no type of its own; an instance of the generic statement type. _Avoid_: Generic claim, key-value pair
+- **Typed relator type**: A reified relationship whose instances are statements of one property, with fields and constraints of their own. _Avoid_: Typed claim, relator table
+- **Rank**: How a statement stands among its property's statements on one subject: preferred, normal or deprecated; readers wanting one value take the best-ranked. Never a review state. _Avoid_: Status, priority, confidence
+- **Promotion**: Moving a property up the path, from open statement to property statement to typed relator type, keeping each statement's id and history. _Avoid_: Migration, upgrade
+- **Certainty**: An editorial judgement of how sure a statement is, distinct from its rank and from **Extraction confidence**. _Avoid_: Confidence
+- **Extraction confidence**: A model's score for an extracted statement, which gates its publication. _Avoid_: Certainty, probability
+
 ### Traits and locales
 
 - **Trait**: A declaration of fields, relationships, commands and reads that a type includes, shipped by a library or an app; never a type, so it has no instances. _Avoid_: Mixin, capability, abstract type
@@ -68,6 +78,7 @@ The language shared by effect-domain and the libraries it joins: an application'
 - A **Type** has zero or more **Supertypes**; the **Ontology** is a directed acyclic graph, not a tree.
 - A **Relationship** belongs to its subject: it is one of the subject's declared fields, holding target ids, and its **Inverse** is derived by each encoding.
 - An **Instance** has any number of **Open statements**, including **Asserted classes** that may contradict the **Ontology**.
+- A **Statement** lives in one place only: a declared field or **Typed relator type**, a **Property statement**, or an **Open statement**; **Promotion** moves it up that path and never leaves a copy behind.
 - An **Instance** has exactly one **Instance type**; several types on one instance are expressed as a type with several **Supertypes**, never as multiple typing.
 - An **Instance** is also an instance of every **Supertype** of its **Instance type**, so a supertype's address for it redirects to its **Instance type**'s.
 - An **Entity** has at most one **Table encoding**, **Resource encoding** and **RDF encoding** each.
