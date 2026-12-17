@@ -1,6 +1,6 @@
 {
   "name": "@thomasfosterau/effect-domain",
-  "version": "0.2.0",
+  "version": "0.0.0",
   "description": "A domain-driven design kernel on Effect: commands, events and rejections decided by pure functions, committed through an all-or-nothing Transaction port onto the application's own tables. Backend-free and browser-safe.",
   "keywords": [
     "aggregate",

@@ -1437,7 +1437,7 @@ export const currentCommit: Effect.Effect<Commit> = Effect.all(
  * ```
  *
  * @category execution
- * @since 0.2.0
+ * @since 0.1.0
  */
 export const scopeLoaded = <Id, State>(
   aggregate: {
