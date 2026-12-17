@@ -12,6 +12,8 @@ import * as P from "effect/Predicate";
 import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
 import { DeclarationError } from "./Errors.ts";
+import type * as Ontology from "./Ontology.ts";
+import type * as Type from "./Type.ts";
 
 /**
  * What a version records: the node's creation, an edit, or its tombstone.
@@ -368,4 +370,116 @@ export const define = <const S extends Spec<S, C>, C = unknown>(
         fail(name, `"${name}" is not a level of this tree`),
       ),
   };
+};
+
+/**
+ * How {@link fromOntology} lays an ontology out as a tree.
+ *
+ * @category models
+ * @since 0.1.0
+ */
+export interface FromOntologyOptions<C> extends DefineOptions<C> {
+  /**
+   * The adapter's columns for one type's level, given the fields that level
+   * holds: the type's fields less those its tree parent already holds, so
+   * its own declared fields, its traits' fields and the fields it inherits
+   * through any supertype other than its tree parent.
+   */
+  readonly columns: (type: Type.Any, fields: Schema.Struct.Fields) => Columns<C>;
+  /** Keyed levels (translated columns, say) by type name. */
+  readonly keyed?: Readonly<Record<string, KeyedSpec<C>>>;
+  /** The types whose levels hold each column apart (`kind: "fact-scoped"`). */
+  readonly factScoped?: ReadonlyArray<string>;
+  /**
+   * The tree parent of a type with several supertypes, by type name; it
+   * must be one of the type's supertypes. Defaults to the first supertype
+   * the type lists.
+   */
+  readonly parent?: Readonly<Record<string, string>>;
+}
+
+const treeParent = (
+  type: Type.Any,
+  chosen: Readonly<Record<string, string>>,
+): Option.Option<Type.Any> =>
+  Option.match(R.get(chosen, type.name), {
+    onNone: () => Arr.head(type.supertypes),
+    onSome: (name) =>
+      Option.orElse(
+        Arr.findFirst(type.supertypes, (supertype) => supertype.name === name),
+        () =>
+          fail(
+            type.name,
+            `"${type.name}" is placed under "${name}", which is not one of its supertypes`,
+          ),
+      ),
+  });
+
+/**
+ * Derives a checked tree from an ontology, so an application states its
+ * hierarchy once (ADR-0002).
+ *
+ * Every type becomes a leaf level, since every type can be an instance type,
+ * under its tree parent. A type with one supertype sits under it; a type with
+ * several sits under the first it lists, or the one `parent` names. The
+ * tree is single-parent, so the fields a type inherits through its other
+ * supertypes are held at its own level, which `columns` is given with its
+ * own fields: each field is stored once on every path. A field a type
+ * redeclares to narrow it stays at the level that first holds it.
+ *
+ * Throws `DeclarationError` for a `parent` that is not one of the type's
+ * supertypes, a `keyed` or `factScoped` entry naming no type of the
+ * ontology, and anything {@link define} refuses.
+ *
+ * @example
+ * ```ts
+ * import { Ontology, Type, VersionTree } from "@thomasfosterau/effect-domain"
+ * import * as R from "effect/Record"
+ * import * as Schema from "effect/Schema"
+ * import { deepStrictEqual } from "node:assert"
+ *
+ * const Work = Type.make("Work", { fields: { title: Schema.String } })
+ * const Book = Type.make("Book", { supertypes: [Work], fields: { pages: Schema.Number } })
+ * const ontology = Ontology.make([Work, Book])
+ *
+ * const tree = VersionTree.fromOntology(ontology, {
+ *   columns: (_type, fields) => R.map(fields, () => "text"),
+ * })
+ *
+ * deepStrictEqual(tree.leaves, ["Work", "Book"])
+ * deepStrictEqual(tree.level("Book").ancestors, ["Work"])
+ * deepStrictEqual(tree.level("Book").columns, { pages: "text" })
+ * ```
+ *
+ * @category constructors
+ * @since 0.1.0
+ */
+export const fromOntology = <Types extends Type.Any, C = unknown>(
+  ontology: Ontology.Ontology<Types>,
+  options: FromOntologyOptions<C>,
+): Tree<Readonly<Record<string, LevelSpec<string, C>>>, C> => {
+  const chosen = options.parent ?? {};
+  const keyed = options.keyed ?? {};
+  const factScoped = options.factScoped ?? [];
+  const names = Arr.map(ontology.types, (type) => type.name);
+  Arr.forEach([...R.keys(keyed), ...factScoped, ...R.keys(chosen)], (name) => {
+    if (!Arr.contains(names, name)) fail(name, `"${name}" is not a type of this ontology`);
+  });
+  const levels = Arr.map(ontology.types, (type): readonly [string, LevelSpec<string, C>] => {
+    const parent = treeParent(type, chosen);
+    const fields = R.filter(
+      type.fields,
+      (_, key) => !Option.exists(parent, (supertype) => R.has(supertype.fields, key)),
+    );
+    const level: LevelSpec<string, C> = {
+      leaf: {},
+      columns: options.columns(type, fields),
+      ...(Option.isSome(parent) && { parent: parent.value.name }),
+      ...(R.has(keyed, type.name) && { keyed: keyed[type.name] }),
+      ...(Arr.contains(factScoped, type.name) && { kind: "fact-scoped" as const }),
+    };
+    return [type.name, level];
+  });
+  const spec: Readonly<Record<string, LevelSpec<string, C>>> = R.fromEntries(levels);
+  return define(spec, options);
 };
