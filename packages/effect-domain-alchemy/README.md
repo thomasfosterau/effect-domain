@@ -3,7 +3,7 @@
 Converts `@thomasfosterau/effect-domain` aggregates, commands and events into [Alchemy Domain](https://alchemy.run/domain) (`@alchemy.run/domain`) ones, so the same `decide` is hosted by Alchemy (Cloudflare Durable Objects, Effect Cluster, Rivet or in memory) and specified with its given/when/then stories.
 
 > [!CAUTION]
-> Experimental, pre-1.0 and not yet published. Built on `@alchemy.run/domain` 2.0.0-beta.87, whose API may change in any beta.
+> Experimental and pre-1.0. Built on `@alchemy.run/domain` 2.0.0-beta.87, whose API may change in any beta.
 
 ## Modules
 
