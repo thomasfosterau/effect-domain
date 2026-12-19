@@ -20,6 +20,10 @@ Read [README.md](README.md) and [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) fir
 - `vp run -r test:integration` (part of `vp run ci`) needs PostgreSQL: the `PG*` variables or `DATABASE_URL_TEST`. The dev container provides it (a `postgres` service, with `PG*` set); elsewhere, if none is reachable, say so in the PR body.
 - There is no root `CLAUDE.md`; `.claude/CLAUDE.md` imports this file.
 
+## Git hooks
+
+- **`VP_GIT_HOOKS=0` is the recommended way to skip Git hooks.** Use it only when a hook fails for a reason unrelated to the changes being made or committed, such as a sandbox or tooling failure. If a hook fails because of those changes, fix the changes and rerun the hook instead of skipping it.
+
 ## Tests
 
 Follow the shared [testing policy](https://github.com/thomasfosterau/create/blob/trunk/docs/testing.md): lints and type checks first; unit tests only for what they can't check, and never trivial; integration tests with mocked collaborators before end-to-end tests. Say in the PR which level a new test belongs to.
