@@ -6,7 +6,10 @@ Releases use [Changesets](https://github.com/changesets/changesets) and npm [tru
 
 1. Add a changeset with your change (`vp exec changeset`).
 2. On `trunk`, [release.yml](../.github/workflows/release.yml) opens or updates the `chore: version packages` PR (`vp run changeset:version`: `changeset version`, `vp fmt`, a lockfile refresh).
-3. Merging it starts the `publish` job in the protected `release` environment. It runs `vp run release`, which builds every package, publishes every unpublished version (`vp pm publish -r -- --ignore-scripts`), then runs `changeset git-tag`, and the action creates one GitHub release per tag. The job installs with `--ignore-scripts` and runs no `prepare`.
+3. Merging that PR runs three isolated jobs:
+   - **Build** (`contents: read`, no `id-token`) installs with `--ignore-scripts` and no cache, runs the existing build/dist checks, and uses `changesets/action/pack` to emit tarballs plus `publish-plan.json` with SHA-256 integrity metadata. It publishes nothing unless the commit is the merge of the `chore: version packages` PR.
+   - **Publish** (the protected `release` environment, `contents: read` and `id-token: write`) installs nothing, downloads the artifact into a fresh temporary directory, verifies every tarball and its package name/version, then publishes those exact tarballs with `vp pm publish --ignore-scripts`.
+   - **Tag** (`contents: write`, no `id-token`) runs only after publishing succeeds and pushes the Changesets tags and GitHub releases.
 
 `vp run release:dry-run` builds and lists what `vp run release` would publish, without publishing or tagging.
 
@@ -19,7 +22,7 @@ An adapter peers on the kernel as `workspace:^`, published as `^<kernel version>
 Repository settings, once:
 
 1. **Settings → Actions → General**: allow GitHub Actions to create and approve pull requests.
-2. **Settings → Environments → `release`**: deployments from `trunk` only; no required reviewers (merging the version PR is the approval).
+2. **Settings → Environments → `release`**: deployments from `trunk` only; the owner as a required reviewer.
 3. Protect `trunk`: pull requests and passing CI required.
 
 Per package (npm binds trusted publishers per package, and only to an existing one):

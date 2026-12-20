@@ -2,7 +2,7 @@
 services:
   workspace:
     # Tag = the catalog's `vite-plus` pin; moved by hand with it.
-    image: ghcr.io/voidzero-dev/vite-plus:1.8.0
+    image: ghcr.io/voidzero-dev/vite-plus:1.8.0@sha256:648c4e90a1da9f9376ff869e9c1f823faeabc953a0213a67748bbdbdf90b31ae
     volumes:
       - ..:/workspaces/effect-domain:cached
     command: sleep infinity
@@ -11,7 +11,7 @@ services:
         condition: service_healthy
   postgres:
     # The same minor as the CI service in .github/workflows/ci.yml.
-    image: postgres:17.12
+    image: postgres:17.12@sha256:1b1eb5b6a5814539681da4115da7c68dba070af277f94e0a771b05d3b2ff4b3a
     environment:
       POSTGRES_PASSWORD: postgres
     healthcheck:
