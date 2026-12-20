@@ -27,7 +27,7 @@ jobs:
       - uses: voidzero-dev/setup-vp@3496cbd4e491436c9ab28d631857a07692cf5a74 # v1.23.0
         with:
           version-file: pnpm-workspace.yaml
-          node-version: lts
+          node-version: "26.15.1"
           cache: false
           run-install: true
       - name: Generate the API reference

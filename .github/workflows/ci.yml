@@ -55,7 +55,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [lts, latest]
+        include:
+          - node: "24.24.0"
+            task: ci:node
+          - node: "26.15.1"
+            task: ci
     env:
       NODE_OPTIONS: --max-old-space-size=2048
       VITEST_MAX_WORKERS: 2
@@ -83,5 +87,4 @@ jobs:
           restore-keys: |
             vp-task-v2-${{ runner.os }}-node-${{ matrix.node }}-
       - name: vp run ci
-        # Format, lint and type checks don't depend on Node: the latest leg runs only ci:node.
-        run: vp run ${{ matrix.node == 'lts' && 'ci' || 'ci:node' }}
+        run: vp run ${{ matrix.task }}

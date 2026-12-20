@@ -42,7 +42,7 @@ A pnpm workspace: the kernel (`packages/effect-domain`), its adapter packages as
 
 ## Before pushing
 
-Run `vp run ci` (CI runs exactly that on Node LTS, and `vp run ci:node`, the suites and builds, on latest, with a PostgreSQL service), then the fallow audit (the pre-commit hook does). If a gate can't run where you are, say which and why in the PR body. `uvx zizmor --offline .github` audits the workflows; each action is pinned to a full commit SHA with its version in a comment (`uses: actions/checkout@<sha> # v7.0.1`), and Dependabot updates both.
+Run `vp run ci` (CI runs exactly that on Node 26.15.1, and `vp run ci:node`, the suites and builds, on Node 24.24.0, with a PostgreSQL service), then the fallow audit (the pre-commit hook does). If a gate can't run where you are, say which and why in the PR body. `uvx zizmor --offline .github` audits the workflows; each action is pinned to a full commit SHA with its version in a comment (`uses: actions/checkout@<sha> # v7.0.1`), and Dependabot updates both. Node versions are exact pins; update `.node-version` and the workflow matrix together deliberately.
 
 ## Dependencies
 

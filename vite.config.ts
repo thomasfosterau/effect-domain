@@ -207,7 +207,7 @@ export default defineConfig({
         ],
         cache: false,
       },
-      // The `latest` CI leg: only what runs on Node, so the Node-independent
+      // The Node 24.24.0 CI leg: only what runs on Node, so the Node-independent
       // gates run once (create's docs/testing.md).
       "ci:node": {
         command: "vp run -r test:coverage && vp run -r test:integration && vp run -r build",

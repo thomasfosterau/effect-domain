@@ -32,7 +32,7 @@ jobs:
         uses: voidzero-dev/setup-vp@3496cbd4e491436c9ab28d631857a07692cf5a74 # v1.23.0
         with:
           version-file: pnpm-workspace.yaml
-          node-version: lts
+          node-version: "26.15.1"
           cache: false
           run-install: |
             - args: ["--frozen-lockfile", "--ignore-scripts"]
@@ -61,7 +61,7 @@ jobs:
         uses: voidzero-dev/setup-vp@3496cbd4e491436c9ab28d631857a07692cf5a74 # v1.23.0
         with:
           version-file: pnpm-workspace.yaml
-          node-version: lts
+          node-version: "26.15.1"
           cache: false
           run-install: |
             - args: ["--frozen-lockfile", "--ignore-scripts"]
@@ -95,7 +95,7 @@ jobs:
         uses: voidzero-dev/setup-vp@3496cbd4e491436c9ab28d631857a07692cf5a74 # v1.23.0
         with:
           version-file: pnpm-workspace.yaml
-          node-version: lts
+          node-version: "26.15.1"
           cache: false
           run-install: |
             - args: ["--frozen-lockfile", "--ignore-scripts"]
@@ -147,7 +147,7 @@ jobs:
         uses: voidzero-dev/setup-vp@3496cbd4e491436c9ab28d631857a07692cf5a74 # v1.23.0
         with:
           version-file: pnpm-workspace.yaml
-          node-version: lts
+          node-version: "26.15.1"
           cache: false
           run-install: false
       - name: Create a fresh artifact directory
@@ -202,7 +202,7 @@ jobs:
         uses: voidzero-dev/setup-vp@3496cbd4e491436c9ab28d631857a07692cf5a74 # v1.23.0
         with:
           version-file: pnpm-workspace.yaml
-          node-version: lts
+          node-version: "26.15.1"
           cache: false
           run-install: |
             - args: ["--frozen-lockfile", "--ignore-scripts"]
