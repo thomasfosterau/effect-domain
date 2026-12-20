@@ -14,6 +14,24 @@ concurrency:
 permissions: {}
 
 jobs:
+  zizmor:
+    name: zizmor
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          version: 1.33.1
+          config: .github/zizmor.yml
+          online-audits: false
+          advanced-security: false
+          annotations: true
+
   ci:
     name: ci (node ${{ matrix.node }})
     runs-on: ubuntu-latest
@@ -24,7 +42,7 @@ jobs:
     # database on it per run. A pinned minor, the same as .devcontainer/compose.yaml's.
     services:
       postgres:
-        image: postgres:17.12
+        image: postgres:17.12@sha256:1b1eb5b6a5814539681da4115da7c68dba070af277f94e0a771b05d3b2ff4b3a
         env:
           POSTGRES_PASSWORD: postgres
         ports:
