@@ -262,3 +262,22 @@ export class StoredStateInvalid extends Schema.TaggedError<
   message: Schema.String,
   cause: Schema.Defect(),
 }) {}
+
+/**
+ * A property statement broke its property's declaration: its value is not
+ * of the property's datatype, its subject is outside the property's domain,
+ * or its entity value is outside the property's range. `Statement.check`
+ * fails with it; an adapter runs that check at commit, so nothing is written.
+ *
+ * @category errors
+ * @since 0.2.0
+ */
+export class PropertyViolation extends Schema.TaggedError<
+  PropertyViolation,
+  { readonly brand: unique symbol }
+>()("PropertyViolation", {
+  /** The property's IRI. */
+  property: Schema.String,
+  reason: Schema.Literals(["property", "datatype", "domain", "range"]),
+  message: Schema.String,
+}) {}
