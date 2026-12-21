@@ -10,6 +10,7 @@ import {
   Aggregate,
   Correspondence,
   Ontology,
+  OpenStatement,
   Relationship,
   Statement,
   Transaction,
@@ -118,4 +119,96 @@ describe("Statement.best", () => {
     expect(Statement.best([s("a", "deprecated")])).toEqual([]);
     expect(Statement.best([])).toEqual([]);
   });
+});
+
+describe("Statement.fromTerm", () => {
+  it("maps every open statement term into a value", () => {
+    expect(Statement.fromTerm(OpenStatement.reference("urn:q42"))).toEqual(
+      Statement.Entity.make({ ref: "urn:q42" }),
+    );
+    expect(Statement.fromTerm(OpenStatement.literal("Douglas", { language: "en" }))).toEqual(
+      Statement.Monolingual.make({ text: "Douglas", language: "en" }),
+    );
+    expect(
+      Statement.fromTerm(
+        OpenStatement.literal("1952", { datatype: "http://www.w3.org/2001/XMLSchema#gYear" }),
+      ),
+    ).toEqual(
+      Statement.Typed.make({
+        lexical: "1952",
+        datatype: "http://www.w3.org/2001/XMLSchema#gYear",
+      }),
+    );
+    expect(Statement.fromTerm(OpenStatement.literal("42"))).toEqual(
+      Statement.Text.make({ text: "42" }),
+    );
+  });
+});
+
+describe("Statement.generic and Statement.check", () => {
+  const Agent = Type.make("Agent", {});
+  const Human = Type.make("Human", { supertypes: [Agent] });
+  const Place = Type.make("Place", {});
+  const City = Type.make("City", { supertypes: [Place] });
+  const PropertyStatement = Type.make("PropertyStatement", {
+    traits: [Statement.trait, Statement.generic({ subject: "Agent" })],
+  });
+  const places = Ontology.make([Agent, Human, Place, City, PropertyStatement]);
+  const birthPlace = Statement.Property.make({
+    iri: "urn:P19",
+    datatype: "Entity",
+    domain: Option.some("Agent"),
+    range: Option.some("Place"),
+  });
+  const entity = Statement.Entity.make({ ref: "c-1" });
+  const violation = (statement: Statement.Checked) =>
+    Statement.check(places, birthPlace, statement).pipe(
+      Effect.flip,
+      Effect.map(({ reason }) => reason),
+    );
+
+  it("declares the subject as a relationship and defaults qualifiers to none", () => {
+    expect(places.relationships(PropertyStatement).map(({ constraint }) => constraint)).toEqual([
+      "PropertyStatement.subject",
+    ]);
+    const decoded = Schema.decodeUnknownSync(PropertyStatement.schema)({
+      subject: "h-1",
+      property: "urn:P19",
+      value: { _tag: "Quantity", amount: "1.50", unit: "urn:metre" },
+    });
+    expect(decoded.qualifiers).toEqual([]);
+    expect(decoded.rank).toBe("normal");
+  });
+
+  it.effect("accepts subtypes within the domain and range, and some or no value", () =>
+    Effect.gen(function* () {
+      yield* Statement.check(places, birthPlace, {
+        property: "urn:P19",
+        subjectType: "Human",
+        value: entity,
+        valueType: "City",
+      });
+      yield* Statement.check(places, birthPlace, {
+        property: "urn:P19",
+        subjectType: "Agent",
+        value: Statement.SomeValue.make({}),
+      });
+    }),
+  );
+
+  it.effect("rejects a wrong property, datatype, domain or range", () =>
+    Effect.gen(function* () {
+      const base = { property: "urn:P19", subjectType: "Human", value: entity, valueType: "City" };
+      expect(yield* violation({ ...base, property: "urn:P20" })).toBe("property");
+      expect(yield* violation({ ...base, value: Statement.Text.make({ text: "Paris" }) })).toBe(
+        "datatype",
+      );
+      expect(yield* violation({ ...base, subjectType: "City" })).toBe("domain");
+      expect(yield* violation({ ...base, subjectType: "Unknown" })).toBe("domain");
+      expect(yield* violation({ ...base, valueType: "Human" })).toBe("range");
+      expect(yield* violation({ property: "urn:P19", subjectType: "Human", value: entity })).toBe(
+        "range",
+      );
+    }),
+  );
 });
