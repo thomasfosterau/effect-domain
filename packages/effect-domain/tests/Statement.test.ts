@@ -171,7 +171,7 @@ describe("Statement.generic and Statement.check", () => {
     expect(places.relationships(PropertyStatement).map(({ constraint }) => constraint)).toEqual([
       "PropertyStatement.subject",
     ]);
-    const decoded = Schema.decodeUnknownSync(PropertyStatement.schema)({
+    const decoded = Schema.decodeSync(PropertyStatement.schema)({
       subject: "h-1",
       property: "urn:P19",
       value: { _tag: "Quantity", amount: "1.50", unit: "urn:metre" },
