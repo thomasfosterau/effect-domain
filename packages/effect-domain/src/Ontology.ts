@@ -80,7 +80,8 @@ interface Erased {
  * redeclares an inherited relationship other than by narrowing its range
  * (with the same cardinality and inverse), or redeclares a plain field as a
  * relationship; or when an inverse's name is already a field, or another
- * inverse, of a type in its range (`REL-002`).
+ * inverse, of a type in its range (`REL-002`); or when two types reify one
+ * property (`Statement.reifies`).
  *
  * @example
  * ```ts
@@ -127,6 +128,7 @@ export function make(types: ReadonlyArray<Type.Any>): Erased {
     });
   }
   const listed = Arr.dedupe(types);
+  checkReified(listed);
   const get = (name: string) => Arr.findFirst(listed, (type) => type.name === name);
   const extent = (type: Type.Any): ReadonlyArray<Type.Any> =>
     Arr.filter(listed, (candidate) => Arr.contains(candidate.ancestors, type.name));
@@ -175,6 +177,29 @@ export function make(types: ReadonlyArray<Type.Any>): Erased {
       }),
   };
 }
+
+/** Throws `DeclarationError` when two types reify one property. */
+const checkReified = (types: ReadonlyArray<Type.Any>): void => {
+  const reified = Arr.flatMap(types, (type) =>
+    Arr.map(
+      Arr.filter(type.correspondences, (c) => c.strength === "reifies"),
+      (c) => [type, c.iri] as const,
+    ),
+  );
+  const twice = Arr.findFirst(reified, ([type, iri], index) =>
+    Option.map(
+      Arr.findFirst(reified.slice(index + 1), ([, other]) => other === iri),
+      ([other]) => [type, other, iri] as const,
+    ),
+  );
+  if (Option.isSome(twice)) {
+    const [type, other, iri] = twice.value;
+    throw new DeclarationError({
+      type: other.name,
+      message: `${type.name} and ${other.name} both reify ${iri}`,
+    });
+  }
+};
 
 /** The field schema `type`'s supertypes give `field`, when one does. */
 const inheritedField = (type: Type.Any, field: string): Option.Option<Schema.Constraint> =>

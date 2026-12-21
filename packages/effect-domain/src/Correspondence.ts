@@ -17,12 +17,14 @@ import type * as Type from "./Type.ts";
  * How closely the app's term matches the published one: `equivalent`
  * (`owl:equivalentClass`, `owl:equivalentProperty`), `narrower` (the app's
  * term is a `rdfs:subClassOf` or `rdfs:subPropertyOf` the published one) or
- * `close` (`skos:closeMatch`: documented, never inferred from).
+ * `close` (`skos:closeMatch`: documented, never inferred from). A type's
+ * `reifies` names the property its instances are statements of
+ * (`Statement.reifies`); it is never inferred from either.
  *
  * @category models
  * @since 0.1.0
  */
-export type Strength = "equivalent" | "narrower" | "close";
+export type Strength = "equivalent" | "narrower" | "close" | "reifies";
 
 /**
  * One correspondence of strength `S` to the published term `iri`.
@@ -100,19 +102,21 @@ export const close = (iri: string): Correspondence<"close"> => ({ strength: "clo
 
 /**
  * Whether an encoding may infer from `correspondence` (it is equivalent or
- * narrower, not close).
+ * narrower, not close or reifies).
  *
  * @category predicates
  * @since 0.1.0
  */
 export const isEmitted = (correspondence: Correspondence): correspondence is Emitted =>
-  correspondence.strength !== "close";
+  correspondence.strength === "equivalent" || correspondence.strength === "narrower";
 
 /**
  * The term relating the app's term to the published one, for an encoding
  * that writes the correspondence out: OWL, RDFS or SKOS, chosen by strength
  * and by whether the app's term is a `class` (a type) or a `property` (a
- * field or relationship).
+ * field or relationship). A type that reifies a property is linked to it
+ * with Wikidata's "Wikidata property" (P1687), the class-to-property link
+ * Wikidata itself uses.
  *
  * @example
  * ```ts
@@ -144,6 +148,10 @@ const predicates = {
     class: "http://www.w3.org/2004/02/skos/core#closeMatch",
     property: "http://www.w3.org/2004/02/skos/core#closeMatch",
   },
+  reifies: {
+    class: "http://www.wikidata.org/prop/direct/P1687",
+    property: "http://www.wikidata.org/prop/direct/P1687",
+  },
 } as const;
 
 /** The annotation key a field's correspondences are stored under. */
@@ -153,7 +161,10 @@ const isCorrespondence = (value: unknown): value is Correspondence =>
   P.hasProperty(value, "strength") &&
   P.hasProperty(value, "iri") &&
   P.isString(value.iri) &&
-  (value.strength === "equivalent" || value.strength === "narrower" || value.strength === "close");
+  (value.strength === "equivalent" ||
+    value.strength === "narrower" ||
+    value.strength === "close" ||
+    value.strength === "reifies");
 
 /**
  * The correspondences annotated on one field's schema, in the order given.

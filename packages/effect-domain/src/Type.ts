@@ -183,12 +183,26 @@ type NarrowingCheck<Own extends Schema.Struct.Fields, Inh> = [Widened<Own, Inh>]
   ? unknown
   : { readonly "~narrowing": `field ${Widened<Own, Inh> & string} must narrow its supertype's` };
 
-/** Throws `DeclarationError` for a malformed IRI, or one IRI named twice on one term (`TYPE-003`). */
+/**
+ * Throws `DeclarationError` for a malformed IRI, one IRI named twice on one
+ * term (`TYPE-003`), a field that reifies, or a type that reifies twice.
+ */
 const checkCorrespondences = (
   type: string,
   term: string,
   correspondences: ReadonlyArray<Correspondence.Correspondence>,
+  kind: "class" | "property",
 ): void => {
+  const reified = Arr.filter(correspondences, (c) => c.strength === "reifies");
+  if (Arr.isReadonlyArrayNonEmpty(reified) && (kind === "property" || reified.length > 1)) {
+    throw new DeclarationError({
+      type,
+      message:
+        kind === "property"
+          ? `${term} is a field; only a type reifies a property`
+          : `${term} reifies more than one property`,
+    });
+  }
   const malformed = Arr.findFirst(correspondences, ({ iri }) => !Correspondence.isIri(iri));
   if (Option.isSome(malformed)) {
     throw new DeclarationError({
@@ -314,9 +328,9 @@ export function make(
     ...own,
   };
   const correspondences = options.correspondences ?? [];
-  checkCorrespondences(name, name, correspondences);
+  checkCorrespondences(name, name, correspondences, "class");
   Arr.forEach(R.toEntries(declared), ([field, schema]) =>
-    checkCorrespondences(name, `${name}.${field}`, Correspondence.ofField(schema)),
+    checkCorrespondences(name, `${name}.${field}`, Correspondence.ofField(schema), "property"),
   );
   const cycle = Arr.findFirst(supertypes, (supertype) => Arr.contains(supertype.ancestors, name));
   if (Option.isSome(cycle)) {

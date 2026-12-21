@@ -514,7 +514,9 @@ const within = (
  * Check a property statement against its property's declaration: the
  * property is the one it names, its value is of the property's datatype
  * (`SomeValue` and `NoValue` fit any), its subject's type is within the
- * domain, and an entity value's type is within the range. Pure, since
+ * domain, and an entity value's type is within the range. A property some
+ * type reifies takes no property statements: they go to that type
+ * ({@link typeFor}), so the two can't disagree. Pure, since
  * `decide` cannot load the property or the entity: an adapter runs it at
  * commit and returns the {@link PropertyViolation} as the command's
  * rejection. Qualifiers are not checked.
@@ -551,7 +553,7 @@ const within = (
  * @since 0.2.0
  */
 export const check = (
-  ontology: Pick<Ontology.Ontology<Type.Any>, "get">,
+  ontology: Pick<Ontology.Ontology<Type.Any>, "get" | "types">,
   property: Property,
   statement: Checked,
 ): Effect.Effect<void, PropertyViolation> => {
@@ -561,6 +563,13 @@ export const check = (
   const unknownOrNone = Value.isAnyOf(["SomeValue", "NoValue"]);
   if (statement.property !== property.iri) {
     return fail("property", `the statement is of ${statement.property}, not ${property.iri}`);
+  }
+  const reifier = typeFor(ontology, property.iri);
+  if (Option.isSome(reifier)) {
+    return fail(
+      "reified",
+      `${reifier.value.name} reifies ${property.iri}; record it as a ${reifier.value.name}`,
+    );
   }
   if (!unknownOrNone(value) && value._tag !== property.datatype) {
     return fail("datatype", `${property.iri} takes ${property.datatype}, not ${value._tag}`);
@@ -585,3 +594,51 @@ export const check = (
   }
   return Effect.void;
 };
+
+/**
+ * Declare, on a type, that its instances are statements of the property
+ * `iri`: a typed relator such as an employment for Wikidata's "employer".
+ * An import routes that property's statements to the type
+ * ({@link typeFor}), and {@link check} refuses property statements of it.
+ * `Ontology.make` refuses two types that reify one property, and `Type.make`
+ * a type that reifies two.
+ *
+ * @example
+ * ```ts
+ * import { Ontology, Relationship, Statement, Type } from "@thomasfosterau/effect-domain"
+ * import * as Option from "effect/Option"
+ * import { strictEqual } from "node:assert"
+ *
+ * const Person = Type.make("Person", {})
+ * const Organisation = Type.make("Organisation", {})
+ * const Employment = Type.make("Employment", {
+ *   correspondences: [Statement.reifies("http://www.wikidata.org/prop/direct/P108")],
+ *   fields: { employee: Relationship.one("Person"), employer: Relationship.one("Organisation") },
+ * })
+ * const ontology = Ontology.make([Person, Organisation, Employment])
+ * const type = Statement.typeFor(ontology, "http://www.wikidata.org/prop/direct/P108")
+ * strictEqual(Option.map(type, (t) => t.name).pipe(Option.getOrUndefined), "Employment")
+ * ```
+ *
+ * @category correspondences
+ * @since 0.2.0
+ */
+export const reifies = (iri: string): Correspondence.Correspondence<"reifies"> => ({
+  strength: "reifies",
+  iri,
+});
+
+/**
+ * The type in `ontology` that reifies the property `iri` ({@link reifies}),
+ * if one does. Only a type's own declaration counts, so its subtypes don't.
+ *
+ * @category getters
+ * @since 0.2.0
+ */
+export const typeFor = (
+  ontology: Pick<Ontology.Ontology<Type.Any>, "types">,
+  iri: string,
+): Option.Option<Type.Any> =>
+  Arr.findFirst(ontology.types, (type) =>
+    Arr.some(type.correspondences, (c) => c.strength === "reifies" && c.iri === iri),
+  );
