@@ -97,6 +97,11 @@ export * as Trait from "./Trait.ts";
 export * as Correspondence from "./Correspondence.ts";
 
 /**
+ * @since 0.2.0
+ */
+export * as Statement from "./Statement.ts";
+
+/**
  * @since 0.1.0
  */
 export * as Archive from "./Archive.ts";
