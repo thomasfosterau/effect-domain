@@ -37,8 +37,8 @@ catalogs:
       specifier: ^0.10.0
       version: 0.10.0
     '@thomasfosterau/effect-ext':
-      specifier: ^0.5.0 || ^0.6.0 || ^0.7.0 || ^0.8.0
-      version: 0.8.1
+      specifier: ^0.13.0
+      version: 0.13.0
     '@types/node':
       specifier: ^26.6.11
       version: 26.6.11
@@ -109,7 +109,7 @@ importers:
     dependencies:
       '@thomasfosterau/effect-ext':
         specifier: 'catalog:'
-        version: 0.8.1(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(effect@4.2.0)
+        version: 0.13.0(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(effect@4.2.0)
     devDependencies:
       '@effect/docgen':
         specifier: 'catalog:'
@@ -1193,18 +1193,21 @@ packages:
     peerDependencies:
       '@testing-library/dom': '>=7.21.4'
 
-  '@thomasfosterau/effect-ext@0.8.1':
-    resolution: {integrity: sha512-LY/PPugI560GKQasDc1mVh6QunJT2Nqnzj7co8AMIbnrvPKRUG+LaVysPNprkO9enx/TDk5BZLFPewQsaRS/Rw==}
+  '@thomasfosterau/effect-ext@0.13.0':
+    resolution: {integrity: sha512-Mn6L8MAlXTN5rD9iEhDPCT04OjvqGf20DYJKKTMogAWFxowhUg3LXeWuMCc3xt9Z8P7NdzRhv4ohXfUFnW+Y1w==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
-      '@effect/platform-node': ^4.0.0
-      '@thomasfosterau/effect-parse': ^0.4.1 || ^0.5.0 || ^0.6.0 || ^0.7.0
+      '@effect/platform-node': ^4.2.0
+      '@thomasfosterau/effect-parse': ^0.5.0 || ^0.6.2 || ^0.7.0
+      '@thomasfosterau/effect-xml': ^0.6.0
       effect: 4.2.0
     peerDependenciesMeta:
       '@effect/platform-node':
         optional: true
       '@thomasfosterau/effect-parse':
+        optional: true
+      '@thomasfosterau/effect-xml':
         optional: true
 
   '@ts-morph/common@0.29.1':
@@ -3124,7 +3127,7 @@ snapshots:
     dependencies:
       '@testing-library/dom': 10.4.2
 
-  '@thomasfosterau/effect-ext@0.8.1(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(effect@4.2.0)':
+  '@thomasfosterau/effect-ext@0.13.0(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(effect@4.2.0)':
     dependencies:
       effect: 4.2.0
     optionalDependencies:

@@ -4,7 +4,7 @@ The kernel. The adapter packages build on it; it never imports them. Invariant I
 
 ## Boundary
 
-- Import only `effect` (a peer), including its unstable `effect/sql`, `effect/persistence` and `effect/reactivity` for the `Sql*` modules, `@thomasfosterau/effect-ext/Query` (a dependency, ADR-0010) for reads, and `@thomasfosterau/effect-ext/Langtag` for locales (ADR-0012). Never `node:*`, a driver, Drizzle, effect-jsonapi or legation: the kernel runs in the browser, where `decide` runs against a client replica. The rule `effect-domain/kernel-stays-backend-free` in `fallow-rules.json` enforces it.
+- Import only `effect` (a peer), including its unstable `effect/sql`, `effect/persistence` and `effect/reactivity` for the `Sql*` modules, `@thomasfosterau/effect-ext/Query` (a dependency, ADR-0010) for reads, `@thomasfosterau/effect-ext/Langtag` for locales (ADR-0012) and `@thomasfosterau/effect-ext/Edtf` for statement dates (ADR-0014). Never `node:*`, a driver, Drizzle, effect-jsonapi or legation: the kernel runs in the browser, where `decide` runs against a client replica. The rule `effect-domain/kernel-stays-backend-free` in `fallow-rules.json` enforces it.
 - The `Sql*` modules never import a driver package (`@effect/sql-pg`, `@effect/sql-sqlite-*`): those are the application's, and the tests' dev dependencies. Driver-specific SQL goes through `sql.onDialectOrElse`.
 - The in-memory backend is public as `./Testing`, one copy shared by the kernel's suites, the adapters' parity suites and the applications' stories. It is off the root barrel and imported by no other kernel module. It enforces exactly the port contracts in [docs/README.md](../../docs/README.md#the-ports): change a contract and the fake together.
 

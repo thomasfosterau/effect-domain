@@ -42,6 +42,7 @@
     "./FieldRole": "./src/FieldRole.ts",
     "./Ontology": "./src/Ontology.ts",
     "./OpenStatement": "./src/OpenStatement.ts",
+    "./Statement": "./src/Statement.ts",
     "./Read": "./src/Read.ts",
     "./Outbox": "./src/Outbox.ts",
     "./Locale": "./src/Locale.ts",
@@ -102,6 +103,10 @@
       "./OpenStatement": {
         "types": "./dist/OpenStatement.d.ts",
         "default": "./dist/OpenStatement.js"
+      },
+      "./Statement": {
+        "types": "./dist/Statement.d.ts",
+        "default": "./dist/Statement.js"
       },
       "./Read": {
         "types": "./dist/Read.d.ts",
