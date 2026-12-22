@@ -1,5 +1,25 @@
 # @thomasfosterau/effect-domain
 
+## 0.2.0
+
+### Minor Changes
+
+- [#116](https://github.com/thomasfosterau/effect-domain/pull/116) [`c0751d7`](https://github.com/thomasfosterau/effect-domain/commit/c0751d7b699d15315ead010ba99ce3ffd4bf6bce) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `History`: every `Repository.Save` now carries a required `change` (the action, time, actor and the details given with `History.withDetails`), and a backend that keeps versions fills the new `aggregate.History` port, as `Testing.repository` does. `Aggregate.revert` takes an instance back to a past version as a new one, with `History.reapply` building its next state, and `Aggregate.execute` takes `{ expected }`, failing the new `StaleVersion` when the instance has moved on. A missing version fails `VersionNotFound`.
+
+  Code that calls a repository's `save` directly must pass a `change`; repositories that keep only the current state need no change.
+
+- [#114](https://github.com/thomasfosterau/effect-domain/pull/114) [`d5dff5e`](https://github.com/thomasfosterau/effect-domain/commit/d5dff5e248ca1e39bea2e62716f3542ef4ffa3fe) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `Identifiers` and `Matches` traits. `Identifiers.trait` keeps an instance's external identifiers (scheme, value and an optional EDTF valid period) as a versioned field, `Identifiers.rejectTaken` maps a backend's scheme-and-value unique constraint to `IdentifierTaken`, and `Identifiers.iri` formats one through a scheme's formatter URL. `Matches.trait` records SKOS-style matches to external IRIs with a strength and optional certainty, and `Matches.exact` lists the exact ones.
+
+- [#112](https://github.com/thomasfosterau/effect-domain/pull/112) [`74b75c7`](https://github.com/thomasfosterau/effect-domain/commit/74b75c799381f8e9207e4934e255f705b517cc9b) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add property statements to `Statement`: `Value` (entity, text, monolingual text, quantity, EDTF time, external id, URL, globe coordinate, typed literal, some value, no value), `fromTerm` for promoting an open statement's term, `Property` declarations with a datatype, domain and range, `Qualifier`, the `generic` trait, and `check`, which fails with the new `PropertyViolation`.
+
+- [#115](https://github.com/thomasfosterau/effect-domain/pull/115) [`365f87f`](https://github.com/thomasfosterau/effect-domain/commit/365f87fc92bed346869f7bae830d8be0ac331731) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `Statement.reifies(propertyIri)`, a correspondence declaring that a type's instances are statements of a property, and `Statement.typeFor(ontology, propertyIri)`, which finds that type. `Ontology.make` refuses two types reifying one property, `Type.make` a type reifying two or a field reifying at all, and `Statement.check` now fails with the reason `"reified"` for a property statement of a reified property. `Correspondence.Strength` gains `"reifies"`, which encodings never infer from and link with Wikidata's P1687.
+
+- [#111](https://github.com/thomasfosterau/effect-domain/pull/111) [`96d810b`](https://github.com/thomasfosterau/effect-domain/commit/96d810bf53457efb1a3b94eaecf3d71b867164e0) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `Statement`: a trait giving a type a rank (preferred, normal or deprecated; normal when left out), an optional certainty and an optional EDTF valid period, with `SetRank` and `RankChanged`, and `Statement.best`, Wikidata's truthy rule. The kernel now depends on `@thomasfosterau/effect-ext` ^0.13.0 for `Edtf`.
+
+### Patch Changes
+
+- [#117](https://github.com/thomasfosterau/effect-domain/pull/117) [`2ebeb07`](https://github.com/thomasfosterau/effect-domain/commit/2ebeb0777127efb37dc4cfc1feca2e2745f5cb17) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `VersionTree.define` accepts a keyed level of the same name on a leaf and on a leaf below it. A leaf reads only its own keyed level, so the two never meet.
+
 ## 0.1.1
 
 No changes in this release.
