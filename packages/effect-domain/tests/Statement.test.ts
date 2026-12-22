@@ -212,3 +212,70 @@ describe("Statement.generic and Statement.check", () => {
     }),
   );
 });
+
+describe("Statement.reifies and Statement.typeFor", () => {
+  const p108 = "http://www.wikidata.org/prop/direct/P108";
+  const Organisation = Type.make("Organisation", {});
+  const Employ = Type.make("Employment", {
+    correspondences: [Statement.reifies(p108)],
+    fields: { employee: Relationship.one("Person"), employer: Relationship.one("Organisation") },
+  });
+  const Internship = Type.make("Internship", { supertypes: [Employ] });
+  const work = Ontology.make([Person, Organisation, Employ, Internship]);
+
+  it("finds the type that declares it, not its subtypes, and none for other properties", () => {
+    expect(Option.map(Statement.typeFor(work, p108), (type) => type.name)).toEqual(
+      Option.some("Employment"),
+    );
+    expect(Statement.typeFor(work, "http://www.wikidata.org/prop/direct/P19")).toEqual(
+      Option.none(),
+    );
+  });
+
+  it("is neither inferred from nor emitted as a class", () => {
+    expect(Correspondence.classesOf(Employ)).toEqual([]);
+    expect(Correspondence.predicate(Statement.reifies(p108), "class")).toBe(
+      "http://www.wikidata.org/prop/direct/P1687",
+    );
+  });
+
+  it("refuses two types reifying one property, a type reifying two, and a field reifying", () => {
+    const Job = Type.make("Job", { correspondences: [Statement.reifies(p108)] });
+    expect(() => Ontology.make([Person, Organisation, Employ, Job])).toThrow(
+      "Employment and Job both reify",
+    );
+    expect(() =>
+      Type.make("Both", {
+        correspondences: [
+          Statement.reifies(p108),
+          Statement.reifies("http://www.wikidata.org/prop/direct/P69"),
+        ],
+      }),
+    ).toThrow("reifies more than one property");
+    expect(() =>
+      Type.make("Field", {
+        fields: { employer: Schema.String.pipe(Correspondence.annotate(Statement.reifies(p108))) },
+      }),
+    ).toThrow("only a type reifies a property");
+  });
+
+  it.effect("refuses property statements of a reified property", () =>
+    Effect.gen(function* () {
+      const employer = Statement.Property.make({
+        iri: p108,
+        datatype: "Entity",
+        domain: Option.none(),
+        range: Option.none(),
+      });
+      const violation = yield* Effect.flip(
+        Statement.check(work, employer, {
+          property: p108,
+          subjectType: "Person",
+          value: Statement.Entity.make({ ref: "o-1" }),
+          valueType: "Organisation",
+        }),
+      );
+      expect(violation.reason).toBe("reified");
+    }),
+  );
+});
