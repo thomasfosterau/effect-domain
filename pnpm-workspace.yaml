@@ -31,7 +31,7 @@ catalog:
   effect: 4.2.0
   # The kernel's one dependency besides `effect`: `Query` for reads, `Langtag` and `Edtf` (ADR-0010, ADR-0014).
   "@thomasfosterau/effect-ext": ^0.13.0
-  fallow: 3.48.0
+  fallow: 3.59.1
   # TS6 for JS-API consumers (docgen, editors); `@typescript/native` is TS7.
   typescript: "npm:@typescript/typescript6@6.0.2"
   "@typescript/native": "npm:typescript@7.0.2"
