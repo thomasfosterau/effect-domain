@@ -22,6 +22,7 @@ import type {
 } from "../../Aggregate.ts";
 import {
   creating,
+  declaring,
   everything,
   type Handler,
   notApplicable,
@@ -211,7 +212,12 @@ const buildRooted = <
       Event,
       Command | (typeof command)["Type"],
       Rejection | Effect.Error<ReturnType<typeof decide>>
-    >(definition, [...commands, command], [...handlers, creating(command, decide)], constraints),
+    >(
+      definition,
+      declaring(commands, command),
+      [...handlers, creating(command, decide)],
+      constraints,
+    ),
   handles: (command, decide) =>
     buildRooted<
       Root,
@@ -222,7 +228,7 @@ const buildRooted = <
       Rejection | Effect.Error<ReturnType<typeof decide>>
     >(
       definition,
-      [...commands, command],
+      declaring(commands, command),
       [
         ...handlers,
         updating(Option.some(definition.root), command, everything, decide, unreachable),
@@ -247,7 +253,7 @@ const buildRooted = <
           Rejection | Effect.Error<ReturnType<typeof decide>> | CommandNotApplicable
         >(
           definition,
-          [...commands, command],
+          declaring(commands, command),
           [
             ...handlers,
             updating(
