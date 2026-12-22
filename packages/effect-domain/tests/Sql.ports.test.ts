@@ -20,6 +20,7 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import { DeadlockError, SqlError, SqlSyntaxError } from "effect/sql/SqlError";
 import { describe, expect } from "vite-plus/test";
+import { change } from "./fixtures/change.ts";
 import { Counter, counterTable } from "./fixtures/SqlCounter.ts";
 
 describe("fromSqlError", () => {
@@ -51,7 +52,12 @@ describe("SqlRepository", () => {
       const exit = yield* Effect.exit(
         Transaction.atomically(
           Counter.Repository.use((repo) =>
-            repo.save({ id: "c-1", expected: Option.none(), state: { title: "t", count: 0 } }),
+            repo.save({
+              id: "c-1",
+              expected: Option.none(),
+              state: { title: "t", count: 0 },
+              change,
+            }),
           ),
         ),
       );

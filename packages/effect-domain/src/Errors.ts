@@ -302,3 +302,39 @@ export class IdentifierTaken extends Schema.TaggedError<
   /** The backend's description of the offending identifier, when it gives one. */
   detail: Schema.Option(Schema.String),
 }) {}
+
+/**
+ * The caller made its change against a version that is no longer the current
+ * one: the `expected` version it passed to `Aggregate.execute` or
+ * `Aggregate.revert` is not `actual`. Nothing is decided or written. Unlike
+ * {@link VersionConflict}, a race between two writers, retrying cannot help:
+ * the caller has to look at the current state first.
+ *
+ * @category errors
+ * @since 0.2.0
+ */
+export class StaleVersion extends Schema.TaggedError<
+  StaleVersion,
+  { readonly brand: unique symbol }
+>()("StaleVersion", {
+  aggregate: Schema.String,
+  id: Schema.String,
+  expected: Schema.BigInt,
+  actual: Schema.BigInt,
+}) {}
+
+/**
+ * `Aggregate.revert` named a version the instance's history does not hold in
+ * full. Nothing is written.
+ *
+ * @category errors
+ * @since 0.2.0
+ */
+export class VersionNotFound extends Schema.TaggedError<
+  VersionNotFound,
+  { readonly brand: unique symbol }
+>()("VersionNotFound", {
+  aggregate: Schema.String,
+  id: Schema.String,
+  version: Schema.BigInt,
+}) {}

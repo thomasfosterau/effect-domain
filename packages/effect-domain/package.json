@@ -40,6 +40,7 @@
     "./Decision": "./src/Decision.ts",
     "./Errors": "./src/Errors.ts",
     "./FieldRole": "./src/FieldRole.ts",
+    "./History": "./src/History.ts",
     "./Ontology": "./src/Ontology.ts",
     "./OpenStatement": "./src/OpenStatement.ts",
     "./Statement": "./src/Statement.ts",
@@ -97,6 +98,10 @@
       "./FieldRole": {
         "types": "./dist/FieldRole.d.ts",
         "default": "./dist/FieldRole.js"
+      },
+      "./History": {
+        "types": "./dist/History.d.ts",
+        "default": "./dist/History.js"
       },
       "./Ontology": {
         "types": "./dist/Ontology.d.ts",

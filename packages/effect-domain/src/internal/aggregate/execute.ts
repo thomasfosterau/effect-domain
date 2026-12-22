@@ -13,10 +13,13 @@ import {
   AggregateNotFound,
   CrossTenantAccess,
   InstanceArchived,
+  StaleVersion,
   type StoredStateInvalid,
   type TransientFailure,
   type VersionConflict,
+  VersionNotFound,
 } from "../../Errors.ts";
+import * as History from "../../History.ts";
 import { Outbox, type Event as OutboxEvent } from "../../Outbox.ts";
 import type * as Repository from "../../Repository.ts";
 import * as Stamp from "../../Stamp.ts";
@@ -28,9 +31,52 @@ import type {
   Concerns,
   Executed,
   MessageSchema,
+  Revert,
   Tagged,
 } from "../../Aggregate.ts";
 import { dispatch } from "./definition.ts";
+
+/** The tag `InstanceArchived` names for a revert, which has no command. */
+const REVERT = "Revert";
+
+/** Who runs a decision: the instance's encoded id, the command's tag and the commit. */
+interface Attempt {
+  readonly encodedId: string;
+  readonly command: string;
+  readonly commit: Stamp.Commit;
+}
+
+/** Run `choose` behind the tenant and archive checks, and stamp the state it accepts. */
+const settle = Effect.fnUntraced(function* <State, Event, E>(
+  aggregate: { readonly name: string; readonly concerns: Option.Option<Concerns<State>> },
+  current: Option.Option<State>,
+  { encodedId, command, commit }: Attempt,
+  choose: Effect.Effect<Decision.Decision<State, Event>, E>,
+) {
+  const crossTenant = new CrossTenantAccess({ aggregate: aggregate.name, id: encodedId });
+  if (Option.isSome(aggregate.concerns) && Option.isSome(current)) {
+    const concerns = aggregate.concerns.value;
+    const tenant = concerns.tenantOf(current.value);
+    if (Option.isSome(tenant) && !Option.contains(commit.tenant, tenant.value)) {
+      return yield* crossTenant;
+    }
+    if (concerns.isArchived(current.value) && commit.archiving === "keep") {
+      return yield* new InstanceArchived({ aggregate: aggregate.name, id: encodedId, command });
+    }
+  }
+  const decision = yield* choose;
+  if (Decision.isUnchanged(decision)) {
+    return decision;
+  }
+  const state = yield* Option.match(aggregate.concerns, {
+    onNone: () => Effect.succeed(decision.state),
+    onSome: (concerns) =>
+      Effect.fromOption(concerns.stamp(decision.state, current, commit)).pipe(
+        Effect.mapError(() => crossTenant),
+      ),
+  });
+  return Decision.accept(state, decision.events);
+});
 
 export const decide = <
   Name extends string,
@@ -50,39 +96,122 @@ export const decide = <
   Rejection | AggregateNotFound | AggregateAlreadyExists | CrossTenantAccess | InstanceArchived
 > =>
   Effect.gen(function* () {
-    const encodedId = yield* Schema.encodeEffect(aggregate.id)(id).pipe(Effect.orDie);
-    const stamped: Stamp.Commit = { ...commit, archiving: Archive.intentOf(command) };
-    const context = { id, name: aggregate.name, encodedId };
-    const crossTenant = new CrossTenantAccess({ aggregate: aggregate.name, id: encodedId });
-    if (Option.isSome(aggregate.concerns) && Option.isSome(current)) {
-      const concerns = aggregate.concerns.value;
-      const tenant = concerns.tenantOf(current.value);
-      if (Option.isSome(tenant) && !Option.contains(stamped.tenant, tenant.value)) {
-        return yield* crossTenant;
-      }
-      if (concerns.isArchived(current.value) && stamped.archiving === "keep") {
-        return yield* new InstanceArchived({
-          aggregate: aggregate.name,
-          id: encodedId,
-          command: command._tag,
-        });
-      }
-    }
-    const decision = yield* dispatch(aggregate, command, current, context);
-    if (Decision.isUnchanged(decision)) {
-      return decision;
-    }
-    const state = yield* Option.match(aggregate.concerns, {
-      onNone: () => Effect.succeed(decision.state),
-      onSome: (concerns) =>
-        Effect.fromOption(concerns.stamp(decision.state, current, stamped)).pipe(
-          Effect.mapError(() => crossTenant),
-        ),
-    });
-    return Decision.accept(state, decision.events);
+    const encodedId = yield* encodeId(aggregate, id);
+    return yield* settle(
+      aggregate,
+      current,
+      {
+        encodedId,
+        command: command._tag,
+        commit: { ...commit, archiving: Archive.intentOf(command) },
+      },
+      dispatch(aggregate, command, current, { id, name: aggregate.name, encodedId }),
+    );
   });
 
-export const execute = <
+const encodeId = <Id>(aggregate: { readonly id: Schema.Codec<Id, string> }, id: Id) =>
+  Effect.orDie(Schema.encodeEffect(aggregate.id)(id));
+
+/** Fails `StaleVersion` when the instance is not at the version the caller saw (`HISTORY-002`). */
+const checkExpected = (
+  aggregate: string,
+  id: string,
+  current: Option.Option<Repository.Loaded<unknown>>,
+  expected: Repository.Version,
+): Effect.Effect<void, StaleVersion> =>
+  Option.match(current, {
+    onNone: () => Effect.void,
+    onSome: ({ version }) =>
+      version === expected
+        ? Effect.void
+        : Effect.fail(new StaleVersion({ aggregate, id, expected, actual: version })),
+  });
+
+const actionOf = (creating: boolean, archiving: Stamp.Commit["archiving"]): History.Action =>
+  creating ? "create" : archiving === "keep" ? "update" : archiving;
+
+/** Save what was accepted at the version it was decided on, and record its events. */
+const commitDecision = Effect.fnUntraced(function* <
+  Name extends string,
+  Id,
+  State,
+  Event extends Tagged,
+  Command extends Tagged,
+  Rejection,
+>(
+  aggregate: Aggregate<Name, Id, State, Event, Command, Rejection>,
+  id: Id,
+  current: Option.Option<Repository.Loaded<State>>,
+  commit: Stamp.Commit,
+  decision: Decision.Decision<State, Event>,
+) {
+  if (Decision.isUnchanged(decision)) {
+    // Only an existing instance can be left unchanged.
+    const { state, version } = yield* Effect.fromOption(current).pipe(Effect.orDie);
+    return { id, state, version, events: Arr.empty<Event>() };
+  }
+  const { state } = decision;
+  const repository = yield* aggregate.Repository;
+  const details = yield* Effect.serviceOption(History.CurrentDetails);
+  const version = yield* repository
+    .save({
+      id,
+      expected: Option.map(current, (loaded) => loaded.version),
+      state,
+      change: {
+        action: actionOf(Option.isNone(current), commit.archiving),
+        at: commit.at,
+        actor: commit.actor,
+        details: Option.getOrElse(details, () => History.noDetails),
+      },
+    })
+    .pipe(
+      Effect.catchTag("ConstraintViolated", (violation) =>
+        Option.match(R.get(aggregate.constraints, violation.constraint), {
+          onNone: () => Effect.die(violation),
+          onSome: (reject) => Effect.fail(reject(violation, { id, state })),
+        }),
+      ),
+    );
+  if (Arr.isReadonlyArrayNonEmpty(decision.events)) {
+    const outbox = yield* Outbox;
+    const events = yield* encodeEvents(aggregate.events, decision.events);
+    const encodedId = yield* encodeId(aggregate, id);
+    yield* outbox.record({ aggregate: aggregate.name, id: encodedId, version, events });
+  }
+  return { id, state, version, events: decision.events };
+});
+
+/** The failures of any command, whichever instance it reaches. */
+type Failure<Rejection> =
+  | Rejection
+  | AggregateNotFound
+  | AggregateAlreadyExists
+  | CrossTenantAccess
+  | InstanceArchived
+  | VersionConflict
+  | StoredStateInvalid
+  | TransientFailure;
+
+export function execute<
+  Name extends string,
+  Id,
+  State,
+  Event extends Tagged,
+  Command extends Tagged,
+  Rejection,
+>(
+  aggregate: Aggregate<Name, Id, State, Event, Command, Rejection>,
+  id: Id,
+  command: Command,
+  options: { readonly expected: Repository.Version },
+): Effect.Effect<
+  Executed<Id, State, Event>,
+  Failure<Rejection> | StaleVersion,
+  Repository.For<Name> | Outbox | InTransaction
+>;
+// Last, so that `ReturnType<typeof execute>` is the form without `StaleVersion`.
+export function execute<
   Name extends string,
   Id,
   State,
@@ -95,21 +224,34 @@ export const execute = <
   command: Command,
 ): Effect.Effect<
   Executed<Id, State, Event>,
-  | Rejection
-  | AggregateNotFound
-  | AggregateAlreadyExists
-  | CrossTenantAccess
-  | InstanceArchived
-  | VersionConflict
-  | StoredStateInvalid
-  | TransientFailure,
+  Failure<Rejection>,
   Repository.For<Name> | Outbox | InTransaction
-> =>
-  Effect.gen(function* () {
+>;
+export function execute<
+  Name extends string,
+  Id,
+  State,
+  Event extends Tagged,
+  Command extends Tagged,
+  Rejection,
+>(
+  aggregate: Aggregate<Name, Id, State, Event, Command, Rejection>,
+  id: Id,
+  command: Command,
+  options?: { readonly expected: Repository.Version },
+): Effect.Effect<
+  Executed<Id, State, Event>,
+  Failure<Rejection> | StaleVersion,
+  Repository.For<Name> | Outbox | InTransaction
+> {
+  return Effect.gen(function* () {
     const repository = yield* aggregate.Repository;
-    const encodedId = yield* Schema.encodeEffect(aggregate.id)(id).pipe(Effect.orDie);
     const commit = yield* currentCommit;
     const current = yield* repository.load(id);
+    if (options !== undefined) {
+      const encodedId = yield* encodeId(aggregate, id);
+      yield* checkExpected(aggregate.name, encodedId, current, options.expected);
+    }
     const decision = yield* decide(
       aggregate,
       id,
@@ -117,32 +259,69 @@ export const execute = <
       Option.map(current, (loaded) => loaded.state),
       commit,
     );
-    if (Decision.isUnchanged(decision)) {
-      // Only an update handler returns `Unchanged`, and it fails without an instance.
-      const { state, version } = yield* Effect.fromOption(current).pipe(Effect.orDie);
-      return { id, state, version, events: [] };
+    const stamped = { ...commit, archiving: Archive.intentOf(command) };
+    return yield* commitDecision(aggregate, id, current, stamped, decision);
+  });
+}
+
+export const revert = <
+  Name extends string,
+  Id,
+  State,
+  Event extends Tagged,
+  Command extends Tagged,
+  Rejection,
+  Rejects,
+>(
+  aggregate: Aggregate<Name, Id, State, Event, Command, Rejection>,
+  id: Id,
+  options: Revert<Id, State, Event, Rejects>,
+): Effect.Effect<
+  Executed<Id, State, Event>,
+  | Rejection
+  | Rejects
+  | AggregateNotFound
+  | VersionNotFound
+  | StaleVersion
+  | CrossTenantAccess
+  | InstanceArchived
+  | VersionConflict
+  | StoredStateInvalid
+  | TransientFailure,
+  Repository.For<Name> | History.For<Name> | Outbox | InTransaction
+> =>
+  Effect.gen(function* () {
+    const repository = yield* aggregate.Repository;
+    const history = yield* aggregate.History;
+    const encodedId = yield* encodeId(aggregate, id);
+    const commit: Stamp.Commit = { ...(yield* currentCommit), archiving: "keep" };
+    // Read before the load, so that nothing is read between the load and the save (`AGG-001`).
+    const past = yield* history.at(id, options.version);
+    const current = yield* repository.load(id);
+    if (Option.isNone(current)) {
+      return yield* new AggregateNotFound({ aggregate: aggregate.name, id: encodedId });
     }
-    const { state } = decision;
-    const version = yield* repository
-      .save({
-        id,
-        expected: Option.map(current, (loaded) => loaded.version),
-        state,
-      })
-      .pipe(
-        Effect.catchTag("ConstraintViolated", (violation) =>
-          Option.match(R.get(aggregate.constraints, violation.constraint), {
-            onNone: () => Effect.die(violation),
-            onSome: (reject) => Effect.fail(reject(violation, { id, state })),
-          }),
+    if (options.expected !== undefined) {
+      yield* checkExpected(aggregate.name, encodedId, current, options.expected);
+    }
+    const { state } = current.value;
+    const decision = yield* settle(
+      aggregate,
+      Option.some(state),
+      { encodedId, command: REVERT, commit },
+      Effect.fromOption(past).pipe(
+        Effect.mapError(
+          () =>
+            new VersionNotFound({
+              aggregate: aggregate.name,
+              id: encodedId,
+              version: options.version,
+            }),
         ),
-      );
-    if (Arr.isReadonlyArrayNonEmpty(decision.events)) {
-      const outbox = yield* Outbox;
-      const events = yield* encodeEvents(aggregate.events, decision.events);
-      yield* outbox.record({ aggregate: aggregate.name, id: encodedId, version, events });
-    }
-    return { id, state, version, events: decision.events };
+        Effect.flatMap((version) => options.decide(state, version.state, { id })),
+      ),
+    );
+    return yield* commitDecision(aggregate, id, current, commit, decision);
   });
 
 export const currentCommit: Effect.Effect<Commit> = Effect.all(

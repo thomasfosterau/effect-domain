@@ -22,6 +22,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import type { SqlError } from "effect/sql/SqlError";
 import * as Statement from "effect/sql/Statement";
 import { expect } from "vite-plus/test";
+import { change } from "./fixtures/change.ts";
 import {
   Counter,
   counterTable,
@@ -221,7 +222,7 @@ export const suite = (driver: Driver) => {
         const save = (expected: Option.Option<bigint>, title = "Visitors") =>
           Transaction.atomically(
             Counter.Repository.use((repo) =>
-              repo.save({ id: "c-1", expected, state: { title, count: 1 } }),
+              repo.save({ id: "c-1", expected, state: { title, count: 1 }, change }),
             ),
           );
         expect(yield* save(Option.none())).toBe(0n);
@@ -262,6 +263,7 @@ export const suite = (driver: Driver) => {
                 id: "c-2",
                 expected: Option.none(),
                 state: { title: "Visitors", count: 0 },
+                change,
               }),
             ),
           ),
