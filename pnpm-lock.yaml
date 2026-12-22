@@ -45,6 +45,9 @@ catalogs:
     '@enfect/oxlint':
       specifier: ^0.10.0
       version: 0.10.0
+    '@thomasfosterau/alchemy-github':
+      specifier: ^0.1.1
+      version: 0.1.1
     '@thomasfosterau/effect-ext':
       specifier: ^0.13.0
       version: 0.13.0
@@ -105,6 +108,9 @@ importers:
       '@enfect/oxlint':
         specifier: 'catalog:'
         version: 0.10.0
+      '@thomasfosterau/alchemy-github':
+        specifier: 'catalog:'
+        version: 0.1.1(@alchemy.run/github@2.0.0-beta.87(alchemy@2.0.0-beta.87(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(@typescript/typescript6@6.0.2)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(effect@4.2.0)(ws@8.23.1))(effect@4.2.0))(alchemy@2.0.0-beta.87(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(@typescript/typescript6@6.0.2)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(effect@4.2.0)(ws@8.23.1))(effect@4.2.0)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
@@ -1561,6 +1567,13 @@ packages:
     engines: {node: '>=12', npm: '>=6'}
     peerDependencies:
       '@testing-library/dom': '>=7.21.4'
+
+  '@thomasfosterau/alchemy-github@0.1.1':
+    resolution: {integrity: sha512-4sNgzHeuVow7ytAoQOWgPDmBbdrbKbIinTFQBY8kpenQw5fzgLaS34WIAMcCoxQAsGowFMNhK/9db6FgVBxNwA==}
+    peerDependencies:
+      '@alchemy.run/github': ^2.0.0-beta.87
+      alchemy: ^2.0.0-beta.87
+      effect: 4.2.0
 
   '@thomasfosterau/effect-ext@0.13.0':
     resolution: {integrity: sha512-Mn6L8MAlXTN5rD9iEhDPCT04OjvqGf20DYJKKTMogAWFxowhUg3LXeWuMCc3xt9Z8P7NdzRhv4ohXfUFnW+Y1w==}
@@ -3926,6 +3939,13 @@ snapshots:
   '@testing-library/user-event@14.6.13(@testing-library/dom@10.4.2)':
     dependencies:
       '@testing-library/dom': 10.4.2
+
+  '@thomasfosterau/alchemy-github@0.1.1(@alchemy.run/github@2.0.0-beta.87(alchemy@2.0.0-beta.87(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(@typescript/typescript6@6.0.2)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(effect@4.2.0)(ws@8.23.1))(effect@4.2.0))(alchemy@2.0.0-beta.87(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(@typescript/typescript6@6.0.2)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(effect@4.2.0)(ws@8.23.1))(effect@4.2.0)':
+    dependencies:
+      '@alchemy.run/github': 2.0.0-beta.87(alchemy@2.0.0-beta.87(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(@typescript/typescript6@6.0.2)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(effect@4.2.0)(ws@8.23.1))(effect@4.2.0)
+      '@distilled.cloud/github': 1.0.0-rc.20(effect@4.2.0)
+      alchemy: 2.0.0-beta.87(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.11)(@typescript/typescript6@6.0.2)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(effect@4.2.0)(ws@8.23.1)
+      effect: 4.2.0
 
   '@thomasfosterau/effect-ext@0.13.0(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.3.1))(effect@4.2.0)':
     dependencies:
