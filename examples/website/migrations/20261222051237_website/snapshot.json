@@ -1,0 +1,3270 @@
+{
+  "type": "base",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "27e62515-3c06-4bf2-a5cf-efc6e592f14c",
+  "prevIds": ["00000000-0000-0000-0000-000000000000"],
+  "footprints": [
+    {
+      "statementType": "create_schema",
+      "statementTarget": ["schema", "website"],
+      "writes": ["s|sch|website", "n|sch|website", "e|sch|website"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "website", "Article"],
+      "writes": [
+        "s|tbl|website.Article",
+        "n|tbl|website.Article",
+        "e|tbl|website.Article",
+        "n|rel|website.Article",
+        "n|type|website.Article",
+        "n|rel|website.Article_pkey",
+        "n|rel|website.Article_id_type_unique"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "website", "Article_version"],
+      "writes": [
+        "s|tbl|website.Article_version",
+        "n|tbl|website.Article_version",
+        "e|tbl|website.Article_version",
+        "n|rel|website.Article_version",
+        "n|type|website.Article_version",
+        "n|rel|website.Article_version_pkey"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "website", "BlogPosting"],
+      "writes": [
+        "s|tbl|website.BlogPosting",
+        "n|tbl|website.BlogPosting",
+        "e|tbl|website.BlogPosting",
+        "n|rel|website.BlogPosting",
+        "n|type|website.BlogPosting",
+        "n|rel|website.BlogPosting_pkey",
+        "n|rel|website.BlogPosting_id_type_unique"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "website", "BlogPosting_version"],
+      "writes": [
+        "s|tbl|website.BlogPosting_version",
+        "n|tbl|website.BlogPosting_version",
+        "e|tbl|website.BlogPosting_version",
+        "n|rel|website.BlogPosting_version",
+        "n|type|website.BlogPosting_version",
+        "n|rel|website.BlogPosting_version_pkey"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "website", "Citation"],
+      "writes": [
+        "s|tbl|website.Citation",
+        "n|tbl|website.Citation",
+        "e|tbl|website.Citation",
+        "n|rel|website.Citation",
+        "n|type|website.Citation",
+        "n|rel|website.Citation_pkey",
+        "n|rel|website.Citation_id_type_unique"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "website", "citation_node"],
+      "writes": [
+        "s|tbl|website.citation_node",
+        "n|tbl|website.citation_node",
+        "e|tbl|website.citation_node",
+        "n|rel|website.citation_node",
+        "n|type|website.citation_node",
+        "n|rel|website.citation_node_pkey",
+        "n|rel|website.citation_node_id_type_unique"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "website", "citation_node_version"],
+      "writes": [
+        "s|tbl|website.citation_node_version",
+        "n|tbl|website.citation_node_version",
+        "e|tbl|website.citation_node_version",
+        "n|rel|website.citation_node_version",
+        "n|type|website.citation_node_version",
+        "n|rel|website.citation_node_version_pkey"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "website", "Citation_version"],
+      "writes": [
+        "s|tbl|website.Citation_version",
+        "n|tbl|website.Citation_version",
+        "e|tbl|website.Citation_version",
+        "n|rel|website.Citation_version",
+        "n|type|website.Citation_version",
+        "n|rel|website.Citation_version_pkey"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "website", "Concept"],
+      "writes": [
+        "s|tbl|website.Concept",
+        "n|tbl|website.Concept",
+        "e|tbl|website.Concept",
+        "n|rel|website.Concept",
+        "n|type|website.Concept",
+        "n|rel|website.Concept_pkey",
+        "n|rel|website.Concept_id_type_unique"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "website", "concept_node"],
+      "writes": [
+        "s|tbl|website.concept_node",
+        "n|tbl|website.concept_node",
+        "e|tbl|website.concept_node",
+        "n|rel|website.concept_node",
+        "n|type|website.concept_node",
+        "n|rel|website.concept_node_pkey",
+        "n|rel|website.concept_node_id_type_unique"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "website", "concept_node_version"],
+      "writes": [
+        "s|tbl|website.concept_node_version",
+        "n|tbl|website.concept_node_version",
+        "e|tbl|website.concept_node_version",
+        "n|rel|website.concept_node_version",
+        "n|type|website.concept_node_version",
+        "n|rel|website.concept_node_version_pkey"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "website", "Concept_version"],
+      "writes": [
+        "s|tbl|website.Concept_version",
+        "n|tbl|website.Concept_version",
+        "e|tbl|website.Concept_version",
+        "n|rel|website.Concept_version",
+        "n|type|website.Concept_version",
+        "n|rel|website.Concept_version_pkey"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "website", "CreativeWork"],
+      "writes": [
+        "s|tbl|website.CreativeWork",
+        "n|tbl|website.CreativeWork",
+        "e|tbl|website.CreativeWork",
+        "n|rel|website.CreativeWork",
+        "n|type|website.CreativeWork",
+        "n|rel|website.CreativeWork_pkey",
+        "n|rel|website.CreativeWork_id_type_unique"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "website", "CreativeWork_version"],
+      "writes": [
+        "s|tbl|website.CreativeWork_version",
+        "n|tbl|website.CreativeWork_version",
+        "e|tbl|website.CreativeWork_version",
+        "n|rel|website.CreativeWork_version",
+        "n|type|website.CreativeWork_version",
+        "n|rel|website.CreativeWork_version_pkey"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "website", "document"],
+      "writes": [
+        "s|tbl|website.document",
+        "n|tbl|website.document",
+        "e|tbl|website.document",
+        "n|rel|website.document",
+        "n|type|website.document",
+        "n|rel|website.document_pkey"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "website", "Note"],
+      "writes": [
+        "s|tbl|website.Note",
+        "n|tbl|website.Note",
+        "e|tbl|website.Note",
+        "n|rel|website.Note",
+        "n|type|website.Note",
+        "n|rel|website.Note_pkey",
+        "n|rel|website.Note_id_type_unique"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "website", "Note_version"],
+      "writes": [
+        "s|tbl|website.Note_version",
+        "n|tbl|website.Note_version",
+        "e|tbl|website.Note_version",
+        "n|rel|website.Note_version",
+        "n|type|website.Note_version",
+        "n|rel|website.Note_version_pkey"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "website", "outbox"],
+      "writes": [
+        "s|tbl|website.outbox",
+        "n|tbl|website.outbox",
+        "e|tbl|website.outbox",
+        "n|rel|website.outbox",
+        "n|type|website.outbox",
+        "n|rel|website.outbox_pkey",
+        "n|rel|website.outbox_stream_event_unique"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "website", "Person"],
+      "writes": [
+        "s|tbl|website.Person",
+        "n|tbl|website.Person",
+        "e|tbl|website.Person",
+        "n|rel|website.Person",
+        "n|type|website.Person",
+        "n|rel|website.Person_pkey",
+        "n|rel|website.Person_id_type_unique"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "website", "person_node"],
+      "writes": [
+        "s|tbl|website.person_node",
+        "n|tbl|website.person_node",
+        "e|tbl|website.person_node",
+        "n|rel|website.person_node",
+        "n|type|website.person_node",
+        "n|rel|website.person_node_pkey",
+        "n|rel|website.person_node_id_type_unique"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "website", "person_node_version"],
+      "writes": [
+        "s|tbl|website.person_node_version",
+        "n|tbl|website.person_node_version",
+        "e|tbl|website.person_node_version",
+        "n|rel|website.person_node_version",
+        "n|type|website.person_node_version",
+        "n|rel|website.person_node_version_pkey"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "website", "Person_version"],
+      "writes": [
+        "s|tbl|website.Person_version",
+        "n|tbl|website.Person_version",
+        "e|tbl|website.Person_version",
+        "n|rel|website.Person_version",
+        "n|type|website.Person_version",
+        "n|rel|website.Person_version_pkey"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "website", "work_node"],
+      "writes": [
+        "s|tbl|website.work_node",
+        "n|tbl|website.work_node",
+        "e|tbl|website.work_node",
+        "n|rel|website.work_node",
+        "n|type|website.work_node",
+        "n|rel|website.work_node_pkey",
+        "n|rel|website.work_node_id_type_unique"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "website", "work_node_version"],
+      "writes": [
+        "s|tbl|website.work_node_version",
+        "n|tbl|website.work_node_version",
+        "e|tbl|website.work_node_version",
+        "n|rel|website.work_node_version",
+        "n|type|website.work_node_version",
+        "n|rel|website.work_node_version_pkey"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "website", "outbox", "outbox_pending_idx"],
+      "writes": [
+        "s|idx|website.outbox_pending_idx",
+        "n|idx|website.outbox_pending_idx",
+        "e|idx|website.outbox_pending_idx",
+        "n|rel|website.outbox_pending_idx"
+      ],
+      "reads": ["n|tbl|website.outbox", "n|sch|website", "n|col|website.outbox.seq"]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "Article"],
+      "writes": [
+        "s|fk|website.Article.Article_id_CreativeWork_id_fkey",
+        "n|fk|website.Article.Article_id_CreativeWork_id_fkey",
+        "e|fk|website.Article.Article_id_CreativeWork_id_fkey",
+        "n|con|website.Article.Article_id_CreativeWork_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|website.Article",
+        "n|sch|website",
+        "n|tbl|website.CreativeWork",
+        "n|sch|website",
+        "n|col|website.Article.id",
+        "n|col|website.CreativeWork.id",
+        "e|uniqueness|website.CreativeWork.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "Article"],
+      "writes": [
+        "s|fk|website.Article.Article_id_type_fk",
+        "n|fk|website.Article.Article_id_type_fk",
+        "e|fk|website.Article.Article_id_type_fk",
+        "n|con|website.Article.Article_id_type_fk"
+      ],
+      "reads": [
+        "n|tbl|website.Article",
+        "n|sch|website",
+        "n|tbl|website.CreativeWork",
+        "n|sch|website",
+        "n|col|website.Article.id",
+        "n|col|website.Article.type",
+        "n|col|website.CreativeWork.id",
+        "n|col|website.CreativeWork.type",
+        "e|uniqueness|website.CreativeWork.id.type"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "Article_version"],
+      "writes": [
+        "s|fk|website.Article_version.Article_version_id_Article_id_fkey",
+        "n|fk|website.Article_version.Article_version_id_Article_id_fkey",
+        "e|fk|website.Article_version.Article_version_id_Article_id_fkey",
+        "n|con|website.Article_version.Article_version_id_Article_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|website.Article_version",
+        "n|sch|website",
+        "n|tbl|website.Article",
+        "n|sch|website",
+        "n|col|website.Article_version.id",
+        "n|col|website.Article.id",
+        "e|uniqueness|website.Article.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "Article_version"],
+      "writes": [
+        "s|fk|website.Article_version.Article_version_CreativeWork_version_fk",
+        "n|fk|website.Article_version.Article_version_CreativeWork_version_fk",
+        "e|fk|website.Article_version.Article_version_CreativeWork_version_fk",
+        "n|con|website.Article_version.Article_version_CreativeWork_version_fk"
+      ],
+      "reads": [
+        "n|tbl|website.Article_version",
+        "n|sch|website",
+        "n|tbl|website.CreativeWork_version",
+        "n|sch|website",
+        "n|col|website.Article_version.id",
+        "n|col|website.Article_version.version",
+        "n|col|website.CreativeWork_version.id",
+        "n|col|website.CreativeWork_version.version",
+        "e|uniqueness|website.CreativeWork_version.id.version"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "BlogPosting"],
+      "writes": [
+        "s|fk|website.BlogPosting.BlogPosting_id_Article_id_fkey",
+        "n|fk|website.BlogPosting.BlogPosting_id_Article_id_fkey",
+        "e|fk|website.BlogPosting.BlogPosting_id_Article_id_fkey",
+        "n|con|website.BlogPosting.BlogPosting_id_Article_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|website.BlogPosting",
+        "n|sch|website",
+        "n|tbl|website.Article",
+        "n|sch|website",
+        "n|col|website.BlogPosting.id",
+        "n|col|website.Article.id",
+        "e|uniqueness|website.Article.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "BlogPosting"],
+      "writes": [
+        "s|fk|website.BlogPosting.BlogPosting_id_type_fk",
+        "n|fk|website.BlogPosting.BlogPosting_id_type_fk",
+        "e|fk|website.BlogPosting.BlogPosting_id_type_fk",
+        "n|con|website.BlogPosting.BlogPosting_id_type_fk"
+      ],
+      "reads": [
+        "n|tbl|website.BlogPosting",
+        "n|sch|website",
+        "n|tbl|website.Article",
+        "n|sch|website",
+        "n|col|website.BlogPosting.id",
+        "n|col|website.BlogPosting.type",
+        "n|col|website.Article.id",
+        "n|col|website.Article.type",
+        "e|uniqueness|website.Article.id.type"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "BlogPosting_version"],
+      "writes": [
+        "s|fk|website.BlogPosting_version.BlogPosting_version_id_BlogPosting_id_fkey",
+        "n|fk|website.BlogPosting_version.BlogPosting_version_id_BlogPosting_id_fkey",
+        "e|fk|website.BlogPosting_version.BlogPosting_version_id_BlogPosting_id_fkey",
+        "n|con|website.BlogPosting_version.BlogPosting_version_id_BlogPosting_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|website.BlogPosting_version",
+        "n|sch|website",
+        "n|tbl|website.BlogPosting",
+        "n|sch|website",
+        "n|col|website.BlogPosting_version.id",
+        "n|col|website.BlogPosting.id",
+        "e|uniqueness|website.BlogPosting.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "BlogPosting_version"],
+      "writes": [
+        "s|fk|website.BlogPosting_version.BlogPosting_version_Article_version_fk",
+        "n|fk|website.BlogPosting_version.BlogPosting_version_Article_version_fk",
+        "e|fk|website.BlogPosting_version.BlogPosting_version_Article_version_fk",
+        "n|con|website.BlogPosting_version.BlogPosting_version_Article_version_fk"
+      ],
+      "reads": [
+        "n|tbl|website.BlogPosting_version",
+        "n|sch|website",
+        "n|tbl|website.Article_version",
+        "n|sch|website",
+        "n|col|website.BlogPosting_version.id",
+        "n|col|website.BlogPosting_version.version",
+        "n|col|website.Article_version.id",
+        "n|col|website.Article_version.version",
+        "e|uniqueness|website.Article_version.id.version"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "Citation"],
+      "writes": [
+        "s|fk|website.Citation.Citation_id_citation_node_id_fkey",
+        "n|fk|website.Citation.Citation_id_citation_node_id_fkey",
+        "e|fk|website.Citation.Citation_id_citation_node_id_fkey",
+        "n|con|website.Citation.Citation_id_citation_node_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|website.Citation",
+        "n|sch|website",
+        "n|tbl|website.citation_node",
+        "n|sch|website",
+        "n|col|website.Citation.id",
+        "n|col|website.citation_node.id",
+        "e|uniqueness|website.citation_node.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "Citation"],
+      "writes": [
+        "s|fk|website.Citation.Citation_id_type_fk",
+        "n|fk|website.Citation.Citation_id_type_fk",
+        "e|fk|website.Citation.Citation_id_type_fk",
+        "n|con|website.Citation.Citation_id_type_fk"
+      ],
+      "reads": [
+        "n|tbl|website.Citation",
+        "n|sch|website",
+        "n|tbl|website.citation_node",
+        "n|sch|website",
+        "n|col|website.Citation.id",
+        "n|col|website.Citation.type",
+        "n|col|website.citation_node.id",
+        "n|col|website.citation_node.type",
+        "e|uniqueness|website.citation_node.id.type"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "citation_node_version"],
+      "writes": [
+        "s|fk|website.citation_node_version.citation_node_version_id_citation_node_id_fkey",
+        "n|fk|website.citation_node_version.citation_node_version_id_citation_node_id_fkey",
+        "e|fk|website.citation_node_version.citation_node_version_id_citation_node_id_fkey",
+        "n|con|website.citation_node_version.citation_node_version_id_citation_node_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|website.citation_node_version",
+        "n|sch|website",
+        "n|tbl|website.citation_node",
+        "n|sch|website",
+        "n|col|website.citation_node_version.id",
+        "n|col|website.citation_node.id",
+        "e|uniqueness|website.citation_node.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "Citation_version"],
+      "writes": [
+        "s|fk|website.Citation_version.Citation_version_id_Citation_id_fkey",
+        "n|fk|website.Citation_version.Citation_version_id_Citation_id_fkey",
+        "e|fk|website.Citation_version.Citation_version_id_Citation_id_fkey",
+        "n|con|website.Citation_version.Citation_version_id_Citation_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|website.Citation_version",
+        "n|sch|website",
+        "n|tbl|website.Citation",
+        "n|sch|website",
+        "n|col|website.Citation_version.id",
+        "n|col|website.Citation.id",
+        "e|uniqueness|website.Citation.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "Citation_version"],
+      "writes": [
+        "s|fk|website.Citation_version.Citation_version_citation_node_version_fk",
+        "n|fk|website.Citation_version.Citation_version_citation_node_version_fk",
+        "e|fk|website.Citation_version.Citation_version_citation_node_version_fk",
+        "n|con|website.Citation_version.Citation_version_citation_node_version_fk"
+      ],
+      "reads": [
+        "n|tbl|website.Citation_version",
+        "n|sch|website",
+        "n|tbl|website.citation_node_version",
+        "n|sch|website",
+        "n|col|website.Citation_version.id",
+        "n|col|website.Citation_version.version",
+        "n|col|website.citation_node_version.id",
+        "n|col|website.citation_node_version.version",
+        "e|uniqueness|website.citation_node_version.id.version"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "Citation_version"],
+      "writes": [
+        "s|fk|website.Citation_version.Citation.citing",
+        "n|fk|website.Citation_version.Citation.citing",
+        "e|fk|website.Citation_version.Citation.citing",
+        "n|con|website.Citation_version.Citation.citing"
+      ],
+      "reads": [
+        "n|tbl|website.Citation_version",
+        "n|sch|website",
+        "n|tbl|website.work_node",
+        "n|sch|website",
+        "n|col|website.Citation_version.citing",
+        "n|col|website.work_node.id",
+        "e|uniqueness|website.work_node.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "Citation_version"],
+      "writes": [
+        "s|fk|website.Citation_version.Citation.cited",
+        "n|fk|website.Citation_version.Citation.cited",
+        "e|fk|website.Citation_version.Citation.cited",
+        "n|con|website.Citation_version.Citation.cited"
+      ],
+      "reads": [
+        "n|tbl|website.Citation_version",
+        "n|sch|website",
+        "n|tbl|website.work_node",
+        "n|sch|website",
+        "n|col|website.Citation_version.cited",
+        "n|col|website.work_node.id",
+        "e|uniqueness|website.work_node.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "Concept"],
+      "writes": [
+        "s|fk|website.Concept.Concept_id_concept_node_id_fkey",
+        "n|fk|website.Concept.Concept_id_concept_node_id_fkey",
+        "e|fk|website.Concept.Concept_id_concept_node_id_fkey",
+        "n|con|website.Concept.Concept_id_concept_node_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|website.Concept",
+        "n|sch|website",
+        "n|tbl|website.concept_node",
+        "n|sch|website",
+        "n|col|website.Concept.id",
+        "n|col|website.concept_node.id",
+        "e|uniqueness|website.concept_node.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "Concept"],
+      "writes": [
+        "s|fk|website.Concept.Concept_id_type_fk",
+        "n|fk|website.Concept.Concept_id_type_fk",
+        "e|fk|website.Concept.Concept_id_type_fk",
+        "n|con|website.Concept.Concept_id_type_fk"
+      ],
+      "reads": [
+        "n|tbl|website.Concept",
+        "n|sch|website",
+        "n|tbl|website.concept_node",
+        "n|sch|website",
+        "n|col|website.Concept.id",
+        "n|col|website.Concept.type",
+        "n|col|website.concept_node.id",
+        "n|col|website.concept_node.type",
+        "e|uniqueness|website.concept_node.id.type"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "concept_node_version"],
+      "writes": [
+        "s|fk|website.concept_node_version.concept_node_version_id_concept_node_id_fkey",
+        "n|fk|website.concept_node_version.concept_node_version_id_concept_node_id_fkey",
+        "e|fk|website.concept_node_version.concept_node_version_id_concept_node_id_fkey",
+        "n|con|website.concept_node_version.concept_node_version_id_concept_node_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|website.concept_node_version",
+        "n|sch|website",
+        "n|tbl|website.concept_node",
+        "n|sch|website",
+        "n|col|website.concept_node_version.id",
+        "n|col|website.concept_node.id",
+        "e|uniqueness|website.concept_node.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "Concept_version"],
+      "writes": [
+        "s|fk|website.Concept_version.Concept_version_id_Concept_id_fkey",
+        "n|fk|website.Concept_version.Concept_version_id_Concept_id_fkey",
+        "e|fk|website.Concept_version.Concept_version_id_Concept_id_fkey",
+        "n|con|website.Concept_version.Concept_version_id_Concept_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|website.Concept_version",
+        "n|sch|website",
+        "n|tbl|website.Concept",
+        "n|sch|website",
+        "n|col|website.Concept_version.id",
+        "n|col|website.Concept.id",
+        "e|uniqueness|website.Concept.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "Concept_version"],
+      "writes": [
+        "s|fk|website.Concept_version.Concept_version_concept_node_version_fk",
+        "n|fk|website.Concept_version.Concept_version_concept_node_version_fk",
+        "e|fk|website.Concept_version.Concept_version_concept_node_version_fk",
+        "n|con|website.Concept_version.Concept_version_concept_node_version_fk"
+      ],
+      "reads": [
+        "n|tbl|website.Concept_version",
+        "n|sch|website",
+        "n|tbl|website.concept_node_version",
+        "n|sch|website",
+        "n|col|website.Concept_version.id",
+        "n|col|website.Concept_version.version",
+        "n|col|website.concept_node_version.id",
+        "n|col|website.concept_node_version.version",
+        "e|uniqueness|website.concept_node_version.id.version"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "CreativeWork"],
+      "writes": [
+        "s|fk|website.CreativeWork.CreativeWork_id_work_node_id_fkey",
+        "n|fk|website.CreativeWork.CreativeWork_id_work_node_id_fkey",
+        "e|fk|website.CreativeWork.CreativeWork_id_work_node_id_fkey",
+        "n|con|website.CreativeWork.CreativeWork_id_work_node_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|website.CreativeWork",
+        "n|sch|website",
+        "n|tbl|website.work_node",
+        "n|sch|website",
+        "n|col|website.CreativeWork.id",
+        "n|col|website.work_node.id",
+        "e|uniqueness|website.work_node.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "CreativeWork"],
+      "writes": [
+        "s|fk|website.CreativeWork.CreativeWork_id_type_fk",
+        "n|fk|website.CreativeWork.CreativeWork_id_type_fk",
+        "e|fk|website.CreativeWork.CreativeWork_id_type_fk",
+        "n|con|website.CreativeWork.CreativeWork_id_type_fk"
+      ],
+      "reads": [
+        "n|tbl|website.CreativeWork",
+        "n|sch|website",
+        "n|tbl|website.work_node",
+        "n|sch|website",
+        "n|col|website.CreativeWork.id",
+        "n|col|website.CreativeWork.type",
+        "n|col|website.work_node.id",
+        "n|col|website.work_node.type",
+        "e|uniqueness|website.work_node.id.type"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "CreativeWork_version"],
+      "writes": [
+        "s|fk|website.CreativeWork_version.CreativeWork_version_id_CreativeWork_id_fkey",
+        "n|fk|website.CreativeWork_version.CreativeWork_version_id_CreativeWork_id_fkey",
+        "e|fk|website.CreativeWork_version.CreativeWork_version_id_CreativeWork_id_fkey",
+        "n|con|website.CreativeWork_version.CreativeWork_version_id_CreativeWork_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|website.CreativeWork_version",
+        "n|sch|website",
+        "n|tbl|website.CreativeWork",
+        "n|sch|website",
+        "n|col|website.CreativeWork_version.id",
+        "n|col|website.CreativeWork.id",
+        "e|uniqueness|website.CreativeWork.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "CreativeWork_version"],
+      "writes": [
+        "s|fk|website.CreativeWork_version.CreativeWork_version_work_node_version_fk",
+        "n|fk|website.CreativeWork_version.CreativeWork_version_work_node_version_fk",
+        "e|fk|website.CreativeWork_version.CreativeWork_version_work_node_version_fk",
+        "n|con|website.CreativeWork_version.CreativeWork_version_work_node_version_fk"
+      ],
+      "reads": [
+        "n|tbl|website.CreativeWork_version",
+        "n|sch|website",
+        "n|tbl|website.work_node_version",
+        "n|sch|website",
+        "n|col|website.CreativeWork_version.id",
+        "n|col|website.CreativeWork_version.version",
+        "n|col|website.work_node_version.id",
+        "n|col|website.work_node_version.version",
+        "e|uniqueness|website.work_node_version.id.version"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "CreativeWork_version"],
+      "writes": [
+        "s|fk|website.CreativeWork_version.CreativeWork.author",
+        "n|fk|website.CreativeWork_version.CreativeWork.author",
+        "e|fk|website.CreativeWork_version.CreativeWork.author",
+        "n|con|website.CreativeWork_version.CreativeWork.author"
+      ],
+      "reads": [
+        "n|tbl|website.CreativeWork_version",
+        "n|sch|website",
+        "n|tbl|website.person_node",
+        "n|sch|website",
+        "n|col|website.CreativeWork_version.author",
+        "n|col|website.person_node.id",
+        "e|uniqueness|website.person_node.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "Note"],
+      "writes": [
+        "s|fk|website.Note.Note_id_CreativeWork_id_fkey",
+        "n|fk|website.Note.Note_id_CreativeWork_id_fkey",
+        "e|fk|website.Note.Note_id_CreativeWork_id_fkey",
+        "n|con|website.Note.Note_id_CreativeWork_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|website.Note",
+        "n|sch|website",
+        "n|tbl|website.CreativeWork",
+        "n|sch|website",
+        "n|col|website.Note.id",
+        "n|col|website.CreativeWork.id",
+        "e|uniqueness|website.CreativeWork.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "Note"],
+      "writes": [
+        "s|fk|website.Note.Note_id_type_fk",
+        "n|fk|website.Note.Note_id_type_fk",
+        "e|fk|website.Note.Note_id_type_fk",
+        "n|con|website.Note.Note_id_type_fk"
+      ],
+      "reads": [
+        "n|tbl|website.Note",
+        "n|sch|website",
+        "n|tbl|website.CreativeWork",
+        "n|sch|website",
+        "n|col|website.Note.id",
+        "n|col|website.Note.type",
+        "n|col|website.CreativeWork.id",
+        "n|col|website.CreativeWork.type",
+        "e|uniqueness|website.CreativeWork.id.type"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "Note_version"],
+      "writes": [
+        "s|fk|website.Note_version.Note_version_id_Note_id_fkey",
+        "n|fk|website.Note_version.Note_version_id_Note_id_fkey",
+        "e|fk|website.Note_version.Note_version_id_Note_id_fkey",
+        "n|con|website.Note_version.Note_version_id_Note_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|website.Note_version",
+        "n|sch|website",
+        "n|tbl|website.Note",
+        "n|sch|website",
+        "n|col|website.Note_version.id",
+        "n|col|website.Note.id",
+        "e|uniqueness|website.Note.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "Note_version"],
+      "writes": [
+        "s|fk|website.Note_version.Note_version_CreativeWork_version_fk",
+        "n|fk|website.Note_version.Note_version_CreativeWork_version_fk",
+        "e|fk|website.Note_version.Note_version_CreativeWork_version_fk",
+        "n|con|website.Note_version.Note_version_CreativeWork_version_fk"
+      ],
+      "reads": [
+        "n|tbl|website.Note_version",
+        "n|sch|website",
+        "n|tbl|website.CreativeWork_version",
+        "n|sch|website",
+        "n|col|website.Note_version.id",
+        "n|col|website.Note_version.version",
+        "n|col|website.CreativeWork_version.id",
+        "n|col|website.CreativeWork_version.version",
+        "e|uniqueness|website.CreativeWork_version.id.version"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "Person"],
+      "writes": [
+        "s|fk|website.Person.Person_id_person_node_id_fkey",
+        "n|fk|website.Person.Person_id_person_node_id_fkey",
+        "e|fk|website.Person.Person_id_person_node_id_fkey",
+        "n|con|website.Person.Person_id_person_node_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|website.Person",
+        "n|sch|website",
+        "n|tbl|website.person_node",
+        "n|sch|website",
+        "n|col|website.Person.id",
+        "n|col|website.person_node.id",
+        "e|uniqueness|website.person_node.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "Person"],
+      "writes": [
+        "s|fk|website.Person.Person_id_type_fk",
+        "n|fk|website.Person.Person_id_type_fk",
+        "e|fk|website.Person.Person_id_type_fk",
+        "n|con|website.Person.Person_id_type_fk"
+      ],
+      "reads": [
+        "n|tbl|website.Person",
+        "n|sch|website",
+        "n|tbl|website.person_node",
+        "n|sch|website",
+        "n|col|website.Person.id",
+        "n|col|website.Person.type",
+        "n|col|website.person_node.id",
+        "n|col|website.person_node.type",
+        "e|uniqueness|website.person_node.id.type"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "person_node_version"],
+      "writes": [
+        "s|fk|website.person_node_version.person_node_version_id_person_node_id_fkey",
+        "n|fk|website.person_node_version.person_node_version_id_person_node_id_fkey",
+        "e|fk|website.person_node_version.person_node_version_id_person_node_id_fkey",
+        "n|con|website.person_node_version.person_node_version_id_person_node_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|website.person_node_version",
+        "n|sch|website",
+        "n|tbl|website.person_node",
+        "n|sch|website",
+        "n|col|website.person_node_version.id",
+        "n|col|website.person_node.id",
+        "e|uniqueness|website.person_node.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "Person_version"],
+      "writes": [
+        "s|fk|website.Person_version.Person_version_id_Person_id_fkey",
+        "n|fk|website.Person_version.Person_version_id_Person_id_fkey",
+        "e|fk|website.Person_version.Person_version_id_Person_id_fkey",
+        "n|con|website.Person_version.Person_version_id_Person_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|website.Person_version",
+        "n|sch|website",
+        "n|tbl|website.Person",
+        "n|sch|website",
+        "n|col|website.Person_version.id",
+        "n|col|website.Person.id",
+        "e|uniqueness|website.Person.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "Person_version"],
+      "writes": [
+        "s|fk|website.Person_version.Person_version_person_node_version_fk",
+        "n|fk|website.Person_version.Person_version_person_node_version_fk",
+        "e|fk|website.Person_version.Person_version_person_node_version_fk",
+        "n|con|website.Person_version.Person_version_person_node_version_fk"
+      ],
+      "reads": [
+        "n|tbl|website.Person_version",
+        "n|sch|website",
+        "n|tbl|website.person_node_version",
+        "n|sch|website",
+        "n|col|website.Person_version.id",
+        "n|col|website.Person_version.version",
+        "n|col|website.person_node_version.id",
+        "n|col|website.person_node_version.version",
+        "e|uniqueness|website.person_node_version.id.version"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "website", "work_node_version"],
+      "writes": [
+        "s|fk|website.work_node_version.work_node_version_id_work_node_id_fkey",
+        "n|fk|website.work_node_version.work_node_version_id_work_node_id_fkey",
+        "e|fk|website.work_node_version.work_node_version_id_work_node_id_fkey",
+        "n|con|website.work_node_version.work_node_version_id_work_node_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|website.work_node_version",
+        "n|sch|website",
+        "n|tbl|website.work_node",
+        "n|sch|website",
+        "n|col|website.work_node_version.id",
+        "n|col|website.work_node.id",
+        "e|uniqueness|website.work_node.id"
+      ]
+    },
+    {
+      "statementType": "create_view",
+      "statementTarget": ["view", "website", "Article_view"],
+      "writes": [
+        "s|view|website.Article_view",
+        "n|view|website.Article_view",
+        "e|view|website.Article_view",
+        "n|rel|website.Article_view",
+        "n|type|website.Article_view"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_view",
+      "statementTarget": ["view", "website", "BlogPosting_view"],
+      "writes": [
+        "s|view|website.BlogPosting_view",
+        "n|view|website.BlogPosting_view",
+        "e|view|website.BlogPosting_view",
+        "n|rel|website.BlogPosting_view",
+        "n|type|website.BlogPosting_view"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_view",
+      "statementTarget": ["view", "website", "Citation_view"],
+      "writes": [
+        "s|view|website.Citation_view",
+        "n|view|website.Citation_view",
+        "e|view|website.Citation_view",
+        "n|rel|website.Citation_view",
+        "n|type|website.Citation_view"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_view",
+      "statementTarget": ["view", "website", "Concept_view"],
+      "writes": [
+        "s|view|website.Concept_view",
+        "n|view|website.Concept_view",
+        "e|view|website.Concept_view",
+        "n|rel|website.Concept_view",
+        "n|type|website.Concept_view"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_view",
+      "statementTarget": ["view", "website", "CreativeWork_view"],
+      "writes": [
+        "s|view|website.CreativeWork_view",
+        "n|view|website.CreativeWork_view",
+        "e|view|website.CreativeWork_view",
+        "n|rel|website.CreativeWork_view",
+        "n|type|website.CreativeWork_view"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_view",
+      "statementTarget": ["view", "website", "Note_view"],
+      "writes": [
+        "s|view|website.Note_view",
+        "n|view|website.Note_view",
+        "e|view|website.Note_view",
+        "n|rel|website.Note_view",
+        "n|type|website.Note_view"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_view",
+      "statementTarget": ["view", "website", "Person_view"],
+      "writes": [
+        "s|view|website.Person_view",
+        "n|view|website.Person_view",
+        "e|view|website.Person_view",
+        "n|rel|website.Person_view",
+        "n|type|website.Person_view"
+      ],
+      "reads": ["n|sch|website"]
+    }
+  ],
+  "ddl": [
+    {
+      "name": "website",
+      "entityType": "schemas"
+    },
+    {
+      "schema": "website",
+      "name": "Article",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "website",
+      "name": "Article_version",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "website",
+      "name": "BlogPosting",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "website",
+      "name": "BlogPosting_version",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "website",
+      "name": "Citation",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "website",
+      "name": "citation_node",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "website",
+      "name": "citation_node_version",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "website",
+      "name": "Citation_version",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "website",
+      "name": "Concept",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "website",
+      "name": "concept_node",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "website",
+      "name": "concept_node_version",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "website",
+      "name": "Concept_version",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "website",
+      "name": "CreativeWork",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "website",
+      "name": "CreativeWork_version",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "website",
+      "name": "document",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "website",
+      "name": "Note",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "website",
+      "name": "Note_version",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "website",
+      "name": "outbox",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "website",
+      "name": "Person",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "website",
+      "name": "person_node",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "website",
+      "name": "person_node_version",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "website",
+      "name": "Person_version",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "website",
+      "name": "work_node",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "website",
+      "name": "work_node_version",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "website",
+      "table": "Article",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "Article",
+      "name": "type",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "Article_version",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "Article_version",
+      "name": "version",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "BlogPosting",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "BlogPosting",
+      "name": "type",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "BlogPosting_version",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "BlogPosting_version",
+      "name": "version",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "BlogPosting_version",
+      "name": "slug",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "Citation",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "Citation",
+      "name": "type",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "citation_node",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "citation_node",
+      "name": "type",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "citation_node_version",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "citation_node_version",
+      "name": "version",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "citation_node_version",
+      "name": "action",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "citation_node_version",
+      "name": "timestamp",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "citation_node_version",
+      "name": "actor",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "Citation_version",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "Citation_version",
+      "name": "version",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "Citation_version",
+      "name": "citing",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "Citation_version",
+      "name": "cited",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "Citation_version",
+      "name": "open_statements",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "Concept",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "Concept",
+      "name": "type",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "concept_node",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "concept_node",
+      "name": "type",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "concept_node_version",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "concept_node_version",
+      "name": "version",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "concept_node_version",
+      "name": "action",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "concept_node_version",
+      "name": "timestamp",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "concept_node_version",
+      "name": "actor",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "Concept_version",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "Concept_version",
+      "name": "version",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "Concept_version",
+      "name": "label",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "Concept_version",
+      "name": "open_statements",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "CreativeWork",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "CreativeWork",
+      "name": "type",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "CreativeWork_version",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "CreativeWork_version",
+      "name": "version",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "CreativeWork_version",
+      "name": "title",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "CreativeWork_version",
+      "name": "body",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "CreativeWork_version",
+      "name": "status",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "CreativeWork_version",
+      "name": "published_at",
+      "type": "double precision",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "CreativeWork_version",
+      "name": "author",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "CreativeWork_version",
+      "name": "about",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 1,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "CreativeWork_version",
+      "name": "open_statements",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "document",
+      "name": "hash",
+      "type": "bytea",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": {
+        "as": "digest(document::text, 'sha256')",
+        "type": "stored"
+      },
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "document",
+      "name": "document",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "Note",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "Note",
+      "name": "type",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "Note_version",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "Note_version",
+      "name": "version",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "outbox",
+      "name": "seq",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": {
+        "type": "always",
+        "name": "outbox_seq_seq",
+        "increment": "1",
+        "startWith": "1",
+        "minValue": "1",
+        "maxValue": "9223372036854775807",
+        "cache": 1,
+        "cycle": false
+      },
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "outbox",
+      "name": "stream",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "outbox",
+      "name": "stream_version",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "outbox",
+      "name": "event_index",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "outbox",
+      "name": "type",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "outbox",
+      "name": "payload",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "outbox",
+      "name": "recorded_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "outbox",
+      "name": "published_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "Person",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "Person",
+      "name": "type",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "person_node",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "person_node",
+      "name": "type",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "person_node_version",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "person_node_version",
+      "name": "version",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "person_node_version",
+      "name": "action",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "person_node_version",
+      "name": "timestamp",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "person_node_version",
+      "name": "actor",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "Person_version",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "Person_version",
+      "name": "version",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "Person_version",
+      "name": "name",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "Person_version",
+      "name": "open_statements",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "work_node",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "work_node",
+      "name": "type",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "work_node_version",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "work_node_version",
+      "name": "version",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "work_node_version",
+      "name": "action",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "work_node_version",
+      "name": "timestamp",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "work_node_version",
+      "name": "actor",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "website",
+      "table": "outbox",
+      "name": "outbox_pending_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "seq",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": "\"published_at\" IS NULL",
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "website",
+      "table": "Article",
+      "name": "Article_id_CreativeWork_id_fkey",
+      "nameExplicit": false,
+      "columns": ["id"],
+      "schemaTo": "website",
+      "tableTo": "CreativeWork",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "Article",
+      "name": "Article_id_type_fk",
+      "nameExplicit": true,
+      "columns": ["id", "type"],
+      "schemaTo": "website",
+      "tableTo": "CreativeWork",
+      "columnsTo": ["id", "type"],
+      "onUpdate": "CASCADE",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "Article_version",
+      "name": "Article_version_id_Article_id_fkey",
+      "nameExplicit": false,
+      "columns": ["id"],
+      "schemaTo": "website",
+      "tableTo": "Article",
+      "columnsTo": ["id"],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "Article_version",
+      "name": "Article_version_CreativeWork_version_fk",
+      "nameExplicit": true,
+      "columns": ["id", "version"],
+      "schemaTo": "website",
+      "tableTo": "CreativeWork_version",
+      "columnsTo": ["id", "version"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "BlogPosting",
+      "name": "BlogPosting_id_Article_id_fkey",
+      "nameExplicit": false,
+      "columns": ["id"],
+      "schemaTo": "website",
+      "tableTo": "Article",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "BlogPosting",
+      "name": "BlogPosting_id_type_fk",
+      "nameExplicit": true,
+      "columns": ["id", "type"],
+      "schemaTo": "website",
+      "tableTo": "Article",
+      "columnsTo": ["id", "type"],
+      "onUpdate": "CASCADE",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "BlogPosting_version",
+      "name": "BlogPosting_version_id_BlogPosting_id_fkey",
+      "nameExplicit": false,
+      "columns": ["id"],
+      "schemaTo": "website",
+      "tableTo": "BlogPosting",
+      "columnsTo": ["id"],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "BlogPosting_version",
+      "name": "BlogPosting_version_Article_version_fk",
+      "nameExplicit": true,
+      "columns": ["id", "version"],
+      "schemaTo": "website",
+      "tableTo": "Article_version",
+      "columnsTo": ["id", "version"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "Citation",
+      "name": "Citation_id_citation_node_id_fkey",
+      "nameExplicit": false,
+      "columns": ["id"],
+      "schemaTo": "website",
+      "tableTo": "citation_node",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "Citation",
+      "name": "Citation_id_type_fk",
+      "nameExplicit": true,
+      "columns": ["id", "type"],
+      "schemaTo": "website",
+      "tableTo": "citation_node",
+      "columnsTo": ["id", "type"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "citation_node_version",
+      "name": "citation_node_version_id_citation_node_id_fkey",
+      "nameExplicit": false,
+      "columns": ["id"],
+      "schemaTo": "website",
+      "tableTo": "citation_node",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "Citation_version",
+      "name": "Citation_version_id_Citation_id_fkey",
+      "nameExplicit": false,
+      "columns": ["id"],
+      "schemaTo": "website",
+      "tableTo": "Citation",
+      "columnsTo": ["id"],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "Citation_version",
+      "name": "Citation_version_citation_node_version_fk",
+      "nameExplicit": true,
+      "columns": ["id", "version"],
+      "schemaTo": "website",
+      "tableTo": "citation_node_version",
+      "columnsTo": ["id", "version"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "Citation_version",
+      "name": "Citation.citing",
+      "nameExplicit": true,
+      "columns": ["citing"],
+      "schemaTo": "website",
+      "tableTo": "work_node",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "Citation_version",
+      "name": "Citation.cited",
+      "nameExplicit": true,
+      "columns": ["cited"],
+      "schemaTo": "website",
+      "tableTo": "work_node",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "Concept",
+      "name": "Concept_id_concept_node_id_fkey",
+      "nameExplicit": false,
+      "columns": ["id"],
+      "schemaTo": "website",
+      "tableTo": "concept_node",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "Concept",
+      "name": "Concept_id_type_fk",
+      "nameExplicit": true,
+      "columns": ["id", "type"],
+      "schemaTo": "website",
+      "tableTo": "concept_node",
+      "columnsTo": ["id", "type"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "concept_node_version",
+      "name": "concept_node_version_id_concept_node_id_fkey",
+      "nameExplicit": false,
+      "columns": ["id"],
+      "schemaTo": "website",
+      "tableTo": "concept_node",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "Concept_version",
+      "name": "Concept_version_id_Concept_id_fkey",
+      "nameExplicit": false,
+      "columns": ["id"],
+      "schemaTo": "website",
+      "tableTo": "Concept",
+      "columnsTo": ["id"],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "Concept_version",
+      "name": "Concept_version_concept_node_version_fk",
+      "nameExplicit": true,
+      "columns": ["id", "version"],
+      "schemaTo": "website",
+      "tableTo": "concept_node_version",
+      "columnsTo": ["id", "version"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "CreativeWork",
+      "name": "CreativeWork_id_work_node_id_fkey",
+      "nameExplicit": false,
+      "columns": ["id"],
+      "schemaTo": "website",
+      "tableTo": "work_node",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "CreativeWork",
+      "name": "CreativeWork_id_type_fk",
+      "nameExplicit": true,
+      "columns": ["id", "type"],
+      "schemaTo": "website",
+      "tableTo": "work_node",
+      "columnsTo": ["id", "type"],
+      "onUpdate": "CASCADE",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "CreativeWork_version",
+      "name": "CreativeWork_version_id_CreativeWork_id_fkey",
+      "nameExplicit": false,
+      "columns": ["id"],
+      "schemaTo": "website",
+      "tableTo": "CreativeWork",
+      "columnsTo": ["id"],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "CreativeWork_version",
+      "name": "CreativeWork_version_work_node_version_fk",
+      "nameExplicit": true,
+      "columns": ["id", "version"],
+      "schemaTo": "website",
+      "tableTo": "work_node_version",
+      "columnsTo": ["id", "version"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "CreativeWork_version",
+      "name": "CreativeWork.author",
+      "nameExplicit": true,
+      "columns": ["author"],
+      "schemaTo": "website",
+      "tableTo": "person_node",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "Note",
+      "name": "Note_id_CreativeWork_id_fkey",
+      "nameExplicit": false,
+      "columns": ["id"],
+      "schemaTo": "website",
+      "tableTo": "CreativeWork",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "Note",
+      "name": "Note_id_type_fk",
+      "nameExplicit": true,
+      "columns": ["id", "type"],
+      "schemaTo": "website",
+      "tableTo": "CreativeWork",
+      "columnsTo": ["id", "type"],
+      "onUpdate": "CASCADE",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "Note_version",
+      "name": "Note_version_id_Note_id_fkey",
+      "nameExplicit": false,
+      "columns": ["id"],
+      "schemaTo": "website",
+      "tableTo": "Note",
+      "columnsTo": ["id"],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "Note_version",
+      "name": "Note_version_CreativeWork_version_fk",
+      "nameExplicit": true,
+      "columns": ["id", "version"],
+      "schemaTo": "website",
+      "tableTo": "CreativeWork_version",
+      "columnsTo": ["id", "version"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "Person",
+      "name": "Person_id_person_node_id_fkey",
+      "nameExplicit": false,
+      "columns": ["id"],
+      "schemaTo": "website",
+      "tableTo": "person_node",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "Person",
+      "name": "Person_id_type_fk",
+      "nameExplicit": true,
+      "columns": ["id", "type"],
+      "schemaTo": "website",
+      "tableTo": "person_node",
+      "columnsTo": ["id", "type"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "person_node_version",
+      "name": "person_node_version_id_person_node_id_fkey",
+      "nameExplicit": false,
+      "columns": ["id"],
+      "schemaTo": "website",
+      "tableTo": "person_node",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "Person_version",
+      "name": "Person_version_id_Person_id_fkey",
+      "nameExplicit": false,
+      "columns": ["id"],
+      "schemaTo": "website",
+      "tableTo": "Person",
+      "columnsTo": ["id"],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "Person_version",
+      "name": "Person_version_person_node_version_fk",
+      "nameExplicit": true,
+      "columns": ["id", "version"],
+      "schemaTo": "website",
+      "tableTo": "person_node_version",
+      "columnsTo": ["id", "version"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "work_node_version",
+      "name": "work_node_version_id_work_node_id_fkey",
+      "nameExplicit": false,
+      "columns": ["id"],
+      "schemaTo": "website",
+      "tableTo": "work_node",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "website",
+      "table": "Article_version",
+      "name": "Article_version_pkey",
+      "columns": ["id", "version"],
+      "nameExplicit": true,
+      "entityType": "pks"
+    },
+    {
+      "schema": "website",
+      "table": "BlogPosting_version",
+      "name": "BlogPosting_version_pkey",
+      "columns": ["id", "version"],
+      "nameExplicit": true,
+      "entityType": "pks"
+    },
+    {
+      "schema": "website",
+      "table": "citation_node_version",
+      "name": "citation_node_version_pkey",
+      "columns": ["id", "version"],
+      "nameExplicit": true,
+      "entityType": "pks"
+    },
+    {
+      "schema": "website",
+      "table": "Citation_version",
+      "name": "Citation_version_pkey",
+      "columns": ["id", "version"],
+      "nameExplicit": true,
+      "entityType": "pks"
+    },
+    {
+      "schema": "website",
+      "table": "concept_node_version",
+      "name": "concept_node_version_pkey",
+      "columns": ["id", "version"],
+      "nameExplicit": true,
+      "entityType": "pks"
+    },
+    {
+      "schema": "website",
+      "table": "Concept_version",
+      "name": "Concept_version_pkey",
+      "columns": ["id", "version"],
+      "nameExplicit": true,
+      "entityType": "pks"
+    },
+    {
+      "schema": "website",
+      "table": "CreativeWork_version",
+      "name": "CreativeWork_version_pkey",
+      "columns": ["id", "version"],
+      "nameExplicit": true,
+      "entityType": "pks"
+    },
+    {
+      "schema": "website",
+      "table": "Note_version",
+      "name": "Note_version_pkey",
+      "columns": ["id", "version"],
+      "nameExplicit": true,
+      "entityType": "pks"
+    },
+    {
+      "schema": "website",
+      "table": "person_node_version",
+      "name": "person_node_version_pkey",
+      "columns": ["id", "version"],
+      "nameExplicit": true,
+      "entityType": "pks"
+    },
+    {
+      "schema": "website",
+      "table": "Person_version",
+      "name": "Person_version_pkey",
+      "columns": ["id", "version"],
+      "nameExplicit": true,
+      "entityType": "pks"
+    },
+    {
+      "schema": "website",
+      "table": "work_node_version",
+      "name": "work_node_version_pkey",
+      "columns": ["id", "version"],
+      "nameExplicit": true,
+      "entityType": "pks"
+    },
+    {
+      "schema": "website",
+      "table": "Article",
+      "name": "Article_pkey",
+      "columns": ["id"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "website",
+      "table": "BlogPosting",
+      "name": "BlogPosting_pkey",
+      "columns": ["id"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "website",
+      "table": "Citation",
+      "name": "Citation_pkey",
+      "columns": ["id"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "website",
+      "table": "citation_node",
+      "name": "citation_node_pkey",
+      "columns": ["id"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "website",
+      "table": "Concept",
+      "name": "Concept_pkey",
+      "columns": ["id"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "website",
+      "table": "concept_node",
+      "name": "concept_node_pkey",
+      "columns": ["id"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "website",
+      "table": "CreativeWork",
+      "name": "CreativeWork_pkey",
+      "columns": ["id"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "website",
+      "table": "document",
+      "name": "document_pkey",
+      "columns": ["hash"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "website",
+      "table": "Note",
+      "name": "Note_pkey",
+      "columns": ["id"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "website",
+      "table": "outbox",
+      "name": "outbox_pkey",
+      "columns": ["seq"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "website",
+      "table": "Person",
+      "name": "Person_pkey",
+      "columns": ["id"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "website",
+      "table": "person_node",
+      "name": "person_node_pkey",
+      "columns": ["id"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "website",
+      "table": "work_node",
+      "name": "work_node_pkey",
+      "columns": ["id"],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "website",
+      "table": "Article",
+      "name": "Article_id_type_unique",
+      "nameExplicit": true,
+      "columns": ["id", "type"],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "website",
+      "table": "BlogPosting",
+      "name": "BlogPosting_id_type_unique",
+      "nameExplicit": true,
+      "columns": ["id", "type"],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "website",
+      "table": "Citation",
+      "name": "Citation_id_type_unique",
+      "nameExplicit": true,
+      "columns": ["id", "type"],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "website",
+      "table": "citation_node",
+      "name": "citation_node_id_type_unique",
+      "nameExplicit": true,
+      "columns": ["id", "type"],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "website",
+      "table": "Concept",
+      "name": "Concept_id_type_unique",
+      "nameExplicit": true,
+      "columns": ["id", "type"],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "website",
+      "table": "concept_node",
+      "name": "concept_node_id_type_unique",
+      "nameExplicit": true,
+      "columns": ["id", "type"],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "website",
+      "table": "CreativeWork",
+      "name": "CreativeWork_id_type_unique",
+      "nameExplicit": true,
+      "columns": ["id", "type"],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "website",
+      "table": "Note",
+      "name": "Note_id_type_unique",
+      "nameExplicit": true,
+      "columns": ["id", "type"],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "website",
+      "table": "outbox",
+      "name": "outbox_stream_event_unique",
+      "nameExplicit": true,
+      "columns": ["stream", "stream_version", "event_index"],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "website",
+      "table": "Person",
+      "name": "Person_id_type_unique",
+      "nameExplicit": true,
+      "columns": ["id", "type"],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "website",
+      "table": "person_node",
+      "name": "person_node_id_type_unique",
+      "nameExplicit": true,
+      "columns": ["id", "type"],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "website",
+      "table": "work_node",
+      "name": "work_node_id_type_unique",
+      "nameExplicit": true,
+      "columns": ["id", "type"],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "website",
+      "table": "Article",
+      "name": "Article_type_valid",
+      "value": "\"type\" IN ('Article', 'BlogPosting')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "website",
+      "table": "BlogPosting",
+      "name": "BlogPosting_type_valid",
+      "value": "\"type\" IN ('BlogPosting')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "website",
+      "table": "Citation",
+      "name": "Citation_type_valid",
+      "value": "\"type\" IN ('Citation')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "website",
+      "table": "citation_node_version",
+      "name": "citation_node_version_action_valid",
+      "value": "\"action\" IN ('create', 'update', 'delete')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "website",
+      "table": "Concept",
+      "name": "Concept_type_valid",
+      "value": "\"type\" IN ('Concept')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "website",
+      "table": "concept_node_version",
+      "name": "concept_node_version_action_valid",
+      "value": "\"action\" IN ('create', 'update', 'delete')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "website",
+      "table": "CreativeWork",
+      "name": "CreativeWork_type_valid",
+      "value": "\"type\" IN ('CreativeWork', 'Article', 'BlogPosting', 'Note')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "website",
+      "table": "Note",
+      "name": "Note_type_valid",
+      "value": "\"type\" IN ('Note')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "website",
+      "table": "Person",
+      "name": "Person_type_valid",
+      "value": "\"type\" IN ('Person')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "website",
+      "table": "person_node_version",
+      "name": "person_node_version_action_valid",
+      "value": "\"action\" IN ('create', 'update', 'delete')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "website",
+      "table": "work_node_version",
+      "name": "work_node_version_action_valid",
+      "value": "\"action\" IN ('create', 'update', 'delete')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "website",
+      "name": "Article_view",
+      "definition": "select \"website\".\"work_node_version\".\"id\", \"website\".\"work_node_version\".\"version\", \"website\".\"work_node_version\".\"action\", \"website\".\"CreativeWork_version\".\"title\", \"website\".\"CreativeWork_version\".\"body\", \"website\".\"CreativeWork_version\".\"status\", \"website\".\"CreativeWork_version\".\"published_at\", \"website\".\"CreativeWork_version\".\"author\", \"website\".\"CreativeWork_version\".\"about\", \"website\".\"CreativeWork_version\".\"open_statements\", \"website\".\"work_node_version\".\"timestamp\", \"version_zero\".\"timestamp\" as \"created_at\" from \"website\".\"Article_version\" inner join \"website\".\"work_node_version\" on ((\"website\".\"Article_version\".\"id\" = \"website\".\"work_node_version\".\"id\") and (\"website\".\"Article_version\".\"version\" = \"website\".\"work_node_version\".\"version\")) inner join \"website\".\"work_node\" on \"website\".\"Article_version\".\"id\" = \"website\".\"work_node\".\"id\" inner join \"website\".\"CreativeWork_version\" on ((\"website\".\"Article_version\".\"id\" = \"website\".\"CreativeWork_version\".\"id\") and (\"website\".\"Article_version\".\"version\" = \"website\".\"CreativeWork_version\".\"version\")) inner join \"website\".\"work_node_version\" \"version_zero\" on ((\"website\".\"Article_version\".\"id\" = \"version_zero\".\"id\") and (\"version_zero\".\"version\" = 0)) where not exists (select 1 from \"website\".\"work_node_version\" \"newer\" where ((\"newer\".\"id\" = \"website\".\"Article_version\".\"id\") and (\"newer\".\"version\" > \"website\".\"Article_version\".\"version\")))",
+      "with": null,
+      "withNoData": null,
+      "using": null,
+      "tablespace": null,
+      "materialized": false,
+      "entityType": "views"
+    },
+    {
+      "schema": "website",
+      "name": "BlogPosting_view",
+      "definition": "select \"website\".\"work_node_version\".\"id\", \"website\".\"work_node_version\".\"version\", \"website\".\"work_node_version\".\"action\", \"website\".\"CreativeWork_version\".\"title\", \"website\".\"CreativeWork_version\".\"body\", \"website\".\"CreativeWork_version\".\"status\", \"website\".\"CreativeWork_version\".\"published_at\", \"website\".\"CreativeWork_version\".\"author\", \"website\".\"CreativeWork_version\".\"about\", \"website\".\"CreativeWork_version\".\"open_statements\", \"website\".\"BlogPosting_version\".\"slug\", \"website\".\"work_node_version\".\"timestamp\", \"version_zero\".\"timestamp\" as \"created_at\" from \"website\".\"BlogPosting_version\" inner join \"website\".\"work_node_version\" on ((\"website\".\"BlogPosting_version\".\"id\" = \"website\".\"work_node_version\".\"id\") and (\"website\".\"BlogPosting_version\".\"version\" = \"website\".\"work_node_version\".\"version\")) inner join \"website\".\"work_node\" on \"website\".\"BlogPosting_version\".\"id\" = \"website\".\"work_node\".\"id\" inner join \"website\".\"CreativeWork_version\" on ((\"website\".\"BlogPosting_version\".\"id\" = \"website\".\"CreativeWork_version\".\"id\") and (\"website\".\"BlogPosting_version\".\"version\" = \"website\".\"CreativeWork_version\".\"version\")) cross join lateral (select  from \"website\".\"Article_version\" where ((\"website\".\"BlogPosting_version\".\"id\" = \"website\".\"Article_version\".\"id\") and (\"website\".\"BlogPosting_version\".\"version\" = \"website\".\"Article_version\".\"version\")) offset 0) \"tail\" inner join \"website\".\"work_node_version\" \"version_zero\" on ((\"website\".\"BlogPosting_version\".\"id\" = \"version_zero\".\"id\") and (\"version_zero\".\"version\" = 0)) where not exists (select 1 from \"website\".\"work_node_version\" \"newer\" where ((\"newer\".\"id\" = \"website\".\"BlogPosting_version\".\"id\") and (\"newer\".\"version\" > \"website\".\"BlogPosting_version\".\"version\")))",
+      "with": null,
+      "withNoData": null,
+      "using": null,
+      "tablespace": null,
+      "materialized": false,
+      "entityType": "views"
+    },
+    {
+      "schema": "website",
+      "name": "Citation_view",
+      "definition": "select \"website\".\"citation_node_version\".\"id\", \"website\".\"citation_node_version\".\"version\", \"website\".\"citation_node_version\".\"action\", \"website\".\"Citation_version\".\"citing\", \"website\".\"Citation_version\".\"cited\", \"website\".\"Citation_version\".\"open_statements\", \"website\".\"citation_node_version\".\"timestamp\", \"version_zero\".\"timestamp\" as \"created_at\" from \"website\".\"Citation_version\" inner join \"website\".\"citation_node_version\" on ((\"website\".\"Citation_version\".\"id\" = \"website\".\"citation_node_version\".\"id\") and (\"website\".\"Citation_version\".\"version\" = \"website\".\"citation_node_version\".\"version\")) inner join \"website\".\"citation_node\" on \"website\".\"Citation_version\".\"id\" = \"website\".\"citation_node\".\"id\" inner join \"website\".\"citation_node_version\" \"version_zero\" on ((\"website\".\"Citation_version\".\"id\" = \"version_zero\".\"id\") and (\"version_zero\".\"version\" = 0)) where not exists (select 1 from \"website\".\"citation_node_version\" \"newer\" where ((\"newer\".\"id\" = \"website\".\"Citation_version\".\"id\") and (\"newer\".\"version\" > \"website\".\"Citation_version\".\"version\")))",
+      "with": null,
+      "withNoData": null,
+      "using": null,
+      "tablespace": null,
+      "materialized": false,
+      "entityType": "views"
+    },
+    {
+      "schema": "website",
+      "name": "Concept_view",
+      "definition": "select \"website\".\"concept_node_version\".\"id\", \"website\".\"concept_node_version\".\"version\", \"website\".\"concept_node_version\".\"action\", \"website\".\"Concept_version\".\"label\", \"website\".\"Concept_version\".\"open_statements\", \"website\".\"concept_node_version\".\"timestamp\", \"version_zero\".\"timestamp\" as \"created_at\" from \"website\".\"Concept_version\" inner join \"website\".\"concept_node_version\" on ((\"website\".\"Concept_version\".\"id\" = \"website\".\"concept_node_version\".\"id\") and (\"website\".\"Concept_version\".\"version\" = \"website\".\"concept_node_version\".\"version\")) inner join \"website\".\"concept_node\" on \"website\".\"Concept_version\".\"id\" = \"website\".\"concept_node\".\"id\" inner join \"website\".\"concept_node_version\" \"version_zero\" on ((\"website\".\"Concept_version\".\"id\" = \"version_zero\".\"id\") and (\"version_zero\".\"version\" = 0)) where not exists (select 1 from \"website\".\"concept_node_version\" \"newer\" where ((\"newer\".\"id\" = \"website\".\"Concept_version\".\"id\") and (\"newer\".\"version\" > \"website\".\"Concept_version\".\"version\")))",
+      "with": null,
+      "withNoData": null,
+      "using": null,
+      "tablespace": null,
+      "materialized": false,
+      "entityType": "views"
+    },
+    {
+      "schema": "website",
+      "name": "CreativeWork_view",
+      "definition": "select \"website\".\"work_node_version\".\"id\", \"website\".\"work_node_version\".\"version\", \"website\".\"work_node_version\".\"action\", \"website\".\"CreativeWork_version\".\"title\", \"website\".\"CreativeWork_version\".\"body\", \"website\".\"CreativeWork_version\".\"status\", \"website\".\"CreativeWork_version\".\"published_at\", \"website\".\"CreativeWork_version\".\"author\", \"website\".\"CreativeWork_version\".\"about\", \"website\".\"CreativeWork_version\".\"open_statements\", \"website\".\"work_node_version\".\"timestamp\", \"version_zero\".\"timestamp\" as \"created_at\" from \"website\".\"CreativeWork_version\" inner join \"website\".\"work_node_version\" on ((\"website\".\"CreativeWork_version\".\"id\" = \"website\".\"work_node_version\".\"id\") and (\"website\".\"CreativeWork_version\".\"version\" = \"website\".\"work_node_version\".\"version\")) inner join \"website\".\"work_node\" on \"website\".\"CreativeWork_version\".\"id\" = \"website\".\"work_node\".\"id\" inner join \"website\".\"work_node_version\" \"version_zero\" on ((\"website\".\"CreativeWork_version\".\"id\" = \"version_zero\".\"id\") and (\"version_zero\".\"version\" = 0)) where not exists (select 1 from \"website\".\"work_node_version\" \"newer\" where ((\"newer\".\"id\" = \"website\".\"CreativeWork_version\".\"id\") and (\"newer\".\"version\" > \"website\".\"CreativeWork_version\".\"version\")))",
+      "with": null,
+      "withNoData": null,
+      "using": null,
+      "tablespace": null,
+      "materialized": false,
+      "entityType": "views"
+    },
+    {
+      "schema": "website",
+      "name": "Note_view",
+      "definition": "select \"website\".\"work_node_version\".\"id\", \"website\".\"work_node_version\".\"version\", \"website\".\"work_node_version\".\"action\", \"website\".\"CreativeWork_version\".\"title\", \"website\".\"CreativeWork_version\".\"body\", \"website\".\"CreativeWork_version\".\"status\", \"website\".\"CreativeWork_version\".\"published_at\", \"website\".\"CreativeWork_version\".\"author\", \"website\".\"CreativeWork_version\".\"about\", \"website\".\"CreativeWork_version\".\"open_statements\", \"website\".\"work_node_version\".\"timestamp\", \"version_zero\".\"timestamp\" as \"created_at\" from \"website\".\"Note_version\" inner join \"website\".\"work_node_version\" on ((\"website\".\"Note_version\".\"id\" = \"website\".\"work_node_version\".\"id\") and (\"website\".\"Note_version\".\"version\" = \"website\".\"work_node_version\".\"version\")) inner join \"website\".\"work_node\" on \"website\".\"Note_version\".\"id\" = \"website\".\"work_node\".\"id\" inner join \"website\".\"CreativeWork_version\" on ((\"website\".\"Note_version\".\"id\" = \"website\".\"CreativeWork_version\".\"id\") and (\"website\".\"Note_version\".\"version\" = \"website\".\"CreativeWork_version\".\"version\")) inner join \"website\".\"work_node_version\" \"version_zero\" on ((\"website\".\"Note_version\".\"id\" = \"version_zero\".\"id\") and (\"version_zero\".\"version\" = 0)) where not exists (select 1 from \"website\".\"work_node_version\" \"newer\" where ((\"newer\".\"id\" = \"website\".\"Note_version\".\"id\") and (\"newer\".\"version\" > \"website\".\"Note_version\".\"version\")))",
+      "with": null,
+      "withNoData": null,
+      "using": null,
+      "tablespace": null,
+      "materialized": false,
+      "entityType": "views"
+    },
+    {
+      "schema": "website",
+      "name": "Person_view",
+      "definition": "select \"website\".\"person_node_version\".\"id\", \"website\".\"person_node_version\".\"version\", \"website\".\"person_node_version\".\"action\", \"website\".\"Person_version\".\"name\", \"website\".\"Person_version\".\"open_statements\", \"website\".\"person_node_version\".\"timestamp\", \"version_zero\".\"timestamp\" as \"created_at\" from \"website\".\"Person_version\" inner join \"website\".\"person_node_version\" on ((\"website\".\"Person_version\".\"id\" = \"website\".\"person_node_version\".\"id\") and (\"website\".\"Person_version\".\"version\" = \"website\".\"person_node_version\".\"version\")) inner join \"website\".\"person_node\" on \"website\".\"Person_version\".\"id\" = \"website\".\"person_node\".\"id\" inner join \"website\".\"person_node_version\" \"version_zero\" on ((\"website\".\"Person_version\".\"id\" = \"version_zero\".\"id\") and (\"version_zero\".\"version\" = 0)) where not exists (select 1 from \"website\".\"person_node_version\" \"newer\" where ((\"newer\".\"id\" = \"website\".\"Person_version\".\"id\") and (\"newer\".\"version\" > \"website\".\"Person_version\".\"version\")))",
+      "with": null,
+      "withNoData": null,
+      "using": null,
+      "tablespace": null,
+      "materialized": false,
+      "entityType": "views"
+    }
+  ]
+}

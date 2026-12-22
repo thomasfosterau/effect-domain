@@ -5,6 +5,9 @@
     "packages/*/tests/**/*.test.ts",
     "packages/*/tests/**/*.types.ts",
     "packages/*/tests/integration/global-setup.ts",
+    "examples/*/tests/**/*.test.ts",
+    "examples/*/tests/integration/global-setup.ts",
+    "examples/*/drizzle.config.ts",
     "tests/dist-consumer/src/*.ts",
     "**/vite.config.ts",
     "**/vitest.integration.config.ts"
@@ -40,6 +43,10 @@
       {
         "name": "dist-consumer",
         "patterns": ["tests/dist-consumer/**"]
+      },
+      {
+        "name": "examples",
+        "patterns": ["examples/**"]
       }
     ],
     "rules": [
@@ -54,6 +61,10 @@
       {
         "from": "dist-consumer",
         "allow": ["effect-domain", "effect-domain-alchemy"]
+      },
+      {
+        "from": "examples",
+        "allow": ["effect-domain"]
       }
     ]
   },
