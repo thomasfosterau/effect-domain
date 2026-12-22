@@ -2,6 +2,7 @@
 # use `catalog:`, `catalog:peers` or `workspace:`. `effect` must be a singleton.
 packages:
   - packages/*
+  - examples/*
   - tests/*
 
 catalogMode: strict
@@ -31,6 +32,21 @@ catalog:
   effect: 4.2.1
   # The kernel's one dependency besides `effect`: `Query` for reads, `Langtag` and `Edtf` (ADR-0010, ADR-0014).
   "@thomasfosterau/effect-ext": ^0.13.0
+  # examples/website's: the libraries it runs on and their effect-domain adapters
+  # (ADR-0010). Drizzle's two packages are pinned together.
+  "@thomasfosterau/effect-drizzle-ext": ^0.12.1
+  "@thomasfosterau/effect-drizzle-ext-domain": ^0.1.0
+  "@thomasfosterau/effect-drizzle-ext-pg": ^0.12.1
+  "@thomasfosterau/effect-jsonapi": ^0.33.0
+  "@thomasfosterau/effect-jsonapi-domain": ^0.1.0
+  "@thomasfosterau/effect-parse": ^0.6.2
+  "@thomasfosterau/effect-rdf": ^0.7.1
+  "@thomasfosterau/effect-rdf-domain": ^0.1.0
+  "@thomasfosterau/effect-xml": ^0.6.0
+  "@thomasfosterau/legation": ^0.15.0
+  "@thomasfosterau/legation-domain": ^0.1.0
+  drizzle-kit: 1.0.0-rc.6
+  drizzle-orm: 1.0.0-rc.6
   fallow: 3.59.1
   # TS6 for JS-API consumers (docgen, editors); `@typescript/native` is TS7.
   typescript: "npm:@typescript/typescript6@6.0.2"
@@ -52,6 +68,8 @@ catalogs:
 # it has no catalog entry because nothing depends on it directly, so it moves by hand with vite-plus.
 overrides:
   effect: "catalog:"
+  # The example's adapters depend on the kernel from npm; run them on this one.
+  "@thomasfosterau/effect-domain": "workspace:*"
   vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
 nodeLinker: hoisted
 allowBuilds:

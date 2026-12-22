@@ -1,6 +1,6 @@
 # Contributing
 
-A pnpm workspace: the kernel (`packages/effect-domain`), its adapter packages as they land (private until published) and `tests/dist-consumer`, which type-checks a consumer fixture against every package's emitted declarations. Each package's `AGENTS.md` states its boundary and invariants.
+A pnpm workspace: the kernel (`packages/effect-domain`), its adapter packages as they land (private until published), `examples/website`, which runs the kernel under the adapters published from their libraries' repositories, and `tests/dist-consumer`, which type-checks a consumer fixture against every package's emitted declarations. Each package's `AGENTS.md` states its boundary and invariants.
 
 ## Workflow
 
@@ -23,7 +23,7 @@ A pnpm workspace: the kernel (`packages/effect-domain`), its adapter packages as
 | `vp run -r build` | Every package's `dist/`. |
 | `vp run -r docgen` | Type-checks and runs every JSDoc `@example`; output under each package's gitignored `docs/`. |
 | `vp run fallow:audit` | Fallow's change-set audit, after `test:coverage` writes the map it reads. |
-| `vp run -r test:integration` | The PostgreSQL suites (the kernel's SQL backend's): set the `PG*` variables for a local server, which gets a fresh database per run, or `DATABASE_URL_TEST`. |
+| `vp run -r test:integration` | The PostgreSQL suites (the kernel's SQL backend's and the example's): set the `PG*` variables for a local server, which gets a fresh database per run, or `DATABASE_URL_TEST`. |
 | `vp run ci` | Everything CI runs, in order, stopping at the first failure (needs the PostgreSQL above; the dev container provides one). |
 | `vp run release:dry-run` | Builds and lists what the Release workflow would publish, without publishing. |
 

@@ -8,6 +8,6 @@
   "access": "public",
   "baseBranch": "trunk",
   "updateInternalDependencies": "patch",
-  "ignore": ["@effect-domain/dist-consumer"],
+  "ignore": ["@effect-domain/dist-consumer", "@effect-domain/example-website"],
   "privatePackages": { "version": false, "tag": false }
 }
