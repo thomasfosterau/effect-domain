@@ -11,7 +11,7 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
-import type { Aggregate, Tagged } from "./Aggregate.ts";
+import type { Aggregate, Rooted, Tagged } from "./Aggregate.ts";
 import { RelationshipOutOfRange } from "./Errors.ts";
 import type * as Ontology from "./Ontology.ts";
 import type * as Type from "./Type.ts";
@@ -214,7 +214,8 @@ export const constraintName = (domain: string, field: string): string => `${doma
  * target, or one outside the range's extent, fails in `execute`'s error
  * channel and writes nothing (`REL-001`). `type` is the type the aggregate's
  * state ranges over; every relationship of every type in its extent is
- * covered.
+ * covered. A rooted aggregate stays rooted: the result keeps its `root`,
+ * `members` and `on`.
  *
  * @example
  * ```ts
@@ -242,11 +243,40 @@ export const constraintName = (domain: string, field: string): string => `${doma
  * @category constraints
  * @since 0.1.0
  */
-export const rejectOutOfRange =
-  <Types extends Type.Any>(ontology: Ontology.Ontology<Types>, type: Types) =>
-  <Name extends string, Id, State, Event extends Tagged, Command extends Tagged, Rejection>(
+export const rejectOutOfRange = <Types extends Type.Any>(
+  ontology: Ontology.Ontology<Types>,
+  type: Types,
+) => {
+  function reject<
+    Root extends Type.Any,
+    Members extends Type.Any,
+    Id,
+    Event extends Tagged,
+    Command extends Tagged,
+    Rejection,
+  >(
+    aggregate: Rooted<Root, Members, Id, Event, Command, Rejection>,
+  ): Rooted<Root, Members, Id, Event, Command, Rejection | RelationshipOutOfRange>;
+  function reject<
+    Name extends string,
+    Id,
+    State,
+    Event extends Tagged,
+    Command extends Tagged,
+    Rejection,
+  >(
     aggregate: Aggregate<Name, Id, State, Event, Command, Rejection>,
-  ): Aggregate<Name, Id, State, Event, Command, Rejection | RelationshipOutOfRange> => {
+  ): Aggregate<Name, Id, State, Event, Command, Rejection | RelationshipOutOfRange>;
+  function reject<
+    Name extends string,
+    Id,
+    State,
+    Event extends Tagged,
+    Command extends Tagged,
+    Rejection,
+  >(
+    aggregate: Aggregate<Name, Id, State, Event, Command, Rejection>,
+  ): Aggregate<Name, Id, State, Event, Command, Rejection | RelationshipOutOfRange> {
     const relationships = Arr.dedupeWith(
       Arr.flatMap(ontology.extent(type), (member) => ontology.relationships(member)),
       (a: Relationship, b: Relationship) => a.constraint === b.constraint,
@@ -284,4 +314,6 @@ export const rejectOutOfRange =
           }),
       ),
     );
-  };
+  }
+  return reject;
+};
