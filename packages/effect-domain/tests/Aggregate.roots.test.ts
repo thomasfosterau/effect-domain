@@ -4,7 +4,13 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Aggregate, Ontology, Transaction, Type } from "@thomasfosterau/effect-domain";
+import {
+  Aggregate,
+  Ontology,
+  Relationship,
+  Transaction,
+  Type,
+} from "@thomasfosterau/effect-domain";
 import { DeclarationError } from "@thomasfosterau/effect-domain/Errors";
 import * as Testing from "@thomasfosterau/effect-domain/Testing";
 import {
@@ -105,6 +111,13 @@ describe("partition", () => {
 });
 
 describe("forRoot", () => {
+  it("stays rooted when it rejects out-of-range relationships", () => {
+    const checked = Relationship.rejectOutOfRange(Catalogue, Work)(Works);
+    expect(checked.root).toBe(Works.root);
+    expect(checked.members).toEqual(Works.members);
+    expect(checked.on(Work)).toHaveProperty("handles");
+  });
+
   it("is named and keyed after its root, and stores only its members", () => {
     expect(Works.name).toBe("Work");
     expect(Works.Repository.key).toBe("effect-domain/Repository/Work");

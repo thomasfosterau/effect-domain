@@ -1,6 +1,6 @@
 import type * as Effect from "effect/Effect";
 import { expectTypeOf } from "vite-plus/test";
-import { Aggregate, type Type } from "@thomasfosterau/effect-domain";
+import { Aggregate, Relationship, type Type } from "@thomasfosterau/effect-domain";
 import type {
   AggregateAlreadyExists,
   AggregateNotFound,
@@ -8,6 +8,7 @@ import type {
   CrossTenantAccess,
   InstanceArchived,
   InvalidRefinement,
+  RelationshipOutOfRange,
   StoredStateInvalid,
   TransientFailure,
   VersionConflict,
@@ -16,13 +17,14 @@ import type * as Repository from "@thomasfosterau/effect-domain/Repository";
 import {
   type Audiobook,
   type Book,
+  Catalogue,
   Describe,
   type Event,
   type Novel,
   type Recording,
   Seminar,
   type Webinar,
-  type Work,
+  Work,
   Works,
   type partition,
 } from "./fixtures/Works.ts";
@@ -69,3 +71,15 @@ export const outside = () => Works.on(Seminar);
 
 // An upgrade schema for a rooted aggregate decodes to the same instances.
 expectTypeOf(Works.stored.Type).toEqualTypeOf<typeof Works.state.Type>();
+
+// Rejecting out-of-range relationships keeps an aggregate rooted, and adds only the rejection.
+const Checked = Relationship.rejectOutOfRange(Catalogue, Work)(Works);
+type RejectionOf<A> =
+  A extends Aggregate.Rooted<infer _Root, infer _Members, infer _Id, infer _E, infer _C, infer R>
+    ? R
+    : never;
+expectTypeOf(Checked.root).toEqualTypeOf(Works.root);
+expectTypeOf<Parameters<typeof Checked.on>>().toEqualTypeOf<Parameters<typeof Works.on>>();
+expectTypeOf<RejectionOf<typeof Checked>>().toEqualTypeOf<
+  RejectionOf<typeof Works> | RelationshipOutOfRange
+>();
