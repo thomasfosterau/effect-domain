@@ -43,6 +43,8 @@
     "./Ontology": "./src/Ontology.ts",
     "./OpenStatement": "./src/OpenStatement.ts",
     "./Statement": "./src/Statement.ts",
+    "./Matches": "./src/Matches.ts",
+    "./Identifiers": "./src/Identifiers.ts",
     "./Read": "./src/Read.ts",
     "./Outbox": "./src/Outbox.ts",
     "./Locale": "./src/Locale.ts",
@@ -107,6 +109,14 @@
       "./Statement": {
         "types": "./dist/Statement.d.ts",
         "default": "./dist/Statement.js"
+      },
+      "./Matches": {
+        "types": "./dist/Matches.d.ts",
+        "default": "./dist/Matches.js"
+      },
+      "./Identifiers": {
+        "types": "./dist/Identifiers.d.ts",
+        "default": "./dist/Identifiers.js"
       },
       "./Read": {
         "types": "./dist/Read.d.ts",

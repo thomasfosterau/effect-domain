@@ -102,6 +102,16 @@ export * as Correspondence from "./Correspondence.ts";
 export * as Statement from "./Statement.ts";
 
 /**
+ * @since 0.2.0
+ */
+export * as Identifiers from "./Identifiers.ts";
+
+/**
+ * @since 0.2.0
+ */
+export * as Matches from "./Matches.ts";
+
+/**
  * @since 0.1.0
  */
 export * as Archive from "./Archive.ts";

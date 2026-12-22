@@ -281,3 +281,23 @@ export class PropertyViolation extends Schema.TaggedError<
   reason: Schema.Literals(["property", "datatype", "domain", "range"]),
   message: Schema.String,
 }) {}
+
+/**
+ * A command gave an instance an external identifier (a scheme and value)
+ * another instance already holds. The backend reports it at commit as a
+ * violation of `Identifiers.constraint`, and `Identifiers.rejectTaken`
+ * declares this rejection for it, so nothing is written.
+ *
+ * @category errors
+ * @since 0.2.0
+ */
+export class IdentifierTaken extends Schema.TaggedError<
+  IdentifierTaken,
+  { readonly brand: unique symbol }
+>()("IdentifierTaken", {
+  aggregate: Schema.String,
+  /** The instance's encoded id. */
+  id: Schema.String,
+  /** The backend's description of the offending identifier, when it gives one. */
+  detail: Schema.Option(Schema.String),
+}) {}
