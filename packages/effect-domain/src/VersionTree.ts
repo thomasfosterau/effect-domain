@@ -211,7 +211,8 @@ interface PathColumn {
  * cycle, a marker with no leaf below it, a keyed level on a marker or with no
  * name or columns, a fact-scoped level with no columns, a field taking a
  * {@link reserved} name, or two fields on one path from a branch root to a
- * leaf sharing a key or a stored name. Siblings may reuse one.
+ * leaf sharing a key or a stored name. Siblings may reuse one, and so may the
+ * keyed levels of two leaves on one path.
  *
  * @example
  * ```ts
@@ -316,23 +317,27 @@ export const define = <const S extends Spec<S, C>, C = unknown>(
   });
   const byName = R.fromEntries(Arr.map(levels, (level) => [level.name, level]));
 
-  // Every leaf's storage joins its whole path, so a field key or stored name
-  // appears once per path.
-  const own = (level: string): ReadonlyArray<PathColumn> => {
+  // Every leaf's storage joins its whole path and its own keyed level, never an
+  // ancestor's, so a field key or stored name appears once among those.
+  const pathColumns = (level: string, columns: Columns<C> = {}): ReadonlyArray<PathColumn> =>
+    Arr.map(R.toEntries(columns), ([key, column]) => ({
+      level,
+      key,
+      column: columnName(key, column),
+    }));
+  const unkeyed = (level: string): ReadonlyArray<PathColumn> => {
     const entry = entryOf(level);
-    const of = (columns: Columns<C> = {}): ReadonlyArray<PathColumn> =>
-      Arr.map(R.toEntries(columns), ([key, column]) => ({
-        level,
-        key,
-        column: columnName(key, column),
-      }));
-    return [
-      ...of(entry.columns),
-      ...of(entry.leaf),
-      ...(P.isNotUndefined(entry.keyed)
-        ? [{ level, key: entry.keyed.name, column: entry.keyed.name }, ...of(entry.keyed.columns)]
-        : []),
-    ];
+    return [...pathColumns(level, entry.columns), ...pathColumns(level, entry.leaf)];
+  };
+  const own = (level: string): ReadonlyArray<PathColumn> => {
+    const { keyed } = entryOf(level);
+    return P.isUndefined(keyed)
+      ? unkeyed(level)
+      : [
+          ...unkeyed(level),
+          { level, key: keyed.name, column: keyed.name },
+          ...pathColumns(level, keyed.columns),
+        ];
   };
   Arr.forEach(names, (name) =>
     Arr.forEach(own(name), ({ key, column }) => {
@@ -345,7 +350,7 @@ export const define = <const S extends Spec<S, C>, C = unknown>(
     }),
   );
   Arr.forEach(leaves, (leaf) => {
-    const path = Arr.flatMap([...ancestors(leaf), leaf], own);
+    const path = [...Arr.flatMap(ancestors(leaf), unkeyed), ...own(leaf)];
     Arr.forEach(path, (later, i) =>
       Option.map(
         Arr.findFirst(

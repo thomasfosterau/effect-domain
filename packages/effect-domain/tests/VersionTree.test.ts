@@ -61,6 +61,21 @@ describe("VersionTree.define", () => {
     expect(declare).toThrow(/column "label".*collides/);
   });
 
+  it("lets a leaf and a leaf below it each keep a keyed level", () => {
+    const keyed = { name: "locale", columns: { title: "text" } };
+    const tree = VersionTree.define({
+      page: { leaf: {}, keyed },
+      article: { parent: "page", leaf: {}, keyed },
+    });
+    expect(tree.leaves).toEqual(["page", "article"]);
+    expect(() =>
+      VersionTree.define({
+        page: { leaf: { title: "text" } },
+        article: { parent: "page", leaf: {}, keyed },
+      }),
+    ).toThrow(/collides/);
+  });
+
   it("refuses malformed declarations", () => {
     // A declaration built at run time is checked by `define` alone.
     const dynamic = R.fromEntries([
