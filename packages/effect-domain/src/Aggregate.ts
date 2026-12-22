@@ -15,11 +15,12 @@ import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
 import type * as Decision from "./Decision.ts";
 import { CommandNotApplicable, type ConstraintViolated } from "./Errors.ts";
+import type * as History from "./History.ts";
 import type * as Ontology from "./Ontology.ts";
 import type * as Repository from "./Repository.ts";
 import type * as Stamp from "./Stamp.ts";
 import * as Type from "./Type.ts";
-import { build, type Handler, repositoryKey } from "./internal/aggregate/definition.ts";
+import { build, type Handler, historyKey, repositoryKey } from "./internal/aggregate/definition.ts";
 import * as Execution from "./internal/aggregate/execute.ts";
 import * as Partitioning from "./internal/aggregate/partition.ts";
 import type { InExtent } from "./internal/aggregate/partition.ts";
@@ -130,6 +131,11 @@ export interface Aggregate<
    * `Layer.succeed(Aggregate.Repository, repository)` or an adapter's builder.
    */
   readonly Repository: Context.Service<Repository.For<Name>, Repository.Repository<Id, State>>;
+  /**
+   * The context key of this aggregate's history, which {@link revert} reads.
+   * Only a backend that keeps every version provides it.
+   */
+  readonly History: Context.Service<History.For<Name>, History.History<Id, State>>;
   /** The registered handlers; see {@link execute} for which one runs. */
   readonly handlers: ReadonlyArray<Handler<Id, State, Event, Rejection>>;
   /**
@@ -299,6 +305,7 @@ export const make = <
       stored: options.stored ?? options.state,
       events: options.events,
       Repository: repositoryKey<Name, Id, State>(name),
+      History: historyKey<Name, Id, State>(name),
       instanceType: Option.none(),
       concerns: Option.none(),
     },
@@ -583,7 +590,14 @@ export const decide: typeof Execution.decide = Execution.decide;
  * everything in it. A save that breaks a constraint fails with the rejection
  * declared for it by {@link Aggregate.onConstraint} (`AGG-003`), and dies
  * when none is. A stored instance that no longer decodes fails
- * `StoredStateInvalid` before the handler runs.
+ * `StoredStateInvalid` before the handler runs. Every save carries the
+ * change's action, time, actor and `History.withDetails` details for a backend
+ * that keeps versions (`HISTORY-001`).
+ *
+ * `options.expected` is the version the caller saw when it made its change:
+ * an instance at any other version fails `StaleVersion` before the handler
+ * runs (`HISTORY-002`). It says nothing of an instance that does not exist, so
+ * a creating command ignores it.
  *
  * @example
  * ```ts
@@ -615,6 +629,72 @@ export const decide: typeof Execution.decide = Execution.decide;
  * @since 0.1.0
  */
 export const execute: typeof Execution.execute = Execution.execute;
+
+/**
+ * How {@link revert} takes an instance back.
+ *
+ * @category models
+ * @since 0.2.0
+ */
+export interface Revert<Id, State, Event extends Tagged, Rejects> {
+  /** The past version to go back to. */
+  readonly version: Repository.Version;
+  /**
+   * The next state and events, from the current and the past state. Pure, as
+   * a handler is; `History.reapply` builds the usual next state.
+   */
+  readonly decide: (
+    current: State,
+    past: State,
+    context: HandlerContext<Id>,
+  ) => Effect.Effect<Decision.Decision<State, Event>, Rejects>;
+  /** As in {@link execute}'s options: the version the caller saw. */
+  readonly expected?: Repository.Version;
+}
+
+/**
+ * Take an instance back to a past version, as a new version, inside the
+ * caller's transaction. The past state comes from the aggregate's `History`
+ * port, never from the caller (`HISTORY-001`), and `decide` makes the next
+ * state from it. Everything else is as in {@link execute}: the tenant and
+ * archive checks, the stamps, the save at the loaded version, the declared
+ * constraint rejections and the outbox. A version the history does not hold
+ * fails `VersionNotFound`; an archived instance fails `InstanceArchived`, so
+ * restore it first, in the same transaction.
+ *
+ * @example
+ * ```ts
+ * import { Aggregate, Decision, Transaction } from "@thomasfosterau/effect-domain"
+ * import * as Testing from "@thomasfosterau/effect-domain/Testing"
+ * import * as Effect from "effect/Effect"
+ * import * as Layer from "effect/Layer"
+ * import * as Schema from "effect/Schema"
+ * import { deepStrictEqual } from "node:assert"
+ *
+ * class Write extends Schema.TaggedClass<Write>()("Write", { text: Schema.String }) {}
+ * const Notes = Aggregate.make("Note", { id: Schema.String, state: Schema.String, events: [] })
+ *   .handles(Write, (_, { text }) => Effect.succeed(Decision.accept(text)))
+ *
+ * const program = Transaction.atomically(
+ *   Effect.gen(function* () {
+ *     yield* Aggregate.execute(Notes, "n-1", new Write({ text: "second" }))
+ *     return yield* Aggregate.revert(Notes, "n-1", {
+ *       version: 0n,
+ *       decide: (_current, past) => Effect.succeed(Decision.accept(past)),
+ *     })
+ *   }),
+ * )
+ * const backend = Testing.repository(Notes, { given: [["n-1", "first"]] }).pipe(
+ *   Layer.provideMerge(Testing.layer),
+ * )
+ * const { state, version } = Effect.runSync(program.pipe(Effect.provide(backend)))
+ * deepStrictEqual({ state, version }, { state: "first", version: 2n })
+ * ```
+ *
+ * @category execution
+ * @since 0.2.0
+ */
+export const revert: typeof Execution.revert = Execution.revert;
 
 /**
  * The commit a command made now would carry: the time from `Clock`, and the

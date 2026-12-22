@@ -46,6 +46,7 @@
         "./Archive.ts",
         "./Audit.ts",
         "./Outbox.ts",
+        "./History.ts",
         "./Repository.ts",
         "./Tenancy.ts",
         "./Transaction.ts"
@@ -62,6 +63,7 @@
         "../../Archive.ts",
         "../../Audit.ts",
         "../../Outbox.ts",
+        "../../History.ts",
         "../../Repository.ts",
         "../../Tenancy.ts",
         "../../Transaction.ts",

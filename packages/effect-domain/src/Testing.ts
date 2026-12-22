@@ -9,6 +9,7 @@
 import * as Query from "@thomasfosterau/effect-ext/Query";
 import * as Context from "effect/Context";
 import * as Arr from "effect/Array";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Eq from "effect/Equal";
 import * as HashMap from "effect/HashMap";
@@ -23,6 +24,7 @@ import * as Semaphore from "effect/Semaphore";
 import { type Aggregate, scopeLoaded, type Tagged } from "./Aggregate.ts";
 import { ConstraintViolated, StoredStateInvalid, VersionConflict } from "./Errors.ts";
 import * as FieldRole from "./FieldRole.ts";
+import * as History from "./History.ts";
 import * as Locale from "./Locale.ts";
 import * as Ontology from "./Ontology.ts";
 import * as Read from "./Read.ts";
@@ -47,7 +49,21 @@ type Lookup = (key: string) => Effect.Effect<Option.Option<string>>;
 interface StoredRow {
   readonly encoded: Schema.Json;
   readonly version: Repository.Version;
+  /** Every version, oldest first, the current one last. */
+  readonly versions: ReadonlyArray<StoredVersion>;
 }
+
+interface StoredVersion extends History.Entry {
+  readonly encoded: Schema.Json;
+}
+
+/** The change a seeded instance's version `0n` carries. */
+const seeding: History.Change = {
+  action: "create",
+  at: DateTime.makeUnsafe(0),
+  actor: Option.none(),
+  details: History.noDetails,
+};
 
 /** A write to the in-memory backend: it checks its guard against the current rows, then applies. */
 type MemoryWrite = Effect.Effect<void, VersionConflict | ConstraintViolated>;
@@ -239,7 +255,9 @@ export interface RepositoryOptions<Id, State> {
 }
 
 /**
- * An in-memory repository for `aggregate`, keyed by the encoded id. It
+ * An in-memory repository for `aggregate`, keyed by the encoded id, and its
+ * `History` over every version saved. A seeded instance's version `0n` is a
+ * `create` at the epoch. It
  * honours the `Repository` contract: `VersionConflict` for a moved version,
  * `ConstraintViolated` for a simulated unique constraint, and
  * `CrossTenantAccess` for a load outside the instance's tenant. Like a
@@ -290,7 +308,7 @@ export const repository = <
 >(
   aggregate: Aggregate<Name, Id, State, Event, Command, Rejection>,
   options: RepositoryOptions<Id, State> = {},
-): Layer.Layer<Repository.For<Name>, never, MemoryBackend> => {
+): Layer.Layer<Repository.For<Name> | History.For<Name>, never, MemoryBackend> => {
   const encode = Schema.encodeSync(aggregate.id);
   const encodeState = (state: State) =>
     Effect.orDie(Schema.encodeEffect(Schema.toCodecJson(aggregate.state))(state));
@@ -299,8 +317,7 @@ export const repository = <
   const decodeStoredOption = Schema.decodeUnknownOption(storedJson);
   /** The decoded instance of a row, when it still decodes: what scans and constraints see. */
   const stateOf = (row: StoredRow) => decodeStoredOption(row.encoded);
-  return Layer.effect(
-    aggregate.Repository,
+  return Layer.effectContext(
     Effect.gen(function* () {
       const seeded = yield* Effect.forEach(
         options.given ?? [],
@@ -311,7 +328,11 @@ export const repository = <
         HashMap.fromIterable(
           Arr.map([...seeded, ...(options.givenStored ?? [])], ([id, encoded]) => [
             encode(id),
-            { encoded, version: Repository.initialVersion },
+            {
+              encoded,
+              version: Repository.initialVersion,
+              versions: [{ encoded, version: Repository.initialVersion, change: seeding }],
+            },
           ]),
         ),
       );
@@ -339,7 +360,7 @@ export const repository = <
       const storedRow = (id: Id) => Effect.map(Ref.get(rows), HashMap.get(encode(id)));
 
       /** The stored row decoded, failing `StoredStateInvalid` when it no longer decodes. */
-      const decoded = (id: Id, row: StoredRow) =>
+      const decoded = (id: Id, row: Pick<StoredRow, "encoded" | "version">) =>
         Effect.map(decodeStored(row.encoded), (state) => ({ state, version: row.version })).pipe(
           Effect.mapError(
             (error) =>
@@ -426,11 +447,11 @@ export const repository = <
       const guarded = Effect.fnUntraced(function* (
         key: string,
         id: Id,
-        expected: Option.Option<Repository.Version>,
-        state: State,
+        { expected, state, change }: Repository.Save<Id, State>,
         encoded: Schema.Json,
       ) {
-        const current = Option.map(yield* storedRow(id), (loaded) => loaded.version);
+        const row = yield* storedRow(id);
+        const current = Option.map(row, (loaded) => loaded.version);
         const matches = Option.match(expected, {
           onNone: () => Option.isNone(current),
           onSome: (version) => Option.contains(current, version),
@@ -439,27 +460,69 @@ export const repository = <
           return yield* new VersionConflict({ aggregate: aggregate.name, id: key });
         }
         yield* constraints(key, state);
-        return yield* Ref.update(rows, HashMap.set(key, { encoded, version: next(expected) }));
+        const saved = { encoded, version: next(expected) };
+        const earlier = Option.match(row, { onNone: () => [], onSome: ({ versions }) => versions });
+        return yield* Ref.update(
+          rows,
+          HashMap.set(key, { ...saved, versions: [...earlier, { ...saved, change }] }),
+        );
       });
 
-      return aggregate.Repository.of({
-        load: Effect.fn("Testing.repository.load")(function* (id) {
-          const row = yield* storedRow(id);
-          const loaded = yield* Option.match(row, {
+      /** What was stored, decoded and confined to the current tenant. */
+      const scoped = (id: Id, stored: Option.Option<Pick<StoredRow, "encoded" | "version">>) =>
+        Effect.flatMap(
+          Option.match(stored, {
             onNone: () => Effect.succeedNone,
-            onSome: (stored) => Effect.asSome(decoded(id, stored)),
-          });
-          return yield* scopeLoaded(aggregate, id, loaded);
+            onSome: (version) => Effect.asSome(decoded(id, version)),
+          }),
+          (loaded) => scopeLoaded(aggregate, id, loaded),
+        );
+
+      const versionsOf = (id: Id) =>
+        Effect.map(
+          storedRow(id),
+          Option.match({ onNone: () => [], onSome: ({ versions }) => versions }),
+        );
+
+      const history = aggregate.History.of({
+        entries: Effect.fn("Testing.history.entries")(function* (id, { before, limit }) {
+          yield* scoped(id, yield* storedRow(id));
+          return Arr.take(
+            Arr.filterMap(Arr.reverse(yield* versionsOf(id)), ({ version, change }) =>
+              before === undefined || version < before
+                ? Result.succeed({ version, change })
+                : Result.failVoid,
+            ),
+            limit,
+          );
         }),
-        save: Effect.fn("Testing.repository.save")(function* ({ id, expected, state }) {
+        at: Effect.fn("Testing.history.at")(function* (id, version) {
+          const stored = Arr.findFirst(yield* versionsOf(id), (entry) => entry.version === version);
+          return Option.zipWith(
+            stored,
+            yield* scoped(id, stored),
+            ({ change }, { state }): History.Past<State> => ({ version, change, state }),
+          );
+        }),
+      });
+
+      const store = aggregate.Repository.of({
+        load: Effect.fn("Testing.repository.load")(function* (id) {
+          return yield* scoped(id, yield* storedRow(id));
+        }),
+        save: Effect.fn("Testing.repository.save")(function* (write) {
+          const { id, expected, state } = write;
           const key = encode(id);
           const encoded = yield* encodeState(state);
           // Checked now against committed rows, so a staged save reports them typed too.
           yield* constraints(key, state);
-          yield* memory.write(guarded(key, id, expected, state, encoded));
+          yield* memory.write(guarded(key, id, write, encoded));
           return next(expected);
         }),
       });
+      return Context.make(aggregate.Repository, store).pipe(
+        Context.add(aggregate.History, history),
+      );
     }),
   );
 };

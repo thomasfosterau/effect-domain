@@ -8,6 +8,7 @@ import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Decision from "../../Decision.ts";
 import { AggregateAlreadyExists, AggregateNotFound, CommandNotApplicable } from "../../Errors.ts";
+import type * as History from "../../History.ts";
 import type * as Repository from "../../Repository.ts";
 import * as Type from "../../Type.ts";
 import type {
@@ -145,7 +146,15 @@ export const build = <
 >(
   definition: Pick<
     Aggregate<Name, Id, State, Event, Command, Rejection>,
-    "name" | "id" | "state" | "stored" | "events" | "Repository" | "instanceType" | "concerns"
+    | "name"
+    | "id"
+    | "state"
+    | "stored"
+    | "events"
+    | "Repository"
+    | "History"
+    | "instanceType"
+    | "concerns"
   >,
   commands: ReadonlyArray<Schema.Top>,
   handlers: ReadonlyArray<Handler<Id, State, Event, Rejection>>,
@@ -189,6 +198,9 @@ export const repositoryKey = <Name extends string, Id, State>(name: Name) =>
   Context.Service<Repository.For<Name>, Repository.Repository<Id, State>>(
     `effect-domain/Repository/${name}`,
   );
+
+export const historyKey = <Name extends string, Id, State>(name: Name) =>
+  Context.Service<History.For<Name>, History.History<Id, State>>(`effect-domain/History/${name}`);
 
 /** `type` and its supertypes, nearest first: a breadth-first walk in declaration order. */
 const lineage = (

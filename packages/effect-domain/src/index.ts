@@ -27,6 +27,11 @@ export * as Errors from "./Errors.ts";
 export * as FieldRole from "./FieldRole.ts";
 
 /**
+ * @since 0.2.0
+ */
+export * as History from "./History.ts";
+
+/**
  * Locales: an instance's translatable fields in more than one language.
  * Experimental.
  *

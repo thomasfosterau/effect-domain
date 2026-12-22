@@ -25,6 +25,7 @@ import {
   everything,
   type Handler,
   notApplicable,
+  historyKey,
   repositoryKey,
   unreachable,
   updating,
@@ -188,6 +189,7 @@ const buildRooted = <
     | "stored"
     | "events"
     | "Repository"
+    | "History"
     | "instanceType"
     | "concerns"
     | "root"
@@ -329,6 +331,7 @@ export function forRoot(
       stored: options.stored ?? state,
       events: Arr.dedupe([...options.events, ...Arr.flatMap(traits, (trait) => trait.events)]),
       Repository: repositoryKey(root.name),
+      History: historyKey(root.name),
       instanceType: Option.some(typeOf),
       concerns: Option.some({
         tenantOf: (instance) => Stamp.tenantOf(typeOf(instance), instance.fields),

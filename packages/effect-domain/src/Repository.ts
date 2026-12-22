@@ -14,6 +14,7 @@ import type {
   TransientFailure,
   VersionConflict,
 } from "./Errors.ts";
+import type * as History from "./History.ts";
 import type { InTransaction } from "./Transaction.ts";
 
 /**
@@ -56,6 +57,11 @@ export interface Save<out Id, out State> {
   /** `none` for a new instance; otherwise the version the change was decided against. */
   readonly expected: Option.Option<Version>;
   readonly state: State;
+  /**
+   * What the change did, when, by whom and why (`HISTORY-001`). A backend that
+   * keeps versions stores it with the version; one that doesn't ignores it.
+   */
+  readonly change: History.Change;
 }
 
 /**

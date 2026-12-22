@@ -12,7 +12,7 @@ Its model of commands, events, rejections and pure `decide` functions follows [A
 | Import | What it is |
 | --- | --- |
 | `@thomasfosterau/effect-domain` | Every module below except `Testing`, as a namespace. |
-| `./Aggregate` | `make`, `.creates`, `.handles`, `.onConstraint`, `execute`. |
+| `./Aggregate` | `make`, `.creates`, `.handles`, `.onConstraint`, `execute`, `revert`. |
 | `./Type` | `make`, `of`, `refine`, `isSubtypeOf`: the types of an ontology and their instances. |
 | `./Ontology` | `make`: a closed set of types, with each type's extent, its instance schema, and its relationships and inverses. |
 | `./VersionTree` | `define`: a hierarchy of levels, markers and leaves, whose every change appends a version; checked at module load, with each level's path and the leaves below it; `fromOntology` derives one from an `Ontology`, every type a leaf. The model only: an adapter stores it (effect-orm's `effect-orm-domain`). |
@@ -30,10 +30,11 @@ Its model of commands, events, rejections and pure `decide` functions follows [A
 | `./Decision` | `accept`, `unchanged`: what a handler returns. |
 | `./Transaction` | The `Transaction` port, `atomically` and the `InTransaction` marker; `staged`, `makeJournal` and `stage` for backends without interactive transactions. |
 | `./Repository` | The repository port and `Version`. |
+| `./History` | The history port of a backend that keeps versions, the `Change` each save carries, `withDetails`, and `reapply` for `Aggregate.revert`. |
 | `./Outbox` | The outbox port and its `Entry`. |
 | `./Errors` | `AggregateNotFound`, `AggregateAlreadyExists`, `VersionConflict`, `ConstraintViolated`, `TransientFailure`, `DeclarationError`, `InvalidRefinement`, `RelationshipOutOfRange`. |
 | `./Testing` | An in-memory backend for every port, in either transaction mode (`layer`, `layerStaged`), reads over it (`reads`), and the read conformance suite (`readConformance`, `verifyReads`). |
-| `./Errors` | `AggregateNotFound`, `AggregateAlreadyExists`, `VersionConflict`, `ConstraintViolated`, `TransientFailure`, `DeclarationError`, `InvalidRefinement`, `RelationshipOutOfRange`, `CrossTenantAccess`, `IdempotencyConflict`, `InstanceArchived`. |
+| `./Errors` | `AggregateNotFound`, `AggregateAlreadyExists`, `VersionConflict`, `ConstraintViolated`, `TransientFailure`, `DeclarationError`, `InvalidRefinement`, `RelationshipOutOfRange`, `CrossTenantAccess`, `IdempotencyConflict`, `InstanceArchived`, `StaleVersion`, `VersionNotFound`. |
 | `./SqlTransaction` | `layer`: `Transaction` over the `SqlClient` in context, one transaction per `atomically` and a SAVEPOINT for a nested one. `fromSqlError` maps a driver failure to `TransientFailure` (retryable) or a defect. |
 | `./SqlRepository` | `layer(aggregate, { table, columns })`: the aggregate's repository on one table, a row per instance with a `version` column as the concurrency token. A taken id, a moved version or a concurrent writer is `VersionConflict`; a named constraint violation is `ConstraintViolated`. Without `columns`, the state is stored as JSON in one `state` column. A save invalidates `keys(aggregate, id)` on the `Reactivity` in context, deferred to the commit. |
 | `./SqlOutbox` | `layer()`: `Outbox` on the `effect_domain_outbox` table, a row per event. `createTable()` creates it for a migration. |

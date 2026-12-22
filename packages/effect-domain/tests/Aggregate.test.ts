@@ -1,5 +1,6 @@
 import { it } from "@effect/vitest";
 import { describe, expect } from "vite-plus/test";
+import { change } from "./fixtures/change.ts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -258,7 +259,7 @@ describe("Testing.repository", () => {
       const repository = yield* SharedList.Repository;
       const state = { owner: "u-1", members: ["u-1"] };
       const save = (expected: Option.Option<bigint>) =>
-        Transaction.atomically(repository.save({ id: l1, expected, state }));
+        Transaction.atomically(repository.save({ id: l1, expected, state, change }));
       expect(yield* save(Option.some(0n))).toBe(1n);
       expect((yield* save(Option.some(0n)).pipe(Effect.flip))._tag).toBe("VersionConflict");
       expect((yield* save(Option.none()).pipe(Effect.flip))._tag).toBe("VersionConflict");
@@ -284,6 +285,7 @@ describe("Testing.repository", () => {
           id: l2,
           expected: Option.none(),
           state: { owner: "u-1", members: [] },
+          change,
         }),
       ).pipe(Effect.flip);
       expect(error).toMatchObject({
