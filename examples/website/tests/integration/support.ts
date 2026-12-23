@@ -64,6 +64,7 @@ export const serve = Effect.fn("serve")(function* () {
         Effect.orDie,
       );
       exchanges.push({ method: request.method, path: url.pathname, status: response.status });
+
       return HttpServerResponse.toClientResponse(response);
     }, Effect.scoped),
   );
@@ -81,6 +82,7 @@ export const serve = Effect.fn("serve")(function* () {
     const response = yield* http.execute(
       HttpClientRequest.setHeaders(request, { accept: mediaType }),
     );
+
     return {
       status: response.status,
       location: Headers.get(response.headers, "location"),
@@ -93,6 +95,7 @@ export const serve = Effect.fn("serve")(function* () {
   /** A POST answered with one resource. */
   const make = Effect.fnUntraced(function* (path: string, body: Schema.Json) {
     const answer = yield* post(path, body);
+
     return (yield* Schema.decodeEffect(Schema.fromJsonString(One))(answer.text)).data;
   });
   return {

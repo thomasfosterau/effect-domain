@@ -4,7 +4,7 @@ import { Type } from "@thomasfosterau/effect-domain";
 import { Dataset, Term } from "@thomasfosterau/effect-rdf";
 import { Turtle } from "@thomasfosterau/effect-rdf/turtle";
 import { owl, rdf, rdfs } from "@thomasfosterau/effect-rdf/Vocab";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { describe, expect } from "vite-plus/test";
@@ -26,7 +26,7 @@ const post = Type.of(BlogPosting, {
 describe("the website as linked data", () => {
   it("publishes its types against Schema.org and SKOS", () => {
     expect(
-      Arr.every(
+      Array.every(
         [
           Term.quad(encoding.classOf(BlogPosting), owl.equivalentClass, schemaOrg("BlogPosting")),
           Term.quad(
@@ -61,7 +61,7 @@ describe("the website as linked data", () => {
 
       const { instances, rest } = yield* encoding.importAll(dataset);
       expect(rest.size).toBe(0);
-      expect(Arr.map(instances, ({ id, instance }) => [id, instance.type])).toEqual([
+      expect(Array.map(instances, ({ id, instance }) => [id, instance.type])).toEqual([
         ["c-1", "Citation"],
         ["w-1", "BlogPosting"],
       ]);

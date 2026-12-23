@@ -3,11 +3,11 @@
  * as named mutations that a client decides offline and the server decides
  * again, and the reads that have an exact predicate as named queries.
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import { Read } from "@thomasfosterau/effect-domain";
 import * as Query from "@thomasfosterau/effect-ext/Query";
 import {
@@ -69,8 +69,8 @@ export const make = Effect.fn("Sync.make")(function* (services: Context.Context<
     backend,
     auth: {
       policy: Authorization.policy(
-        R.fromEntries(
-          Arr.map([...collections.nodes.collections.keys()], (name) => [
+        Record.fromEntries(
+          Array.map([...collections.nodes.collections.keys()], (name) => [
             name,
             Authorization.allowAll,
           ]),
@@ -98,8 +98,10 @@ export const make = Effect.fn("Sync.make")(function* (services: Context.Context<
       queries: NamedQuery.registry(named),
       sync: false,
     });
+
     return engine;
   });
+
   return { client };
 });
 
@@ -118,5 +120,5 @@ export const notesAbout = (
         ),
       { concurrency: 1 },
     ),
-    (instances) => Read.evaluate(NotesAbout, Arr.getSomes(instances), { concept }, Query.make()),
+    (instances) => Read.evaluate(NotesAbout, Array.getSomes(instances), { concept }, Query.make()),
   );

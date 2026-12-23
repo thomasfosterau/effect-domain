@@ -2,14 +2,14 @@
 import { layer } from "@effect/vitest";
 import { Read } from "@thomasfosterau/effect-domain";
 import * as Query from "@thomasfosterau/effect-ext/Query";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { describe, expect } from "vite-plus/test";
 import { Backlinks, NotesAbout, PublishedPosts } from "../../src/Domain.ts";
 import { identifier, Ports, serve, unused, workData } from "./support.ts";
 
-const ids = Arr.map((row: { readonly id: string }) => row.id);
+const ids = Array.map((row: { readonly id: string }) => row.id);
 
 describe("the REST tier", () => {
   layer(Ports)((it) => {

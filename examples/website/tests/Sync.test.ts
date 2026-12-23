@@ -1,7 +1,7 @@
 /** The synced tier: commands decided offline on a client, then again on the server. */
 import { it } from "@effect/vitest";
 import * as Testing from "@thomasfosterau/effect-domain/Testing";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { describe, expect } from "vite-plus/test";
@@ -55,10 +55,11 @@ const world = Effect.fn("world")(function* () {
     concepts.issue("engines", new AddConcept({ label: "Engines" })),
     concepts.issue("looms", new AddConcept({ label: "Looms" })),
   );
+
   return { writer, issue, reads };
 });
 
-const ids = (rows: ReadonlyArray<{ readonly id: string }>) => Arr.map(rows, ({ id }) => id);
+const ids = (rows: ReadonlyArray<{ readonly id: string }>) => Array.map(rows, ({ id }) => id);
 
 describe("the synced tier", () => {
   it.effect("shows a command at once, and syncs what the server decided", () =>
