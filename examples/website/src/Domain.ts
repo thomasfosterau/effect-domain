@@ -5,7 +5,7 @@
  * rules. A field's `dbColumn` names its PostgreSQL column; everything else
  * here imports only `effect` and effect-domain.
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -224,7 +224,7 @@ export const Works = Relationship.rejectOutOfRange(
     )
     .handles(Tag, (work, { concept }) =>
       Effect.succeed(
-        Arr.contains(work.fields.about, concept)
+        Array.contains(work.fields.about, concept)
           ? Decision.unchanged
           : Decision.accept(Type.patch(work, { about: [...work.fields.about, concept] }), []),
       ),
@@ -232,7 +232,7 @@ export const Works = Relationship.rejectOutOfRange(
     .handles(Publish, publish)
     .on(BlogPosting)
     .handles(Publish, (post) =>
-      Arr.isReadonlyArrayEmpty(post.fields.about)
+      Array.isReadonlyArrayEmpty(post.fields.about)
         ? Effect.fail(new Untagged({ slug: post.fields.slug }))
         : publish(post),
     )

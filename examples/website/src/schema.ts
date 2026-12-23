@@ -11,9 +11,9 @@ import { outboxColumns, outboxConstraints } from "@thomasfosterau/effect-drizzle
 import { Relationship } from "@thomasfosterau/effect-domain";
 import type { AnyPgColumn, ExtraConfigColumn } from "drizzle-orm/pg-core";
 import { doublePrecision, foreignKey, pgSchema, text, uuid } from "drizzle-orm/pg-core";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import { Citations, Concepts, People, Works } from "./Domain.ts";
 
@@ -28,11 +28,11 @@ const builders = {
 
 /** A to-one relationship's foreign key, named so a violation is its typed rejection (`REL-001`). */
 const references =
-  (type: string, targets: Readonly<Record<string, () => AnyPgColumn>>) =>
-  (table: Record<string, ExtraConfigColumn>) =>
-    Arr.filterMap(R.toEntries(targets), ([field, target]) =>
+  (type: string, targets: Readonly<globalThis.Record<string, () => AnyPgColumn>>) =>
+  (table: globalThis.Record<string, ExtraConfigColumn>) =>
+    Array.filterMap(Record.toEntries(targets), ([field, target]) =>
       Result.map(
-        Result.fromOption(R.get(table, field), () => undefined),
+        Result.fromOption(Record.get(table, field), () => undefined),
         (column) =>
           foreignKey({
             name: Relationship.constraintName(type, field),
@@ -104,8 +104,8 @@ export const works = { tree: workTree, tables: workTables, views: workViews };
 export const citations = { tree: citationTree, tables: citationTables, views: citationViews };
 
 /** A type's tables or view: the tree was derived from the ontology, so it has every type's. */
-const declared = <A>(levels: Readonly<Record<string, A>>, type: string): A =>
-  Option.match(R.get(levels, type), {
+const declared = <A>(levels: Readonly<globalThis.Record<string, A>>, type: string): A =>
+  Option.match(Record.get(levels, type), {
     onNone: () => {
       throw new globalThis.Error(`the schema has no table or view for ${type}`);
     },
