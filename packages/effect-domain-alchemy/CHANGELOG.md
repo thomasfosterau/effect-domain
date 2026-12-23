@@ -1,5 +1,12 @@
 # @thomasfosterau/effect-domain-alchemy
 
+## 0.2.1
+
+### Patch Changes
+
+- Updated dependencies [[`f5d7e2e`](https://github.com/thomasfosterau/effect-domain/commit/f5d7e2efdb735c313a816e4986d8208ff12ad915), [`b078c6d`](https://github.com/thomasfosterau/effect-domain/commit/b078c6d178c649ea1819c665d8d91f8b3f9f54b0)]:
+  - @thomasfosterau/effect-domain@0.2.1
+
 ## 0.2.0
 
 ### Patch Changes
