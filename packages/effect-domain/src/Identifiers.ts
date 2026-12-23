@@ -6,10 +6,10 @@
  * @since 0.2.0
  */
 import * as Edtf from "@thomasfosterau/effect-ext/Edtf";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import type { Aggregate, Rooted, Tagged } from "./Aggregate.ts";
 import * as Decision from "./Decision.ts";
@@ -117,7 +117,7 @@ export const trait = Trait.make("Identifiers", {
     const identifier = Identifier.make(command);
     const held = instance.fields.identifiers;
     return Effect.succeed(
-      Arr.some(
+      Array.some(
         held,
         (existing) =>
           same(identifier)(existing) && samePeriod(existing.validPeriod, identifier.validPeriod),
@@ -127,8 +127,8 @@ export const trait = Trait.make("Identifiers", {
             {
               ...instance,
               fields: {
-                identifiers: Arr.append(
-                  Arr.filter(held, (other) => !same(identifier)(other)),
+                identifiers: Array.append(
+                  Array.filter(held, (other) => !same(identifier)(other)),
                   identifier,
                 ),
               },
@@ -140,11 +140,11 @@ export const trait = Trait.make("Identifiers", {
   .handles(RemoveIdentifier, (instance, command) => {
     const held = instance.fields.identifiers;
     return Effect.succeed(
-      Arr.some(held, same(command))
+      Array.some(held, same(command))
         ? Decision.accept(
             {
               ...instance,
-              fields: { identifiers: Arr.filter(held, (other) => !same(command)(other)) },
+              fields: { identifiers: Array.filter(held, (other) => !same(command)(other)) },
             },
             [new IdentifierRemoved({ scheme: command.scheme, value: command.value })],
           )
@@ -214,7 +214,7 @@ export function rejectTaken<Result>(aggregate: {
  * @category models
  * @since 0.2.0
  */
-export type Formatters = R.ReadonlyRecord<string, string>;
+export type Formatters = Record.ReadonlyRecord<string, string>;
 
 /**
  * The IRI an identifier names, when its scheme has a formatter. Encodings
@@ -241,6 +241,6 @@ export type Formatters = R.ReadonlyRecord<string, string>;
  * @since 0.2.0
  */
 export const iri = (identifier: Identifier, formatters: Formatters): Option.Option<string> =>
-  Option.map(R.get(formatters, identifier.scheme), (formatter) =>
+  Option.map(Record.get(formatters, identifier.scheme), (formatter) =>
     formatter.replaceAll("$1", encodeURIComponent(identifier.value)),
   );

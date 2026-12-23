@@ -6,13 +6,13 @@
  *
  * @since 0.2.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { dual } from "effect/Function";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import {
   type CrossTenantAccess,
@@ -294,13 +294,13 @@ export function reapply(
       const type = typeOf(current);
       const pastType = typeOf(past);
       const fixed = (field: string) =>
-        !R.has(pastType.fields, field) ||
-        Arr.some(["managed", "writeOnce"] as const, (role) =>
-          Arr.contains(FieldRole.fieldsWith(type, role), field),
+        !Record.has(pastType.fields, field) ||
+        Array.some(["managed", "writeOnce"] as const, (role) =>
+          Array.contains(FieldRole.fieldsWith(type, role), field),
         );
       const fields = {
-        ...R.filter(current.fields, (_, field) => fixed(field)),
-        ...R.filter(past.fields, (_, field) => !fixed(field)),
+        ...Record.filter(current.fields, (_, field) => fixed(field)),
+        ...Record.filter(past.fields, (_, field) => !fixed(field)),
       };
       const { localisation: _, ...kept } = current;
       return Effect.gen(function* () {
@@ -310,6 +310,7 @@ export function reapply(
               new InvalidRefinement({ from: past.type, to: type.name, message: issue.message }),
           ),
         );
+
         return {
           ...kept,
           fields: valid,

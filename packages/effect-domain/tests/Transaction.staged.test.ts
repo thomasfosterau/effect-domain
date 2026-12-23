@@ -1,7 +1,7 @@
 import { it } from "@effect/vitest";
 import { describe, expect } from "vite-plus/test";
-import * as Arr from "effect/Array";
-import * as BigInt_ from "effect/BigInt";
+import * as Array from "effect/Array";
+import * as BigInt from "effect/BigInt";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -44,6 +44,7 @@ const load = (id: ListId) =>
 const bothLoaded = Effect.fn("bothLoaded")(function* () {
   const arrived = yield* Ref.make(0);
   const both = yield* Deferred.make<void>();
+
   return {
     arrive: Effect.flatMap(
       Ref.updateAndGet(arrived, (n) => n + 1),
@@ -124,11 +125,12 @@ describe("Transaction.staged", () => {
             yield* Ref.update(runs, (n) => n + 1);
             const executed = yield* Aggregate.execute(SharedList, l1, new AddMember({ userId }));
             yield* barrier.arrive;
+
             return executed.version;
           }),
         );
       const versions = yield* Effect.all([add("u-2"), add("u-3")], { concurrency: 2 });
-      expect(Arr.sort(versions, BigInt_.Order)).toEqual([1n, 2n]);
+      expect(Array.sort(versions, BigInt.Order)).toEqual([1n, 2n]);
       expect(yield* Ref.get(runs)).toBe(3);
       expect(yield* load(l1)).toMatchObject({
         _tag: "Some",

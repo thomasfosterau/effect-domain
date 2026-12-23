@@ -16,24 +16,24 @@ export class Opened extends Schema.TaggedClass<Opened, { readonly brand: unique 
 ) {}
 export class Deposited extends Schema.TaggedClass<Deposited, { readonly brand: unique symbol }>()(
   "Deposited",
-  { amount: Schema.Number },
+  { amount: Schema.Finite },
 ) {}
 export class Open extends Schema.TaggedClass<Open, { readonly brand: unique symbol }>()("Open", {
   owner: Schema.String,
 }) {}
 export class Deposit extends Schema.TaggedClass<Deposit, { readonly brand: unique symbol }>()(
   "Deposit",
-  { amount: Schema.Number },
+  { amount: Schema.Finite },
 ) {}
 export class TooLarge extends Schema.TaggedError<TooLarge, { readonly brand: unique symbol }>()(
   "TooLarge",
-  { max: Schema.Number },
+  { max: Schema.Finite },
 ) {}
 
 /** A plain aggregate: creates, updates, rejects and leaves unchanged. */
 export const Account = Aggregate.make("Account", {
   id: Schema.String,
-  state: Schema.Struct({ owner: Schema.String, balance: Schema.Number }),
+  state: Schema.Struct({ owner: Schema.String, balance: Schema.Finite }),
   events: [Opened, Deposited],
 })
   .creates(Open, ({ owner }) =>

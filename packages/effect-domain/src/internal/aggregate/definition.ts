@@ -1,10 +1,10 @@
 /** Building an aggregate definition, and choosing the handler that decides a command. */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Number from "effect/Number";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Decision from "../../Decision.ts";
 import { AggregateAlreadyExists, AggregateNotFound, CommandNotApplicable } from "../../Errors.ts";
@@ -53,7 +53,7 @@ export const declaring = (
   commands: ReadonlyArray<Schema.Top>,
   command: Schema.Top,
 ): ReadonlyArray<Schema.Top> =>
-  Arr.contains(commands, command) ? commands : Arr.append(commands, command);
+  Array.contains(commands, command) ? commands : Array.append(commands, command);
 
 export const unreachable = (command: Tagged, context: DispatchContext<unknown>) =>
   Effect.die(`${context.name} has no handler for ${command._tag}`);
@@ -165,7 +165,7 @@ export const build = <
   >,
   commands: ReadonlyArray<Schema.Top>,
   handlers: ReadonlyArray<Handler<Id, State, Event, Rejection>>,
-  constraints: R.ReadonlyRecord<string, ConstraintRejection<Id, State, Rejection>>,
+  constraints: Record.ReadonlyRecord<string, ConstraintRejection<Id, State, Rejection>>,
 ): Aggregate<Name, Id, State, Event, Command, Rejection> => ({
   ...definition,
   commands,
@@ -219,15 +219,15 @@ const lineage = (
   frontier: ReadonlyArray<Type.Any>,
   seen: ReadonlyArray<string> = [],
 ): ReadonlyArray<string> => {
-  const fresh = Arr.dedupe(
-    Arr.filter(
-      Arr.map(frontier, (type) => type.name),
-      (name) => !Arr.contains(seen, name),
+  const fresh = Array.dedupe(
+    Array.filter(
+      Array.map(frontier, (type) => type.name),
+      (name) => !Array.contains(seen, name),
     ),
   );
-  return Arr.isReadonlyArrayNonEmpty(fresh)
+  return Array.isReadonlyArrayNonEmpty(fresh)
     ? lineage(
-        Arr.flatMap(frontier, (type) => type.supertypes),
+        Array.flatMap(frontier, (type) => type.supertypes),
         [...seen, ...fresh],
       )
     : seen;
@@ -253,32 +253,32 @@ export const dispatch = <Id, State, Event extends Tagged, Rejection>(
   Decision.Decision<State, Event>,
   Rejection | AggregateNotFound | AggregateAlreadyExists
 > => {
-  const accepting = Arr.filter(aggregate.handlers, (handler) => handler.accepts(command));
+  const accepting = Array.filter(aggregate.handlers, (handler) => handler.accepts(command));
   const typed = Option.flatMap(current, (state) =>
     Option.map(aggregate.instanceType, (typeOf) => typeOf(state)),
   );
   const chosen = Option.match(typed, {
-    onNone: () => Arr.head(accepting),
+    onNone: () => Array.head(accepting),
     onSome: (type) => {
-      const applicable = Arr.filter(accepting, (handler) =>
+      const applicable = Array.filter(accepting, (handler) =>
         Option.match(handler.on, {
           onNone: () => true,
           onSome: (on) => Type.isSubtypeOf(type, on),
         }),
       );
-      const declared = Arr.getSomes(
-        Arr.map(applicable, (handler) => Option.map(handler.on, (on) => ({ handler, on }))),
+      const declared = Array.getSomes(
+        Array.map(applicable, (handler) => Option.map(handler.on, (on) => ({ handler, on }))),
       );
-      const nearest = Arr.filter(
+      const nearest = Array.filter(
         declared,
         ({ on }) =>
-          !Arr.some(declared, (other) => other.on !== on && Type.isSubtypeOf(other.on, on)),
+          !Array.some(declared, (other) => other.on !== on && Type.isSubtypeOf(other.on, on)),
       );
       const order = lineage([type]);
       return Option.orElse(
         Option.map(
-          Arr.head(
-            Arr.sortWith(
+          Array.head(
+            Array.sortWith(
               nearest,
               ({ on, handler }) => order.indexOf(on.name) * 2 + (handler.fromTrait ? 1 : 0),
               Number.Order,
@@ -286,14 +286,14 @@ export const dispatch = <Id, State, Event extends Tagged, Rejection>(
           ),
           ({ handler }) => handler,
         ),
-        () => Arr.head(applicable),
+        () => Array.head(applicable),
       );
     },
   });
   return Option.match(chosen, {
     onSome: (handler) => handler.decide(command, current, context),
     onNone: () =>
-      Option.match(Arr.head(accepting), {
+      Option.match(Array.head(accepting), {
         // Unreachable through the types: every `Command` has a handler.
         onNone: () => unreachable(command, context),
         onSome: (handler) =>

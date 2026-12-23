@@ -6,7 +6,7 @@
  */
 import type { Entry } from "./Outbox.ts";
 import { Outbox } from "./Outbox.ts";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
@@ -126,12 +126,13 @@ export const layer = (options: Options = {}): Layer.Layer<Outbox, never, SqlClie
     Outbox,
     Effect.gen(function* () {
       const client = yield* SqlClient.SqlClient;
+
       const table = tableOf(options);
       return Outbox.of({
         record: Effect.fn("Outbox.record")(function* (entry: Entry) {
           const sql = yield* openClient(client, "Outbox");
           const rows = yield* rowsOf(entry);
-          if (Arr.isReadonlyArrayNonEmpty(rows)) {
+          if (Array.isReadonlyArrayNonEmpty(rows)) {
             yield* sql`INSERT INTO ${sql(table)} ${sql.insert(rows)}`.pipe(
               Effect.catch(fromSqlError),
             );

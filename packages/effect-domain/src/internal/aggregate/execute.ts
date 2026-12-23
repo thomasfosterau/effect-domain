@@ -1,9 +1,9 @@
 /** Running a command against the ports: decide, save, record (`AGG-001`, `AGG-002`, `STAMP-001`, `TENANT-001`). */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Archive from "../../Archive.ts";
 import { CurrentActor } from "../../Audit.ts";
@@ -75,6 +75,7 @@ const settle = Effect.fnUntraced(function* <State, Event, E>(
         Effect.mapError(() => crossTenant),
       ),
   });
+
   return Decision.accept(state, decision.events);
 });
 
@@ -148,7 +149,7 @@ const commitDecision = Effect.fnUntraced(function* <
   if (Decision.isUnchanged(decision)) {
     // Only an existing instance can be left unchanged.
     const { state, version } = yield* Effect.fromOption(current).pipe(Effect.orDie);
-    return { id, state, version, events: Arr.empty<Event>() };
+    return { id, state, version, events: Array.empty<Event>() };
   }
   const { state } = decision;
   const repository = yield* aggregate.Repository;
@@ -167,18 +168,19 @@ const commitDecision = Effect.fnUntraced(function* <
     })
     .pipe(
       Effect.catchTag("ConstraintViolated", (violation) =>
-        Option.match(R.get(aggregate.constraints, violation.constraint), {
+        Option.match(Record.get(aggregate.constraints, violation.constraint), {
           onNone: () => Effect.die(violation),
           onSome: (reject) => Effect.fail(reject(violation, { id, state })),
         }),
       ),
     );
-  if (Arr.isReadonlyArrayNonEmpty(decision.events)) {
+  if (Array.isReadonlyArrayNonEmpty(decision.events)) {
     const outbox = yield* Outbox;
     const events = yield* encodeEvents(aggregate.events, decision.events);
     const encodedId = yield* encodeId(aggregate, id);
     yield* outbox.record({ aggregate: aggregate.name, id: encodedId, version, events });
   }
+
   return { id, state, version, events: decision.events };
 });
 

@@ -7,7 +7,7 @@
  * @since 0.1.0
  */
 import * as Effect from "effect/Effect";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import type { HandlerContext, MessageSchema, Tagged } from "./Aggregate.ts";
 import type * as Decision from "./Decision.ts";
@@ -58,7 +58,7 @@ export interface Any {
   readonly fields: Schema.Struct.Fields;
   readonly events: ReadonlyArray<MessageSchema<Tagged>>;
   readonly handlers: ReadonlyArray<Handler>;
-  readonly computed: R.ReadonlyRecord<string, Read.Computed<unknown>>;
+  readonly computed: Record.ReadonlyRecord<string, Read.Computed<unknown>>;
 }
 
 /**
@@ -74,10 +74,8 @@ export interface Trait<
   in out Event extends Tagged,
   out Command extends Tagged,
   out Rejection extends Tagged,
-  out Computed extends R.ReadonlyRecord<string, Read.Computed<unknown>> = R.ReadonlyRecord<
-    string,
-    never
-  >,
+  out Computed extends Record.ReadonlyRecord<string, Read.Computed<unknown>> =
+    Record.ReadonlyRecord<string, never>,
 > extends Any {
   readonly name: Name;
   readonly fields: Fields;
@@ -144,7 +142,7 @@ const build = <
   Event extends Tagged,
   Command extends Tagged,
   Rejection extends Tagged,
-  Computed extends R.ReadonlyRecord<string, Read.Computed<unknown>>,
+  Computed extends Record.ReadonlyRecord<string, Read.Computed<unknown>>,
 >(
   definition: Pick<
     Trait<Name, Fields, Event, Command, Rejection, Computed>,
@@ -220,10 +218,8 @@ export function make<
   const Name extends string,
   const Fields extends Schema.Struct.Fields,
   const Events extends ReadonlyArray<MessageSchema<Tagged>> = readonly [],
-  const Computed extends R.ReadonlyRecord<string, Read.Computed<unknown>> = R.ReadonlyRecord<
-    string,
-    never
-  >,
+  const Computed extends Record.ReadonlyRecord<string, Read.Computed<unknown>> =
+    Record.ReadonlyRecord<string, never>,
 >(
   name: Name,
   options: {
@@ -237,7 +233,7 @@ export function make(
   options: {
     readonly fields: Schema.Struct.Fields;
     readonly events?: ReadonlyArray<MessageSchema<Tagged>>;
-    computed?(make: Read.Field<never>): R.ReadonlyRecord<string, Read.Computed<unknown>>;
+    computed?(make: Read.Field<never>): Record.ReadonlyRecord<string, Read.Computed<unknown>>;
   },
 ): Any {
   return build(
@@ -245,7 +241,7 @@ export function make(
       name,
       fields: options.fields,
       events: options.events ?? [],
-      computed: options.computed === undefined ? R.empty() : options.computed(field),
+      computed: options.computed === undefined ? Record.empty() : options.computed(field),
     },
     [],
   );

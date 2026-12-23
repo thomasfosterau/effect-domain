@@ -5,7 +5,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import {
@@ -181,7 +181,7 @@ const reaction = <
     react: (recorded, { id, state, version }) =>
       // A run routes by aggregate name; the guards make the match exact.
       isEvent(recorded) && isId(id) && isState(state)
-        ? Arr.ensure(react(recorded, { id, state, version }))
+        ? Array.ensure(react(recorded, { id, state, version }))
         : [],
   };
 };
@@ -317,7 +317,7 @@ export const run = <PE, PR, E, R>(
             Effect.forEach(following, (dispatched) => step(dispatched, depth + 1), {
               concurrency: 1,
             }),
-            (nested) => [{ aggregate: next.aggregate, executed, depth }, ...Arr.flatten(nested)],
+            (nested) => [{ aggregate: next.aggregate, executed, depth }, ...Array.flatten(nested)],
           );
         });
   return step(start, 0);

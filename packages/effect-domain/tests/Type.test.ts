@@ -3,7 +3,7 @@ import { describe, expect } from "vite-plus/test";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { Aggregate, OpenStatement, Transaction, Type } from "@thomasfosterau/effect-domain";
 import * as Testing from "@thomasfosterau/effect-domain/Testing";
@@ -22,14 +22,14 @@ import {
 
 describe("Type.make", () => {
   it("inherits every supertype's fields, its own last", () => {
-    expect(R.keys(Author.fields)).toEqual(["name", "birthDate", "pseudonym"]);
+    expect(Record.keys(Author.fields)).toEqual(["name", "birthDate", "pseudonym"]);
     expect(Author.fields.name).toBe(Agent.fields.name);
-    expect(R.keys(Author.declared)).toEqual(["pseudonym"]);
+    expect(Record.keys(Author.declared)).toEqual(["pseudonym"]);
   });
 
   it("collects ancestors across a diamond once each", () => {
     expect(SoleTrader.ancestors).toEqual(["SoleTrader", "Person", "Agent", "Organization"]);
-    expect(R.keys(SoleTrader.fields)).toEqual(["name", "birthDate", "founded", "abn"]);
+    expect(Record.keys(SoleTrader.fields)).toEqual(["name", "birthDate", "founded", "abn"]);
   });
 
   it("lets a subtype narrow an inherited field, replacing its schema", () => {

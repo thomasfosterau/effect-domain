@@ -50,6 +50,7 @@ export const AccountAggregate = Aggregate.make("Account", {
     Effect.gen(function* () {
       const createdAt = yield* Clock.currentTimeMillis;
       const account = yield* FieldRole.create(Account, input, { createdAt });
+
       return Decision.accept(account, [new Opened({ email: input.email })]);
     }),
   )

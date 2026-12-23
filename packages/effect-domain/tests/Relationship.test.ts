@@ -3,7 +3,7 @@ import { describe, expect } from "vite-plus/test";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import {
   Aggregate,
@@ -167,7 +167,7 @@ describe("Relationship ranges at commit", () => {
       Testing.repository(Memberships, ontology),
     ).pipe(Layer.provideMerge(Testing.layer));
 
-  const enter = (type: Type.Any, fields: R.ReadonlyRecord<string, unknown>) =>
+  const enter = (type: Type.Any, fields: Record.ReadonlyRecord<string, unknown>) =>
     new Enter({ type: type.name, fields });
 
   const given = Effect.all(
@@ -180,9 +180,9 @@ describe("Relationship ranges at commit", () => {
     { concurrency: 1 },
   );
 
-  const work = (id: string, type: Type.Any, fields: R.ReadonlyRecord<string, unknown>) =>
+  const work = (id: string, type: Type.Any, fields: Record.ReadonlyRecord<string, unknown>) =>
     Transaction.atomically(Aggregate.execute(Works, id, enter(type, fields)));
-  const membership = (id: string, fields: R.ReadonlyRecord<string, unknown>) =>
+  const membership = (id: string, fields: Record.ReadonlyRecord<string, unknown>) =>
     Transaction.atomically(Aggregate.execute(Memberships, id, enter(Membership, fields)));
 
   it.effect("accepts a target anywhere in the range's extent", () =>
@@ -243,7 +243,7 @@ describe("Relationship ranges at commit", () => {
   );
 
   it("declares a rejection for every relationship of the aggregate's extent", () => {
-    expect(R.keys(Works.constraints)).toEqual(["Work.creator", "Work.cites"]);
-    expect(R.keys(Agents.constraints)).toEqual([]);
+    expect(Record.keys(Works.constraints)).toEqual(["Work.creator", "Work.cites"]);
+    expect(Record.keys(Agents.constraints)).toEqual([]);
   });
 });

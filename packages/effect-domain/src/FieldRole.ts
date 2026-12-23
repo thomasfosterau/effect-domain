@@ -7,11 +7,11 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
-import * as Eq from "effect/Equal";
+import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { FieldRoleViolated } from "./Errors.ts";
@@ -100,7 +100,7 @@ export const rolesOf = (schema: Schema.Constraint): ReadonlyArray<Role> => {
  * @since 0.1.0
  */
 export const has = (schema: Schema.Constraint, role: Role): boolean =>
-  Arr.contains(rolesOf(schema), role);
+  Array.contains(rolesOf(schema), role);
 
 function mark<R extends Role>(role: R): <S extends Schema.Top>(schema: S) => S & Roled<R>;
 function mark(role: Role): (schema: Schema.Top) => Schema.Top {
@@ -290,7 +290,7 @@ export type ManagedValues<T extends Type.Any> = Pick<
  * @since 0.1.0
  */
 export const fieldsWith = (type: Type.Any, role: Role): ReadonlyArray<string> =>
-  Arr.filterMap(R.toEntries(type.fields), ([field, schema]) =>
+  Array.filterMap(Record.toEntries(type.fields), ([field, schema]) =>
     has(schema, role) ? Result.succeed(field) : Result.failVoid,
   );
 
@@ -324,7 +324,7 @@ const isOptional = (schema: Schema.Constraint): boolean => schema.ast.context?.i
 export function createInput<T extends Type.Any>(type: T): Schema.Struct<CreateFields<T["fields"]>>;
 export function createInput(type: Type.Any): Schema.Struct<Schema.Struct.Fields> {
   return Schema.Struct(
-    R.map(type.fields, (schema) => (has(schema, "managed") ? forbidden : schema)),
+    Record.map(type.fields, (schema) => (has(schema, "managed") ? forbidden : schema)),
   );
 }
 
@@ -340,7 +340,7 @@ export function createInput(type: Type.Any): Schema.Struct<Schema.Struct.Fields>
 export function updateInput<T extends Type.Any>(type: T): Schema.Struct<UpdateFields<T["fields"]>>;
 export function updateInput(type: Type.Any): Schema.Struct<Schema.Struct.Fields> {
   return Schema.Struct(
-    R.map(type.fields, (schema) =>
+    Record.map(type.fields, (schema) =>
       has(schema, "managed") || has(schema, "writeOnce")
         ? forbidden
         : isOptional(schema)
@@ -359,7 +359,7 @@ export function updateInput(type: Type.Any): Schema.Struct<Schema.Struct.Fields>
  */
 export function exposedFields<T extends Type.Any>(type: T): ExposedFields<T["fields"]>;
 export function exposedFields(type: Type.Any): Schema.Struct.Fields {
-  return R.filter(type.fields, (schema) => !has(schema, "sensitive"));
+  return Record.filter(type.fields, (schema) => !has(schema, "sensitive"));
 }
 
 const violation = (
@@ -375,11 +375,11 @@ const violation = (
  * @category models
  * @since 0.1.0
  */
-export type Values = R.ReadonlyRecord<string, unknown>;
+export type Values = Record.ReadonlyRecord<string, unknown>;
 
 /** The entries of `values` that are fields of `type`, leaving out a command's `_tag` and the like. */
 const ownFields = (type: Type.Any, values: Values): Values =>
-  R.filter(values, (_, field) => R.has(type.fields, field));
+  Record.filter(values, (_, field) => Record.has(type.fields, field));
 
 /**
  * A new instance of `type` from a create payload and the values of its
@@ -418,7 +418,9 @@ export function create(
   input: Values,
   stamps: Values,
 ): Effect.Effect<Type.Instance<Type.Any>, FieldRoleViolated> {
-  const smuggled = Arr.findFirst(fieldsWith(type, "managed"), (field) => R.has(input, field));
+  const smuggled = Array.findFirst(fieldsWith(type, "managed"), (field) =>
+    Record.has(input, field),
+  );
   if (Option.isSome(smuggled)) {
     return Effect.fail(
       violation(
@@ -450,10 +452,11 @@ export const checkTransition = (
   before: Values,
   after: Values,
 ): Effect.Effect<void, FieldRoleViolated> => {
-  const changed = (field: string) => !Eq.equals(R.get(before, field), R.get(after, field));
-  const moved = Arr.findFirst(
-    Arr.flatMap(["managed", "writeOnce"] as const, (role) =>
-      Arr.map(fieldsWith(type, role), (field) => ({ field, role })),
+  const changed = (field: string) =>
+    !Equal.equals(Record.get(before, field), Record.get(after, field));
+  const moved = Array.findFirst(
+    Array.flatMap(["managed", "writeOnce"] as const, (role) =>
+      Array.map(fieldsWith(type, role), (field) => ({ field, role })),
     ),
     ({ field }) => changed(field),
   );

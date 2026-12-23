@@ -6,10 +6,10 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { DeclarationError } from "./Errors.ts";
 import type * as Ontology from "./Ontology.ts";
@@ -53,7 +53,7 @@ export const reserved: ReadonlyArray<string> = ["id", "version", "action", "type
  * @category models
  * @since 0.1.0
  */
-export type Columns<C = unknown> = Readonly<Record<string, C>>;
+export type Columns<C = unknown> = Readonly<globalThis.Record<string, C>>;
 
 /**
  * A leaf's keyed level: columns held once per `(id, version, key)` rather
@@ -103,7 +103,7 @@ export interface LevelSpec<Parent extends string = string, C = unknown> {
  * @since 0.1.0
  */
 export type Spec<S, C = unknown> = string extends keyof S
-  ? Readonly<Record<string, LevelSpec<string, C>>>
+  ? Readonly<globalThis.Record<string, LevelSpec<string, C>>>
   : { readonly [K in keyof S]: LevelSpec<Exclude<keyof S & string, K>, C> };
 
 /**
@@ -236,15 +236,15 @@ export const define = <const S extends Spec<S, C>, C = unknown>(
   options: DefineOptions<C> = {},
 ): Tree<S, C> => {
   const columnName = options.columnName ?? ((key: string) => key);
-  const entries: Readonly<Record<string, LevelSpec<string, C>>> = spec;
-  const names = R.keys(entries);
+  const entries: Readonly<globalThis.Record<string, LevelSpec<string, C>>> = spec;
+  const names = Record.keys(entries);
   /** A level's spec; every name passed is a key of `entries`, checked where a parent is named. */
   const entryOf = (name: string): LevelSpec<string, C> =>
-    Option.getOrElse(R.get(entries, name), () =>
+    Option.getOrElse(Record.get(entries, name), () =>
       fail(name, `"${name}" is not a level of this tree`),
     );
-  if (Arr.isReadonlyArrayEmpty(names)) fail("", "a tree needs at least one level");
-  Arr.forEach(names, (name) => {
+  if (Array.isReadonlyArrayEmpty(names)) fail("", "a tree needs at least one level");
+  Array.forEach(names, (name) => {
     if (name === "" || isArrayIndex(name)) {
       fail(
         name,
@@ -252,7 +252,7 @@ export const define = <const S extends Spec<S, C>, C = unknown>(
       );
     }
     const parent = entryOf(name).parent;
-    if (P.isNotUndefined(parent) && !R.has(entries, parent)) {
+    if (Predicate.isNotUndefined(parent) && !Record.has(entries, parent)) {
       fail(name, `level "${name}" names parent "${parent}", which is not a level of this tree`);
     }
   });
@@ -263,29 +263,29 @@ export const define = <const S extends Spec<S, C>, C = unknown>(
     trail: ReadonlyArray<string>,
   ): ReadonlyArray<string> => {
     const parent = entryOf(current).parent;
-    if (P.isUndefined(parent)) return trail;
-    if (parent === name || Arr.contains(trail, parent)) {
+    if (Predicate.isUndefined(parent)) return trail;
+    if (parent === name || Array.contains(trail, parent)) {
       fail(name, `the parents of "${name}" form a cycle: ${[name, ...trail, parent].join(" → ")}`);
     }
-    return ancestorsOf(name, parent, Arr.prepend(trail, parent));
+    return ancestorsOf(name, parent, Array.prepend(trail, parent));
   };
-  const ancestorTable = R.fromEntries(
-    Arr.map(names, (name) => [name, ancestorsOf(name, name, [])]),
+  const ancestorTable = Record.fromEntries(
+    Array.map(names, (name) => [name, ancestorsOf(name, name, [])]),
   );
   const ancestors = (name: string): ReadonlyArray<string> =>
-    Option.getOrElse(R.get(ancestorTable, name), () => ancestorsOf(name, name, []));
-  const leaves = Arr.filter(names, (name): name is LeafName<S> =>
-    P.isNotUndefined(entryOf(name).leaf),
+    Option.getOrElse(Record.get(ancestorTable, name), () => ancestorsOf(name, name, []));
+  const leaves = Array.filter(names, (name): name is LeafName<S> =>
+    Predicate.isNotUndefined(entryOf(name).leaf),
   );
 
-  const levels = Arr.map(names, (name): Level<C> => {
+  const levels = Array.map(names, (name): Level<C> => {
     const entry = entryOf(name);
-    const isLeaf = P.isNotUndefined(entry.leaf);
-    const subtreeLeaves = Arr.filter(
+    const isLeaf = Predicate.isNotUndefined(entry.leaf);
+    const subtreeLeaves = Array.filter(
       leaves,
-      (leaf) => leaf === name || Arr.contains(ancestors(leaf), name),
+      (leaf) => leaf === name || Array.contains(ancestors(leaf), name),
     );
-    if (!isLeaf && Arr.isReadonlyArrayEmpty(subtreeLeaves)) {
+    if (!isLeaf && Array.isReadonlyArrayEmpty(subtreeLeaves)) {
       fail(
         name,
         `marker level "${name}" has no leaf below it, so its type CHECK would admit nothing`,
@@ -295,13 +295,13 @@ export const define = <const S extends Spec<S, C>, C = unknown>(
     if (Option.isSome(keyed)) {
       if (!isLeaf) fail(name, `marker level "${name}" declares a keyed level; only a leaf can`);
       if (keyed.value.name === "") fail(name, `leaf "${name}" declares a keyed level with no name`);
-      if (R.isEmptyRecord(keyed.value.columns)) {
+      if (Record.isEmptyRecord(keyed.value.columns)) {
         fail(name, `leaf "${name}"'s keyed level "${keyed.value.name}" declares no columns`);
       }
     }
     const columns = { ...entry.columns, ...entry.leaf };
     const factScoped = entry.kind === "fact-scoped";
-    if (factScoped && R.isEmptyRecord(columns)) {
+    if (factScoped && Record.isEmptyRecord(columns)) {
       fail(name, `fact-scoped level "${name}" declares no columns to keep in fact tables`);
     }
     return {
@@ -315,12 +315,12 @@ export const define = <const S extends Spec<S, C>, C = unknown>(
       factScoped,
     };
   });
-  const byName = R.fromEntries(Arr.map(levels, (level) => [level.name, level]));
+  const byName = Record.fromEntries(Array.map(levels, (level) => [level.name, level]));
 
   // Every leaf's storage joins its whole path and its own keyed level, never an
   // ancestor's, so a field key or stored name appears once among those.
   const pathColumns = (level: string, columns: Columns<C> = {}): ReadonlyArray<PathColumn> =>
-    Arr.map(R.toEntries(columns), ([key, column]) => ({
+    Array.map(Record.toEntries(columns), ([key, column]) => ({
       level,
       key,
       column: columnName(key, column),
@@ -331,7 +331,7 @@ export const define = <const S extends Spec<S, C>, C = unknown>(
   };
   const own = (level: string): ReadonlyArray<PathColumn> => {
     const { keyed } = entryOf(level);
-    return P.isUndefined(keyed)
+    return Predicate.isUndefined(keyed)
       ? unkeyed(level)
       : [
           ...unkeyed(level),
@@ -339,9 +339,9 @@ export const define = <const S extends Spec<S, C>, C = unknown>(
           ...pathColumns(level, keyed.columns),
         ];
   };
-  Arr.forEach(names, (name) =>
-    Arr.forEach(own(name), ({ key, column }) => {
-      if (Arr.contains(reserved, key) || Arr.contains(reserved, column)) {
+  Array.forEach(names, (name) =>
+    Array.forEach(own(name), ({ key, column }) => {
+      if (Array.contains(reserved, key) || Array.contains(reserved, column)) {
         fail(
           name,
           `level "${name}" declares "${key}" (column "${column}"), but ${reserved.join(", ")} are the tree's own`,
@@ -349,12 +349,12 @@ export const define = <const S extends Spec<S, C>, C = unknown>(
       }
     }),
   );
-  Arr.forEach(leaves, (leaf) => {
-    const path = [...Arr.flatMap(ancestors(leaf), unkeyed), ...own(leaf)];
-    Arr.forEach(path, (later, i) =>
+  Array.forEach(leaves, (leaf) => {
+    const path = [...Array.flatMap(ancestors(leaf), unkeyed), ...own(leaf)];
+    Array.forEach(path, (later, i) =>
       Option.map(
-        Arr.findFirst(
-          Arr.take(path, i),
+        Array.findFirst(
+          Array.take(path, i),
           (earlier) => earlier.key === later.key || earlier.column === later.column,
         ),
         (earlier) =>
@@ -371,7 +371,7 @@ export const define = <const S extends Spec<S, C>, C = unknown>(
     levels,
     leaves,
     level: (name) =>
-      Option.getOrElse(R.get(byName, name), () =>
+      Option.getOrElse(Record.get(byName, name), () =>
         fail(name, `"${name}" is not a level of this tree`),
       ),
   };
@@ -392,7 +392,7 @@ export interface FromOntologyOptions<C> extends DefineOptions<C> {
    */
   readonly columns: (type: Type.Any, fields: Schema.Struct.Fields) => Columns<C>;
   /** Keyed levels (translated columns, say) by type name. */
-  readonly keyed?: Readonly<Record<string, KeyedSpec<C>>>;
+  readonly keyed?: Readonly<globalThis.Record<string, KeyedSpec<C>>>;
   /** The types whose levels hold each column apart (`kind: "fact-scoped"`). */
   readonly factScoped?: ReadonlyArray<string>;
   /**
@@ -400,18 +400,18 @@ export interface FromOntologyOptions<C> extends DefineOptions<C> {
    * must be one of the type's supertypes. Defaults to the first supertype
    * the type lists.
    */
-  readonly parent?: Readonly<Record<string, string>>;
+  readonly parent?: Readonly<globalThis.Record<string, string>>;
 }
 
 const treeParent = (
   type: Type.Any,
-  chosen: Readonly<Record<string, string>>,
+  chosen: Readonly<globalThis.Record<string, string>>,
 ): Option.Option<Type.Any> =>
-  Option.match(R.get(chosen, type.name), {
-    onNone: () => Arr.head(type.supertypes),
+  Option.match(Record.get(chosen, type.name), {
+    onNone: () => Array.head(type.supertypes),
     onSome: (name) =>
       Option.orElse(
-        Arr.findFirst(type.supertypes, (supertype) => supertype.name === name),
+        Array.findFirst(type.supertypes, (supertype) => supertype.name === name),
         () =>
           fail(
             type.name,
@@ -462,29 +462,30 @@ const treeParent = (
 export const fromOntology = <Types extends Type.Any, C = unknown>(
   ontology: Ontology.Ontology<Types>,
   options: FromOntologyOptions<C>,
-): Tree<Readonly<Record<string, LevelSpec<string, C>>>, C> => {
+): Tree<Readonly<globalThis.Record<string, LevelSpec<string, C>>>, C> => {
   const chosen = options.parent ?? {};
   const keyed = options.keyed ?? {};
   const factScoped = options.factScoped ?? [];
-  const names = Arr.map(ontology.types, (type) => type.name);
-  Arr.forEach([...R.keys(keyed), ...factScoped, ...R.keys(chosen)], (name) => {
-    if (!Arr.contains(names, name)) fail(name, `"${name}" is not a type of this ontology`);
+  const names = Array.map(ontology.types, (type) => type.name);
+  Array.forEach([...Record.keys(keyed), ...factScoped, ...Record.keys(chosen)], (name) => {
+    if (!Array.contains(names, name)) fail(name, `"${name}" is not a type of this ontology`);
   });
-  const levels = Arr.map(ontology.types, (type): readonly [string, LevelSpec<string, C>] => {
+  const levels = Array.map(ontology.types, (type): readonly [string, LevelSpec<string, C>] => {
     const parent = treeParent(type, chosen);
-    const fields = R.filter(
+    const fields = Record.filter(
       type.fields,
-      (_, key) => !Option.exists(parent, (supertype) => R.has(supertype.fields, key)),
+      (_, key) => !Option.exists(parent, (supertype) => Record.has(supertype.fields, key)),
     );
     const level: LevelSpec<string, C> = {
       leaf: {},
       columns: options.columns(type, fields),
       ...(Option.isSome(parent) && { parent: parent.value.name }),
-      ...(R.has(keyed, type.name) && { keyed: keyed[type.name] }),
-      ...(Arr.contains(factScoped, type.name) && { kind: "fact-scoped" as const }),
+      ...(Record.has(keyed, type.name) && { keyed: keyed[type.name] }),
+      ...(Array.contains(factScoped, type.name) && { kind: "fact-scoped" as const }),
     };
     return [type.name, level];
   });
-  const spec: Readonly<Record<string, LevelSpec<string, C>>> = R.fromEntries(levels);
+  const spec: Readonly<globalThis.Record<string, LevelSpec<string, C>>> =
+    Record.fromEntries(levels);
   return define(spec, options);
 };

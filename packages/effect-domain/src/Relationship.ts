@@ -7,9 +7,9 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import type { Aggregate, Rooted, Tagged } from "./Aggregate.ts";
 import { RelationshipOutOfRange } from "./Errors.ts";
@@ -277,8 +277,8 @@ export const rejectOutOfRange = <Types extends Type.Any>(
   >(
     aggregate: Aggregate<Name, Id, State, Event, Command, Rejection>,
   ): Aggregate<Name, Id, State, Event, Command, Rejection | RelationshipOutOfRange> {
-    const relationships = Arr.dedupeWith(
-      Arr.flatMap(ontology.extent(type), (member) => ontology.relationships(member)),
+    const relationships = Array.dedupeWith(
+      Array.flatMap(ontology.extent(type), (member) => ontology.relationships(member)),
       (a: Relationship, b: Relationship) => a.constraint === b.constraint,
     );
     const start: Aggregate<Name, Id, State, Event, Command, Rejection | RelationshipOutOfRange> =
@@ -287,12 +287,12 @@ export const rejectOutOfRange = <Types extends Type.Any>(
     const rangeFor = (relationship: Relationship, state: State): string =>
       Option.getOrElse(
         Option.flatMap(
-          P.hasProperty(state, "type") && P.isString(state.type)
+          Predicate.hasProperty(state, "type") && Predicate.isString(state.type)
             ? ontology.get(state.type)
             : Option.none(),
           (own) =>
             Option.map(
-              Arr.findFirst(
+              Array.findFirst(
                 ontology.relationships(own),
                 (narrowed) => narrowed.constraint === relationship.constraint,
               ),
@@ -301,7 +301,7 @@ export const rejectOutOfRange = <Types extends Type.Any>(
         ),
         () => relationship.range.name,
       );
-    return Arr.reduce(relationships, start, (declared, relationship) =>
+    return Array.reduce(relationships, start, (declared, relationship) =>
       declared.onConstraint(
         relationship.constraint,
         (violation, { state }) =>

@@ -24,11 +24,11 @@ import {
   InstanceArchived,
   RelationshipOutOfRange,
 } from "@thomasfosterau/effect-domain/Errors";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import type * as Rpc from "effect/rpc/Rpc";
 import * as Schema from "effect/Schema";
 import * as AlchemyMessage from "./AlchemyMessage.ts";
@@ -72,7 +72,7 @@ type SchemaWithoutNew = Omit<Schema.Top, never>;
  * @since 0.1.0
  */
 export interface RejectionClass<Rejection extends Aggregate.Tagged> extends SchemaWithoutNew {
-  new (...args: Array<unknown>): Rejection;
+  new (...args: globalThis.Array<unknown>): Rejection;
 }
 
 /**
@@ -87,17 +87,16 @@ export interface CommandClass<
   Command extends Aggregate.Tagged,
   Rejection extends Aggregate.Tagged,
 > extends SchemaWithoutNew {
-  readonly Type: Command;
+  readonly Type: Command & { readonly id: string };
   readonly kind: "Command";
   readonly annotations: Annotations;
   readonly tag: Command["_tag"];
-  readonly target: AlchemyCommand.TargetSchema;
   readonly events: ReadonlyArray<AlchemyEvent.Any>;
   readonly rejects: ReadonlyArray<RejectionClass<Rejection>>;
   readonly reply: undefined;
   readonly middleware: readonly [];
   readonly rpc: Rpc.Any;
-  new (...args: Array<unknown>): Command;
+  new (...args: globalThis.Array<unknown>): Command & { readonly id: string };
 }
 
 /**
@@ -128,7 +127,7 @@ export interface EventClass<Event extends Aggregate.Tagged> extends SchemaWithou
   readonly kind: "Event";
   readonly annotations: Annotations;
   readonly tag: Event["_tag"];
-  new (...args: Array<unknown>): DataOf<Event>;
+  new (...args: globalThis.Array<unknown>): DataOf<Event>;
 }
 
 /**
@@ -282,11 +281,11 @@ export type IdIsString<A extends Any> = A["id"]["Type"] extends string
 
 /** Whether `schema` carries its fields, as a message an Alchemy class is made from must. */
 const isMessage = (schema: Schema.Top): schema is AlchemyMessage.Message =>
-  P.hasProperty(schema, "fields");
+  Predicate.hasProperty(schema, "fields");
 
 /** The message schemas of `schemas`, or the `DeclarationError` for one that is not one. */
 const messages = (name: string, schemas: ReadonlyArray<Schema.Top>) =>
-  Arr.map(schemas, (schema) => {
+  Array.map(schemas, (schema) => {
     if (!isMessage(schema)) {
       throw new DeclarationError({
         type: name,
@@ -306,8 +305,11 @@ const messages = (name: string, schemas: ReadonlyArray<Schema.Top>) =>
  * provides them. An accepted command records its events then `Recorded`; an
  * `Unchanged` one records nothing, and a rejection records nothing.
  *
+ * Each Alchemy command carries the instance's id in an `id` field beside the
+ * command's own, which Alchemy reads to route it.
+ *
  * Commands and events must be `Schema.TaggedClass`es or `Schema.TaggedStruct`s,
- * and the id must decode to a string; otherwise it throws `DeclarationError`.
+ * the id must decode to a string, and no command may declare its own `id` field; otherwise it throws `DeclarationError`.
  * `rejects` lists the aggregate's own rejection classes; the kernel's are
  * added to every command.
  *
@@ -346,12 +348,21 @@ export const make = <A extends Any, const Rejects extends ReadonlyArray<AlchemyR
   const source = aggregate as unknown as Erased;
   const { name } = source;
   const commands = messages(name, source.commands);
+  Option.map(
+    Array.findFirst(commands, (schema) => Record.has(schema.fields, "id")),
+    (schema) => {
+      throw new DeclarationError({
+        type: name,
+        message: `${name}'s ${AlchemyMessage.tagOf(schema)} command declares an id field, which its Alchemy command uses for the instance's id`,
+      });
+    },
+  );
   const events = messages(name, source.events);
   const Recorded = AlchemyEvent.make(`${name}Recorded`, { state: source.state });
-  const alchemyEvents = [...Arr.map(events, AlchemyMessage.event), Recorded];
-  const rejects = Arr.dedupe([...kernelRejections, ...options.rejects]);
-  const toAlchemy = R.fromEntries(
-    Arr.map(events, (schema) => [
+  const alchemyEvents = [...Array.map(events, AlchemyMessage.event), Recorded];
+  const rejects = Array.dedupe([...kernelRejections, ...options.rejects]);
+  const toAlchemy = Record.fromEntries(
+    Array.map(events, (schema) => [
       AlchemyMessage.event(schema).tag,
       AlchemyMessage.toAlchemy(schema),
     ]),
@@ -377,19 +388,19 @@ export const make = <A extends Any, const Rejects extends ReadonlyArray<AlchemyR
         const recorded = yield* Effect.forEach(
           decision.events,
           (event) =>
-            Option.match(R.get(toAlchemy, event._tag), {
+            Option.match(Record.get(toAlchemy, event._tag), {
               onNone: () => Effect.die(`${name} decided ${event._tag}, which it does not declare`),
               onSome: (convert) => convert(event),
             }),
           { concurrency: 1 },
         );
+
         return [...recorded, new Recorded({ state: decision.state })];
       });
 
-  const alchemyCommands = Arr.map(commands, (schema) =>
+  const alchemyCommands = Array.map(commands, (schema) =>
     AlchemyCommand.make(AlchemyMessage.tagOf(schema), {
-      target: source.id,
-      input: AlchemyMessage.fieldsOf(schema),
+      input: { ...AlchemyMessage.fieldsOf(schema), id: source.id },
       events: alchemyEvents,
       rejects,
     }),
@@ -401,12 +412,13 @@ export const make = <A extends Any, const Rejects extends ReadonlyArray<AlchemyR
     state: Schema.Option(source.state),
     initial: Option.none(),
     commands: alchemyCommands,
-    decide: R.fromEntries(
-      Arr.map(commands, (schema) => [AlchemyMessage.tagOf(schema), decide(schema)]),
+    keyOf: (command: { readonly id: string }) => command.id,
+    decide: Record.fromEntries(
+      Array.map(commands, (schema) => [AlchemyMessage.tagOf(schema), decide(schema)]),
     ),
     evolve: {
-      ...R.fromEntries(
-        Arr.map(
+      ...Record.fromEntries(
+        Array.map(
           events,
           (schema) =>
             [AlchemyMessage.tagOf(schema), (current: Option.Option<unknown>) => current] as const,

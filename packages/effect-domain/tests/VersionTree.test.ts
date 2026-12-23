@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { Ontology, Type, VersionTree } from "@thomasfosterau/effect-domain";
 import { DeclarationError } from "@thomasfosterau/effect-domain/Errors";
@@ -78,7 +78,7 @@ describe("VersionTree.define", () => {
 
   it("refuses malformed declarations", () => {
     // A declaration built at run time is checked by `define` alone.
-    const dynamic = R.fromEntries([
+    const dynamic = Record.fromEntries([
       ["a", { leaf: {} }],
       ["b", { parent: "c", leaf: {} }],
     ]);
@@ -125,7 +125,7 @@ describe("VersionTree.fromOntology", () => {
   });
   const ontology = Ontology.make([Agent, Work, Book, Report]);
   const columns = (_type: Type.Any, fields: Schema.Struct.Fields) =>
-    R.map(fields, (_, key) => `${key}_col`);
+    Record.map(fields, (_, key) => `${key}_col`);
 
   it("makes every type a leaf under its first supertype, each field held once per path", () => {
     const tree = VersionTree.fromOntology(ontology, { columns });
@@ -141,7 +141,11 @@ describe("VersionTree.fromOntology", () => {
   it("places a type under the supertype `parent` names", () => {
     const tree = VersionTree.fromOntology(ontology, { columns, parent: { Report: "Agent" } });
     expect(tree.level("Report").ancestors).toEqual(["Agent"]);
-    expect(R.keys(tree.level("Report").columns).toSorted()).toEqual(["pages", "series", "title"]);
+    expect(Record.keys(tree.level("Report").columns).toSorted()).toEqual([
+      "pages",
+      "series",
+      "title",
+    ]);
   });
 
   it("passes keyed and fact-scoped levels through", () => {

@@ -76,6 +76,19 @@ export default defineConfig({
       "vite-plus/prefer-vite-plus-imports": "error",
     },
     overrides: [
+      // `no-service-constructor-imports` misfires on the kernel's own definition
+      // constructors: `Trait.make`, `Type.make`, `Ontology.make` and `Read.make`
+      // build plain declarations (schemas and metadata), not Effect services, so
+      // there is no layer to provide instead.
+      {
+        files: [
+          "packages/effect-domain/src/Identifiers.ts",
+          "packages/effect-domain/src/Matches.ts",
+          "packages/effect-domain/src/Statement.ts",
+          "packages/effect-domain/src/Testing.ts",
+        ],
+        rules: { "effect/no-service-constructor-imports": "off" },
+      },
       {
         files: ["scripts/verify-release-artifact.ts"],
         rules: {
@@ -92,7 +105,7 @@ export default defineConfig({
           "effect/no-length-comparison": "off",
           "effect/no-runtime-typeof": "off",
           "effect/no-unsafe-dictionary-type": "off",
-          "effect/prefer-arr-match": "off",
+          "effect/prefer-array-match": "off",
           "effect/prefer-effect-is": "off",
           "effect/prefer-option-over-null": "off",
           "effect/use-command-executor-service": "off",

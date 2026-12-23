@@ -13,12 +13,12 @@ import {
   VersionConflict,
 } from "./Errors.ts";
 import type * as Repository from "./Repository.ts";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import { Reactivity } from "effect/reactivity/Reactivity";
 import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
@@ -141,10 +141,10 @@ interface Columns<State> {
  */
 const encodedKeys = (codec: Schema.Top): Option.Option<ReadonlyArray<string>> => {
   const encoded = SchemaAST.toEncoded(codec.ast);
-  return SchemaAST.isObjects(encoded) && Arr.isReadonlyArrayEmpty(encoded.indexSignatures)
+  return SchemaAST.isObjects(encoded) && Array.isReadonlyArrayEmpty(encoded.indexSignatures)
     ? Option.all(
-        Arr.map(encoded.propertySignatures, ({ name }) =>
-          Option.filter(Option.some(name), P.isString),
+        Array.map(encoded.propertySignatures, ({ name }) =>
+          Option.filter(Option.some(name), Predicate.isString),
         ),
       )
     : Option.none();
@@ -152,7 +152,7 @@ const encodedKeys = (codec: Schema.Top): Option.Option<ReadonlyArray<string>> =>
 
 const schemaColumns = <State>(codec: Schema.Codec<State, Row>): Columns<State> => ({
   encode: (state) => Effect.orDie(Schema.encodeEffect(codec)(state)),
-  decode: (row) => Schema.decodeUnknownEffect(codec)(row),
+  decode: (row) => Schema.decodeEffect(codec)(row),
   reads: encodedKeys(codec),
 });
 
@@ -305,7 +305,7 @@ export const layer = <
       : schemaColumns(options.columns);
   const encode = Schema.encodeSync(aggregate.id);
   const selected = Option.map(columns.reads, (reads) =>
-    Arr.dedupe([idColumn, versionColumn, ...reads]),
+    Array.dedupe([idColumn, versionColumn, ...reads]),
   );
   const port = `${aggregate.name} repository`;
   const versionOf = (row: Row): Effect.Effect<Repository.Version, Schema.SchemaError> =>
@@ -348,13 +348,13 @@ export const layer = <
         const sql = yield* openClient(client, port);
         const projection = Option.match(selected, {
           onNone: () => sql.literal("*"),
-          onSome: (names) => sql.csv(Arr.map(names, (name) => sql`${sql(name)}`)),
+          onSome: (names) => sql.csv(Array.map(names, (name) => sql`${sql(name)}`)),
         });
         const rows =
           yield* sql<Row>`SELECT ${projection} FROM ${sql(table)} WHERE ${sql(idColumn)} = ${encode(id)}`.pipe(
             Effect.catch(fromSqlError),
           );
-        const loaded = yield* Option.match(Arr.head(rows), {
+        const loaded = yield* Option.match(Array.head(rows), {
           onNone: () => Effect.succeedNone,
           onSome: (row) =>
             Effect.zipWith(columns.decode(row), versionOf(row), (state, version) =>
@@ -388,7 +388,7 @@ export const layer = <
         const rows = yield* written.pipe(
           Effect.catchIf(isSqlError, (error) => fromWriteError(id, error)),
         );
-        const saved = yield* Option.match(Arr.head(rows), {
+        const saved = yield* Option.match(Array.head(rows), {
           onNone: () => Effect.fail(conflict(id)),
           onSome: (row) => Effect.orDie(versionOf(row)),
         });
@@ -396,6 +396,7 @@ export const layer = <
         if (Option.isSome(reactivity)) {
           yield* reactivity.value.invalidate(keys(aggregate, id));
         }
+
         return saved;
       });
 

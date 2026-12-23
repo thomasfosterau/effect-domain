@@ -84,6 +84,7 @@ describe("the concurrent-writer race", () => {
       );
       yield* awaitBlockedWriter.pipe(Effect.provideContext(one));
       yield* Deferred.succeed(release, undefined);
+
       return { winner: yield* Fiber.join(winner), loser: yield* Fiber.join(loser) };
     });
 

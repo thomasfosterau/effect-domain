@@ -1,7 +1,7 @@
 import { it } from "@effect/vitest";
 import { Errors } from "@thomasfosterau/effect-domain";
 import * as Effect from "effect/Effect";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { describe, expect } from "vite-plus/test";
 import { AlchemyMessage } from "../src/index.ts";
@@ -12,7 +12,7 @@ describe("AlchemyMessage.event", () => {
     const AlchemyOpened = AlchemyMessage.event(Opened);
     expect(AlchemyMessage.event(Opened)).toBe(AlchemyOpened);
     expect(AlchemyOpened.tag).toBe("Opened");
-    expect(R.keys(AlchemyMessage.fieldsOf(Opened))).toEqual(["owner"]);
+    expect(Record.keys(AlchemyMessage.fieldsOf(Opened))).toEqual(["owner"]);
   });
 
   it("takes a tagged struct as well as a tagged class", () => {

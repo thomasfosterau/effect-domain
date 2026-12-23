@@ -6,8 +6,8 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
-import * as Eq from "effect/Equal";
+import * as Array from "effect/Array";
+import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -156,11 +156,11 @@ export const make = (property: string, value: Term): OpenStatement => ({ propert
  * @since 0.1.0
  */
 export const merge = (self: Statements, that: Statements): Statements =>
-  Arr.appendAll(
+  Array.appendAll(
     self,
-    Arr.dedupeWith(
-      Arr.filter(that, (statement) => !Arr.contains(self, statement)),
-      Eq.equals,
+    Array.dedupeWith(
+      Array.filter(that, (statement) => !Array.contains(self, statement)),
+      Equal.equals,
     ),
   );
 
@@ -174,8 +174,8 @@ const isReference = Schema.is(Reference);
  * @since 0.1.0
  */
 export const assertedClasses = (statements: Statements): ReadonlyArray<string> =>
-  Arr.dedupe(
-    Arr.flatMap(statements, ({ property, value }) =>
+  Array.dedupe(
+    Array.flatMap(statements, ({ property, value }) =>
       property === rdfType && isReference(value) ? [value.iri] : [],
     ),
   );

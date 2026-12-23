@@ -10,7 +10,7 @@
  * @since 0.2.0
  */
 import * as Edtf from "@thomasfosterau/effect-ext/Edtf";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
@@ -146,10 +146,10 @@ export const trait = Trait.make("Statement", { fields, events: [RankChanged] }).
 export const best = <A extends { readonly rank: Rank }>(
   statements: ReadonlyArray<A>,
 ): ReadonlyArray<A> => {
-  const preferred = Arr.filter(statements, (statement) => statement.rank === "preferred");
-  return Arr.isReadonlyArrayNonEmpty(preferred)
+  const preferred = Array.filter(statements, (statement) => statement.rank === "preferred");
+  return Array.isReadonlyArrayNonEmpty(preferred)
     ? preferred
-    : Arr.filter(statements, (statement) => statement.rank === "normal");
+    : Array.filter(statements, (statement) => statement.rank === "normal");
 };
 
 /**
@@ -508,7 +508,7 @@ const within = (
   ontology: Pick<Ontology.Ontology<Type.Any>, "get">,
   name: string,
   bound: string,
-): boolean => Option.exists(ontology.get(name), (type) => Arr.contains(type.ancestors, bound));
+): boolean => Option.exists(ontology.get(name), (type) => Array.contains(type.ancestors, bound));
 
 /**
  * Check a property statement against its property's declaration: the
@@ -639,6 +639,6 @@ export const typeFor = (
   ontology: Pick<Ontology.Ontology<Type.Any>, "types">,
   iri: string,
 ): Option.Option<Type.Any> =>
-  Arr.findFirst(ontology.types, (type) =>
-    Arr.some(type.correspondences, (c) => c.strength === "reifies" && c.iri === iri),
+  Array.findFirst(ontology.types, (type) =>
+    Array.some(type.correspondences, (c) => c.strength === "reifies" && c.iri === iri),
   );

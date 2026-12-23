@@ -2,7 +2,7 @@ import { it } from "@effect/vitest";
 import { describe, expect } from "vite-plus/test";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import {
   Aggregate,
@@ -44,9 +44,9 @@ const withLibrary = Layer.mergeAll(
 
 describe("Type.make with traits", () => {
   it("gives the including type the trait's fields, and its subtypes the trait", () => {
-    expect(R.keys(Article.fields)).toEqual(["publishedAt", "title"]);
+    expect(Record.keys(Article.fields)).toEqual(["publishedAt", "title"]);
     expect(Article.traits).toEqual([Publication]);
-    expect(R.keys(LiveAlbum.fields)).toEqual(["publishedAt", "artist", "venue"]);
+    expect(Record.keys(LiveAlbum.fields)).toEqual(["publishedAt", "artist", "venue"]);
     expect(LiveAlbum.traits).toEqual([Publication]);
   });
 

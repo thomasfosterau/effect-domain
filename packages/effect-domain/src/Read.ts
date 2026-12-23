@@ -7,14 +7,14 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import * as MutableHashMap from "effect/MutableHashMap";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Query from "@thomasfosterau/effect-ext/Query";
 import { CrossTenantAccess, DeclarationError, type TransientFailure } from "./Errors.ts";
@@ -44,7 +44,7 @@ export interface Computed<Fields, S extends Schema.Top = Schema.Top> {
  * @category models
  * @since 0.1.0
  */
-export type ComputedFields<Fields = unknown> = R.ReadonlyRecord<string, Computed<Fields>>;
+export type ComputedFields<Fields = unknown> = Record.ReadonlyRecord<string, Computed<Fields>>;
 
 /**
  * Declares one computed field, from the schema of its value and the pure
@@ -78,7 +78,10 @@ export const field = <S extends Schema.Top, Fields>(
  * @category type-level
  * @since 0.1.0
  */
-export type RowFields<T extends Type.Any, C extends R.ReadonlyRecord<string, Computed<unknown>>> = {
+export type RowFields<
+  T extends Type.Any,
+  C extends Record.ReadonlyRecord<string, Computed<unknown>>,
+> = {
   readonly id: typeof Schema.String;
   readonly type: typeof Schema.String;
 } & T["fields"] & { readonly [K in keyof C]: C[K]["schema"] } & LocaleField<T>;
@@ -235,7 +238,7 @@ export interface Any {
   readonly type: Type.Any;
   readonly ontology: OntologyView;
   readonly parameters: Schema.Struct<Schema.Struct.Fields>;
-  readonly computed: R.ReadonlyRecord<string, Computed<unknown>>;
+  readonly computed: Record.ReadonlyRecord<string, Computed<unknown>>;
   readonly result: Schema.Struct<Schema.Struct.Fields>;
   readonly supertypes: ReadonlyArray<Any>;
   /** The read's own filter for given parameters. */
@@ -253,7 +256,7 @@ export interface Read<
   Name extends string,
   T extends Type.Any,
   P extends Schema.Struct.Fields,
-  C extends R.ReadonlyRecord<string, Computed<unknown>>,
+  C extends Record.ReadonlyRecord<string, Computed<unknown>>,
 > extends Any {
   readonly name: Name;
   readonly type: T;
@@ -310,7 +313,7 @@ export type RowOf<R extends Any> = Schema.Struct.Type<R["result"]["fields"]>;
 export interface Options<
   T extends Type.Any,
   P extends Schema.Struct.Fields,
-  Own extends R.ReadonlyRecord<string, Computed<Type.FieldsOf<T>>>,
+  Own extends Record.ReadonlyRecord<string, Computed<Type.FieldsOf<T>>>,
   Supers extends ReadonlyArray<Any>,
 > {
   /** The ontology `type` belongs to. */
@@ -328,23 +331,23 @@ const reserved = ["id", "type"] as const;
 
 /** Whether `type` has translatable fields, so its rows carry `locale`. */
 const isLocalised = (type: Type.Any): boolean =>
-  Arr.isReadonlyArrayNonEmpty(FieldRole.fieldsWith(type, "translatable"));
+  Array.isReadonlyArrayNonEmpty(FieldRole.fieldsWith(type, "translatable"));
 
 const declarationError = (type: string, message: string) => new DeclarationError({ type, message });
 
 const mergeChecked = <A>(
   type: string,
   what: string,
-  layers: ReadonlyArray<readonly [string, R.ReadonlyRecord<string, A>]>,
+  layers: ReadonlyArray<readonly [string, Record.ReadonlyRecord<string, A>]>,
   taken: ReadonlyArray<string>,
-): R.ReadonlyRecord<string, A> =>
-  Arr.reduce(layers, R.empty<string, A>(), (merged, [from, layer]) =>
-    Arr.reduce(R.toEntries(layer), merged, (acc, [name, value]) => {
-      if (Arr.contains(taken, name)) {
+): Record.ReadonlyRecord<string, A> =>
+  Array.reduce(layers, Record.empty<string, A>(), (merged, [from, layer]) =>
+    Array.reduce(Record.toEntries(layer), merged, (acc, [name, value]) => {
+      if (Array.contains(taken, name)) {
         throw declarationError(type, `${from}'s ${what} ${name} clashes with a field of the row`);
       }
-      return Option.match(R.get(acc, name), {
-        onNone: () => R.set(acc, name, value),
+      return Option.match(Record.get(acc, name), {
+        onNone: () => Record.set(acc, name, value),
         onSome: (existing) => {
           if (existing !== value) {
             throw declarationError(type, `two ${what}s named ${name} reach ${type}'s read`);
@@ -366,7 +369,7 @@ const relationshipsOf = (ontology: OntologyView): ((type: Type.Any) => Query.Rel
     if (Option.isSome(known)) {
       return known.value;
     }
-    const forward = Arr.map(
+    const forward = Array.map(
       ontology.relationships(type),
       (relationship) =>
         [
@@ -377,7 +380,7 @@ const relationshipsOf = (ontology: OntologyView): ((type: Type.Any) => Query.Rel
           },
         ] as const,
     );
-    const backward = Arr.map(
+    const backward = Array.map(
       ontology.inverses(type),
       (inverse) =>
         [
@@ -385,7 +388,7 @@ const relationshipsOf = (ontology: OntologyView): ((type: Type.Any) => Query.Rel
           { schema: relatedSchema(inverse.of.domain), relationships: () => of(inverse.of.domain) },
         ] as const,
     );
-    const relationships = R.fromEntries([...forward, ...backward]);
+    const relationships = Record.fromEntries([...forward, ...backward]);
     MutableHashMap.set(memo, type.name, relationships);
     return relationships;
   };
@@ -441,7 +444,7 @@ export function make<
   const Name extends string,
   T extends Type.Any,
   const P extends Schema.Struct.Fields,
-  const Own extends R.ReadonlyRecord<string, Computed<Type.FieldsOf<T>>>,
+  const Own extends Record.ReadonlyRecord<string, Computed<Type.FieldsOf<T>>>,
   const Supers extends ReadonlyArray<Any> = readonly [],
 >(
   name: Name,
@@ -459,7 +462,7 @@ export function make(
     readonly type: Type.Any;
     readonly supertypes?: ReadonlyArray<Any>;
     readonly parameters?: Schema.Struct.Fields;
-    computed?(make: Field<never>): R.ReadonlyRecord<string, Computed<unknown>>;
+    computed?(make: Field<never>): Record.ReadonlyRecord<string, Computed<unknown>>;
   },
 ): Any {
   const { ontology, type } = options;
@@ -467,9 +470,9 @@ export function make(
   if (Option.isNone(ontology.get(type.name))) {
     throw declarationError(type.name, `${name} reads ${type.name}, which is not in the ontology`);
   }
-  const foreign = Arr.findFirst(
+  const foreign = Array.findFirst(
     supertypes,
-    (read) => read.type === type || !Arr.contains(type.ancestors, read.type.name),
+    (read) => read.type === type || !Array.contains(type.ancestors, read.type.name),
   );
   if (Option.isSome(foreign)) {
     throw declarationError(
@@ -478,17 +481,17 @@ export function make(
     );
   }
   const localised = isLocalised(type);
-  const taken = [...reserved, ...(localised ? ["locale"] : []), ...R.keys(type.fields)];
+  const taken = [...reserved, ...(localised ? ["locale"] : []), ...Record.keys(type.fields)];
   const computedFields = mergeChecked(
     type.name,
     "computed field",
     [
-      ...Arr.map(supertypes, (read) => [read.name, read.computed] as const),
-      ...Arr.map(type.traits, (trait) => [trait.name, trait.computed] as const),
+      ...Array.map(supertypes, (read) => [read.name, read.computed] as const),
+      ...Array.map(type.traits, (trait) => [trait.name, trait.computed] as const),
       [
         name,
         options.computed === undefined
-          ? R.empty<string, Computed<unknown>>()
+          ? Record.empty<string, Computed<unknown>>()
           : options.computed(field),
       ] as const,
     ],
@@ -498,8 +501,8 @@ export function make(
     type.name,
     "parameter",
     [
-      ...Arr.map(supertypes, (read) => [read.name, read.parameters.fields] as const),
-      [name, options.parameters ?? R.empty<string, Schema.Constraint>()] as const,
+      ...Array.map(supertypes, (read) => [read.name, read.parameters.fields] as const),
+      [name, options.parameters ?? Record.empty<string, Schema.Constraint>()] as const,
     ],
     [],
   );
@@ -507,7 +510,7 @@ export function make(
     id: Schema.String,
     type: Schema.String,
     ...type.fields,
-    ...R.map(computedFields, (each) => each.schema),
+    ...Record.map(computedFields, (each) => each.schema),
   };
   const result = Schema.Struct(
     localised ? { ...rowFields, locale: Schema.Option(Locale.Tag) } : rowFields,
@@ -543,8 +546,8 @@ const assemble = <Base extends Omit<Any, "filter"> & { readonly fields: Query.Fi
   ...base,
   filter: (params: AnyParams): Query.Expr =>
     Query.and(
-      ...Arr.map(base.supertypes, (read) => read.filter(params)),
-      ...Arr.map(wheres, (where) => where(params, base.fields)),
+      ...Array.map(base.supertypes, (read) => read.filter(params)),
+      ...Array.map(wheres, (where) => where(params, base.fields)),
     ),
   where: (where: Where) => assemble(base, [...wheres, where]),
 });
@@ -564,13 +567,13 @@ const rowOf = (
   read: Any,
   stored: Stored,
   locales: ReadonlyArray<string>,
-): R.ReadonlyRecord<string, unknown> => {
+): Record.ReadonlyRecord<string, unknown> => {
   const resolved = Locale.resolve(stored.instance, locales);
   const row = {
     id: stored.id,
     type: stored.instance.type,
-    ...R.filter(resolved.fields, (_, name) => R.has(read.type.fields, name)),
-    ...R.map(read.computed, (each) => each.compute(resolved.fields)),
+    ...Record.filter(resolved.fields, (_, name) => Record.has(read.type.fields, name)),
+    ...Record.map(read.computed, (each) => each.compute(resolved.fields)),
   };
   return isLocalised(read.type) ? { ...row, locale: resolved.locale } : row;
 };
@@ -579,12 +582,12 @@ const relatedOf = (
   ontology: OntologyView,
   stored: Stored,
   locales: ReadonlyArray<string>,
-): R.ReadonlyRecord<string, unknown> => ({
+): Record.ReadonlyRecord<string, unknown> => ({
   ...Option.match(ontology.get(stored.instance.type), {
     onNone: () => ({}),
     onSome: (type) =>
-      R.filter(Locale.resolve(stored.instance, locales).fields, (_, name) =>
-        R.has(type.fields, name),
+      Record.filter(Locale.resolve(stored.instance, locales).fields, (_, name) =>
+        Record.has(type.fields, name),
       ),
   }),
   id: stored.id,
@@ -597,25 +600,28 @@ const resolverOf = (
   locales: ReadonlyArray<string>,
 ): Query.Resolver => {
   const byId = MutableHashMap.fromIterable(
-    Arr.map(instances, (stored) => [stored.id, stored] as const),
+    Array.map(instances, (stored) => [stored.id, stored] as const),
   );
   const typeOf = (stored: Stored) => ontology.get(stored.instance.type);
   const inExtent = (range: Type.Any) => (stored: Stored) =>
-    Option.exists(typeOf(stored), (type) => Arr.contains(type.ancestors, range.name));
+    Option.exists(typeOf(stored), (type) => Array.contains(type.ancestors, range.name));
   const related = (ids: ReadonlyArray<string>, range: Type.Any) =>
-    Arr.map(
-      Arr.filter(Arr.getSomes(Arr.map(ids, (id) => MutableHashMap.get(byId, id))), inExtent(range)),
+    Array.map(
+      Array.filter(
+        Array.getSomes(Array.map(ids, (id) => MutableHashMap.get(byId, id))),
+        inExtent(range),
+      ),
       (stored) => relatedOf(ontology, stored, locales),
     );
   return (name, record) => {
     const subject =
-      P.hasProperty(record, "id") && P.isString(record.id)
+      Predicate.hasProperty(record, "id") && Predicate.isString(record.id)
         ? MutableHashMap.get(byId, record.id)
         : Option.none<Stored>();
     return Option.match(subject, {
       onNone: () => [],
       onSome: (stored) => {
-        const forward = Arr.findFirst(
+        const forward = Array.findFirst(
           ontology.targets(stored.instance),
           (targets) => targets.relationship.name === name,
         );
@@ -624,21 +630,21 @@ const resolverOf = (
         }
         return Option.match(
           Option.flatMap(typeOf(stored), (type) =>
-            Arr.findFirst(ontology.inverses(type), (inverse) => inverse.name === name),
+            Array.findFirst(ontology.inverses(type), (inverse) => inverse.name === name),
           ),
           {
             onNone: () => [],
             onSome: (inverse) =>
-              Arr.map(
-                Arr.filter(
+              Array.map(
+                Array.filter(
                   instances,
                   (candidate) =>
                     inExtent(inverse.of.domain)(candidate) &&
-                    Arr.some(
+                    Array.some(
                       ontology.targets(candidate.instance),
                       (targets) =>
                         targets.relationship.constraint === inverse.of.constraint &&
-                        Arr.contains(targets.ids, stored.id),
+                        Array.contains(targets.ids, stored.id),
                     ),
                 ),
                 (candidate) => relatedOf(ontology, candidate, locales),
@@ -661,14 +667,14 @@ interface Window {
 /** `query` over any record, with `filter` in place of its own. */
 const withFilter = (query: Window, filter: Query.Expr): Query.Query<unknown> => ({
   filter,
-  sort: Arr.map(query.sort, (key) => ({ field: key.field, direction: key.direction })),
+  sort: Array.map(query.sort, (key) => ({ field: key.field, direction: key.direction })),
   offset: query.offset,
   limit: query.limit,
 });
 
 /** Whether `type`'s instances carry a tenant stamp. */
 const isTenantScoped = (type: Type.Any): boolean =>
-  Arr.isReadonlyArrayNonEmpty(Stamp.fieldsOf(type, "tenant"));
+  Array.isReadonlyArrayNonEmpty(Stamp.fieldsOf(type, "tenant"));
 
 /** The filter that matches no record. */
 const nothing: Query.Expr = Query.or();
@@ -686,15 +692,15 @@ const tenantFilter = (
   tenant: Option.Option<string>,
 ): Query.Expr => {
   const extent = ontology.extent(type);
-  if (!Arr.some(extent, isTenantScoped)) {
+  if (!Array.some(extent, isTenantScoped)) {
     return Query.all;
   }
-  const global = Arr.filter(extent, (member) => !isTenantScoped(member));
-  return Option.match(Arr.head(Stamp.fieldsOf(type, "tenant")), {
+  const global = Array.filter(extent, (member) => !isTenantScoped(member));
+  return Option.match(Array.head(Stamp.fieldsOf(type, "tenant")), {
     onNone: () =>
       Query.fields<{ readonly type: string }>().oneOf(
         "type",
-        Arr.map(global, (each) => each.name),
+        Array.map(global, (each) => each.name),
       ),
     onSome: (tenantField) =>
       Option.match(tenant, {
@@ -708,12 +714,12 @@ const tenantFilter = (
 const reachedBy = (ontology: OntologyView, type: Type.Any, name: string): Option.Option<Type.Any> =>
   Option.orElse(
     Option.map(
-      Arr.findFirst(ontology.relationships(type), (relationship) => relationship.name === name),
+      Array.findFirst(ontology.relationships(type), (relationship) => relationship.name === name),
       (relationship) => relationship.range,
     ),
     () =>
       Option.map(
-        Arr.findFirst(ontology.inverses(type), (inverse) => inverse.name === name),
+        Array.findFirst(ontology.inverses(type), (inverse) => inverse.name === name),
         (inverse) => inverse.of.domain,
       ),
   );
@@ -740,10 +746,10 @@ const scopeWalks = (
       }),
     ),
     Match.tag("And", (node) =>
-      Query.and(...Arr.map(node.filters, (each) => scopeWalks(ontology, type, each, tenant))),
+      Query.and(...Array.map(node.filters, (each) => scopeWalks(ontology, type, each, tenant))),
     ),
     Match.tag("Or", (node) =>
-      Query.or(...Arr.map(node.filters, (each) => scopeWalks(ontology, type, each, tenant))),
+      Query.or(...Array.map(node.filters, (each) => scopeWalks(ontology, type, each, tenant))),
     ),
     Match.tag("Not", (node): Query.Expr => ({
       _tag: "Not",
@@ -864,19 +870,19 @@ export function evaluate<Rd extends Any>(
   params: ParamsOf<Rd>,
   query: Query.Query<RowOf<Rd>>,
   options?: ScopedOptions,
-): Array<RowOf<Rd>>;
+): globalThis.Array<RowOf<Rd>>;
 export function evaluate(
   read: Any,
   instances: Iterable<Stored>,
   params: AnyParams,
   query: Query.Query<never>,
   options: ScopedOptions = {},
-): Array<unknown> {
+): globalThis.Array<unknown> {
   const locales = options.locales ?? [];
-  const all = Arr.fromIterable(instances);
-  const extent = Arr.map(read.ontology.extent(read.type), (type) => type.name);
-  const rows: Array<unknown> = Arr.map(
-    Arr.filter(all, (stored) => Arr.contains(extent, stored.instance.type)),
+  const all = Array.fromIterable(instances);
+  const extent = Array.map(read.ontology.extent(read.type), (type) => type.name);
+  const rows: globalThis.Array<unknown> = Array.map(
+    Array.filter(all, (stored) => Array.contains(extent, stored.instance.type)),
     (stored) => rowOf(read, stored, locales),
   );
   return Query.run(narrowed(read, params, query, Option.fromUndefinedOr(options.tenant)), rows, {
@@ -937,7 +943,7 @@ export const run = <
   Name extends string,
   T extends Type.Any,
   P extends Schema.Struct.Fields,
-  C extends R.ReadonlyRecord<string, Computed<unknown>>,
+  C extends Record.ReadonlyRecord<string, Computed<unknown>>,
 >(
   read: Read<Name, T, P, C>,
   params: Schema.Struct.Type<P>,

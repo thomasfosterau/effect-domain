@@ -1,11 +1,11 @@
 import { it } from "@effect/vitest";
 import { describe, expect } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { Aggregate, FieldRole, Transaction, Type } from "@thomasfosterau/effect-domain";
 import * as Testing from "@thomasfosterau/effect-domain/Testing";
@@ -39,10 +39,10 @@ describe("role annotations", () => {
 
   it("are inherited through supertypes with the fields they mark", () => {
     const byRole = (type: Type.Any) =>
-      Arr.map(FieldRole.Role.literals, (role) => FieldRole.fieldsWith(type, role));
+      Array.map(FieldRole.Role.literals, (role) => FieldRole.fieldsWith(type, role));
     expect(byRole(StaffAccount)).toEqual(byRole(Account));
     expect(byRole(Account)).toEqual([["createdAt"], ["passwordHash"], ["handle"], []]);
-    expect(R.keys(FieldRole.exposedFields(StaffAccount))).toEqual([
+    expect(Record.keys(FieldRole.exposedFields(StaffAccount))).toEqual([
       "email",
       "handle",
       "createdAt",

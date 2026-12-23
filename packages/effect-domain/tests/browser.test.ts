@@ -1,6 +1,6 @@
 import { it } from "@effect/vitest";
 import { describe, expect } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { runInNewContext } from "node:vm";
@@ -47,7 +47,7 @@ const bundle = Effect.tryPromise({
   catch: (cause) => new BrowserCheckFailed({ cause }),
 }).pipe(
   Effect.map((result) =>
-    Arr.ensure(result)
+    Array.ensure(result)
       .flatMap((built) => ("output" in built ? built.output : []))
       .flatMap((chunk) => (chunk.type === "chunk" ? [chunk.code] : [])),
   ),

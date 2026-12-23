@@ -15,7 +15,10 @@ const loadNote = (id: string) =>
 const notes = (givenStored: ReadonlyArray<readonly [string, Schema.Json]>) =>
   Testing.repository(Note, { givenStored }).pipe(Layer.provideMerge(Testing.layer));
 
-class SetGauge extends Schema.TaggedClass<SetGauge>()("SetGauge", { n: Schema.Finite }) {}
+class SetGauge extends Schema.TaggedClass<SetGauge, { readonly brand: unique symbol }>()(
+  "SetGauge",
+  { n: Schema.Finite },
+) {}
 
 /** Writes any number, but reads back only integers: a state that doesn't round-trip. */
 const Gauge = Aggregate.make("Gauge", {

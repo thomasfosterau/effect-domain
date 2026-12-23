@@ -11,7 +11,7 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import type * as Decision from "./Decision.ts";
 import { CommandNotApplicable, type ConstraintViolated } from "./Errors.ts";
@@ -150,7 +150,7 @@ export interface Aggregate<
    */
   readonly concerns: Option.Option<Concerns<State>>;
   /** The declared constraint rejections, by constraint name. */
-  readonly constraints: R.ReadonlyRecord<string, ConstraintRejection<Id, State, Rejection>>;
+  readonly constraints: Record.ReadonlyRecord<string, ConstraintRejection<Id, State, Rejection>>;
 
   /**
    * Register a command that creates an instance. It fails

@@ -127,6 +127,7 @@ export const layer = (
     Effect.gen(function* () {
       const client = yield* SqlClient.SqlClient;
       const entries = yield* queue(options);
+
       return Outbox.of({
         record: Effect.fn("QueueOutbox.record")(function* (entry: EntryPort) {
           yield* openClient(client, "QueueOutbox");

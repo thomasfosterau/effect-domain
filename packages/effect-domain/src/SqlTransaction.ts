@@ -113,6 +113,7 @@ export const layer: Layer.Layer<Transaction, never, SqlClient.SqlClient> = Layer
   Transaction,
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
+
     return Transaction.of({
       atomically: (work) =>
         sql

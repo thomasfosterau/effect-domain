@@ -7,10 +7,10 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Correspondence from "./Correspondence.ts";
 import { DeclarationError, InvalidRefinement } from "./Errors.ts";
@@ -193,8 +193,8 @@ const checkCorrespondences = (
   correspondences: ReadonlyArray<Correspondence.Correspondence>,
   kind: "class" | "property",
 ): void => {
-  const reified = Arr.filter(correspondences, (c) => c.strength === "reifies");
-  if (Arr.isReadonlyArrayNonEmpty(reified) && (kind === "property" || reified.length > 1)) {
+  const reified = Array.filter(correspondences, (c) => c.strength === "reifies");
+  if (Array.isReadonlyArrayNonEmpty(reified) && (kind === "property" || reified.length > 1)) {
     throw new DeclarationError({
       type,
       message:
@@ -203,16 +203,16 @@ const checkCorrespondences = (
           : `${term} reifies more than one property`,
     });
   }
-  const malformed = Arr.findFirst(correspondences, ({ iri }) => !Correspondence.isIri(iri));
+  const malformed = Array.findFirst(correspondences, ({ iri }) => !Correspondence.isIri(iri));
   if (Option.isSome(malformed)) {
     throw new DeclarationError({
       type,
       message: `${term} corresponds to "${malformed.value.iri}", which is not an absolute IRI`,
     });
   }
-  const twice = Arr.findFirst(
+  const twice = Array.findFirst(
     correspondences,
-    (c) => Arr.filter(correspondences, (other) => other.iri === c.iri).length > 1,
+    (c) => Array.filter(correspondences, (other) => other.iri === c.iri).length > 1,
   );
   if (Option.isSome(twice)) {
     throw new DeclarationError({
@@ -231,14 +231,14 @@ const checkTraits = (
   own: Schema.Struct.Fields,
   traits: ReadonlyArray<Trait.Any>,
 ): void => {
-  const offered = Arr.flatMap(Arr.dedupe(traits), (trait) =>
-    Arr.map(R.keys(trait.fields), (field) => ({ field, from: trait.name })),
+  const offered = Array.flatMap(Array.dedupe(traits), (trait) =>
+    Array.map(Record.keys(trait.fields), (field) => ({ field, from: trait.name })),
   );
-  const clash = Arr.findFirst(offered, (first) =>
-    R.has(own, first.field)
+  const clash = Array.findFirst(offered, (first) =>
+    Record.has(own, first.field)
       ? Option.some(`${type} declares ${first.field}, which its trait ${first.from} also declares`)
       : Option.map(
-          Arr.findFirst(
+          Array.findFirst(
             offered,
             (other) => other.field === first.field && other.from !== first.from,
           ),
@@ -324,33 +324,35 @@ export function make(
   const included = options.traits ?? [];
   checkTraits(name, own, included);
   const declared: Schema.Struct.Fields = {
-    ...R.fromEntries(Arr.flatMap(included, (trait) => R.toEntries(trait.fields))),
+    ...Record.fromEntries(Array.flatMap(included, (trait) => Record.toEntries(trait.fields))),
     ...own,
   };
   const correspondences = options.correspondences ?? [];
   checkCorrespondences(name, name, correspondences, "class");
-  Arr.forEach(R.toEntries(declared), ([field, schema]) =>
+  Array.forEach(Record.toEntries(declared), ([field, schema]) =>
     checkCorrespondences(name, `${name}.${field}`, Correspondence.ofField(schema), "property"),
   );
-  const cycle = Arr.findFirst(supertypes, (supertype) => Arr.contains(supertype.ancestors, name));
+  const cycle = Array.findFirst(supertypes, (supertype) =>
+    Array.contains(supertype.ancestors, name),
+  );
   if (Option.isSome(cycle)) {
     throw new DeclarationError({
       type: name,
       message: `${name} cannot specialise ${cycle.value.name}, which already descends from ${name}`,
     });
   }
-  const offered = Arr.flatMap(supertypes, (supertype) =>
-    Arr.map(R.toEntries(supertype.fields), ([field, schema]) => ({
+  const offered = Array.flatMap(supertypes, (supertype) =>
+    Array.map(Record.toEntries(supertype.fields), ([field, schema]) => ({
       field,
       schema,
       from: supertype.name,
     })),
   );
-  const conflict = Arr.findFirst(offered, (first) =>
-    R.has(declared, first.field)
+  const conflict = Array.findFirst(offered, (first) =>
+    Record.has(declared, first.field)
       ? Option.none()
       : Option.map(
-          Arr.findFirst(
+          Array.findFirst(
             offered,
             (other) => other.field === first.field && other.schema !== first.schema,
           ),
@@ -364,15 +366,15 @@ export function make(
       message: `${name} inherits ${first.field} from ${first.from} and ${other.from} with different schemas; declare it on ${name} to resolve`,
     });
   }
-  const inherited = R.fromEntries(
-    Arr.map(
-      Arr.dedupeWith(offered, (a, b) => a.field === b.field),
+  const inherited = Record.fromEntries(
+    Array.map(
+      Array.dedupeWith(offered, (a, b) => a.field === b.field),
       ({ field, schema }) => [field, schema] as const,
     ),
   );
-  const replaced = Arr.findFirst(included, (trait) =>
-    Arr.findFirst(R.toEntries(trait.fields), ([field, schema]) =>
-      Option.exists(R.get(inherited, field), (from) => from !== schema),
+  const replaced = Array.findFirst(included, (trait) =>
+    Array.findFirst(Record.toEntries(trait.fields), ([field, schema]) =>
+      Option.exists(Record.get(inherited, field), (from) => from !== schema),
     ).pipe(Option.map(([field]) => [trait.name, field] as const)),
   );
   if (Option.isSome(replaced)) {
@@ -382,9 +384,9 @@ export function make(
       message: `${name}'s trait ${trait} declares ${String(field)}, which ${name} inherits with a different schema`,
     });
   }
-  const dropped = Arr.findFirst(R.toEntries(declared), ([field, schema]) =>
-    Option.flatMap(R.get(inherited, field), (from) =>
-      Arr.findFirst(FieldRole.rolesOf(from), (role) => !FieldRole.has(schema, role)),
+  const dropped = Array.findFirst(Record.toEntries(declared), ([field, schema]) =>
+    Option.flatMap(Record.get(inherited, field), (from) =>
+      Array.findFirst(FieldRole.rolesOf(from), (role) => !FieldRole.has(schema, role)),
     ).pipe(Option.map((role) => [field, role] as const)),
   );
   if (Option.isSome(dropped)) {
@@ -401,8 +403,14 @@ export function make(
     supertypes,
     declared,
     fields,
-    traits: Arr.dedupe([...included, ...Arr.flatMap(supertypes, (supertype) => supertype.traits)]),
-    ancestors: Arr.dedupe([name, ...Arr.flatMap(supertypes, (supertype) => supertype.ancestors)]),
+    traits: Array.dedupe([
+      ...included,
+      ...Array.flatMap(supertypes, (supertype) => supertype.traits),
+    ]),
+    ancestors: Array.dedupe([
+      name,
+      ...Array.flatMap(supertypes, (supertype) => supertype.ancestors),
+    ]),
     correspondences,
     schema,
     instance: Schema.Struct({
@@ -410,7 +418,7 @@ export function make(
       fields: schema,
       statements: OpenStatement.Statements,
       localisation: Schema.optionalKey(
-        Locale.schemaFor(R.filter(fields, (field) => FieldRole.has(field, "translatable"))),
+        Locale.schemaFor(Record.filter(fields, (field) => FieldRole.has(field, "translatable"))),
       ),
     }),
   };
@@ -423,7 +431,7 @@ export function make(
  * @category predicates
  * @since 0.1.0
  */
-export const isSubtypeOf = (sub: Any, sup: Any): boolean => Arr.contains(sub.ancestors, sup.name);
+export const isSubtypeOf = (sub: Any, sup: Any): boolean => Array.contains(sub.ancestors, sup.name);
 
 /**
  * An instance of `type` with `fields` and, optionally, open statements. The
@@ -483,7 +491,7 @@ export function refine(
 ): Effect.Effect<Instance<Any>, InvalidRefinement> {
   const rejection = (message: string) =>
     new InvalidRefinement({ from: instance.type, to: to.name, message });
-  if (to.name === instance.type || !Arr.contains(to.ancestors, instance.type)) {
+  if (to.name === instance.type || !Array.contains(to.ancestors, instance.type)) {
     return Effect.fail(
       rejection(`${to.name} is not a subtype of ${instance.type}; refinement only moves downward`),
     );

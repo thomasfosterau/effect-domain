@@ -24,6 +24,7 @@ const open = Effect.fn("open")(function* () {
   if (Decision.isUnchanged(decision)) {
     return yield* Effect.die("a create is never unchanged");
   }
+
   return decision.state;
 });
 
