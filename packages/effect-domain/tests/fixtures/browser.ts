@@ -19,6 +19,7 @@ const placeOrder = Effect.fn("placeOrder")(function* (order: string, sku: string
     ),
   );
   const recorded = yield* Testing.recorded;
+
   return recorded.map(({ aggregate, id }) => `${aggregate}/${id}`);
 });
 

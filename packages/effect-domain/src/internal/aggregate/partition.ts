@@ -1,8 +1,8 @@
 /** Dividing an ontology into aggregates by their root types, and declaring an aggregate on a root (`AGG-004`, `TRAIT-*`). */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Decision from "../../Decision.ts";
@@ -50,23 +50,23 @@ interface Problem {
 const problemsOf = (
   ontology: Ontology.Ontology<Type.Any>,
   roots: ReadonlyArray<Type.Any>,
-  assigned: R.ReadonlyRecord<string, Type.Any>,
+  assigned: Record.ReadonlyRecord<string, Type.Any>,
 ): ReadonlyArray<Problem> => [
-  ...Arr.flatMap(roots, (root) =>
-    Arr.contains(ontology.types, root)
+  ...Array.flatMap(roots, (root) =>
+    Array.contains(ontology.types, root)
       ? []
       : [{ type: root.name, message: `the root ${root.name} is not in the ontology` }],
   ),
-  ...Arr.flatMap(roots, (root) =>
-    Arr.map(
-      Arr.filter(roots, (other) => other !== root && Type.isSubtypeOf(root, other)),
+  ...Array.flatMap(roots, (root) =>
+    Array.map(
+      Array.filter(roots, (other) => other !== root && Type.isSubtypeOf(root, other)),
       (other) => ({
         type: root.name,
         message: `the root ${root.name} is in ${other.name}'s extent; declare one aggregate on ${other.name}`,
       }),
     ),
   ),
-  ...Arr.flatMap(R.toEntries(assigned), ([name, root]) =>
+  ...Array.flatMap(Record.toEntries(assigned), ([name, root]) =>
     Option.match(ontology.get(name), {
       onNone: () => [
         { type: name, message: `${name} is assigned to ${root.name} but is not in the ontology` },
@@ -92,30 +92,30 @@ const problemsOf = (
 const placement = (
   type: Type.Any,
   roots: ReadonlyArray<Type.Any>,
-  assigned: R.ReadonlyRecord<string, Type.Any>,
+  assigned: Record.ReadonlyRecord<string, Type.Any>,
 ): Result.Result<Option.Option<Type.Any>, Problem> => {
-  const candidates = Arr.filter(roots, (root) => Type.isSubtypeOf(type, root));
+  const candidates = Array.filter(roots, (root) => Type.isSubtypeOf(type, root));
   if (candidates.length <= 1) {
-    return Result.succeed(Arr.head(candidates));
+    return Result.succeed(Array.head(candidates));
   }
-  const inherited = Arr.dedupe(
-    Arr.getSomes(
-      Arr.map(
-        Arr.filter(type.ancestors, (name) => name !== type.name),
-        (name) => R.get(assigned, name),
+  const inherited = Array.dedupe(
+    Array.getSomes(
+      Array.map(
+        Array.filter(type.ancestors, (name) => name !== type.name),
+        (name) => Record.get(assigned, name),
       ),
     ),
   );
   return Option.match(
-    Option.orElse(R.get(assigned, type.name), () =>
-      inherited.length === 1 ? Arr.head(inherited) : Option.none(),
+    Option.orElse(Record.get(assigned, type.name), () =>
+      inherited.length === 1 ? Array.head(inherited) : Option.none(),
     ),
     {
       onSome: (root) => Result.succeed(Option.some(root)),
       onNone: () =>
         Result.fail({
           type: type.name,
-          message: `${type.name} reaches the roots ${Arr.map(candidates, (root) => root.name).join(" and ")}; assign it to one`,
+          message: `${type.name} reaches the roots ${Array.map(candidates, (root) => root.name).join(" and ")}; assign it to one`,
         }),
     },
   );
@@ -133,21 +133,21 @@ export function partition(
   ontology: Ontology.Ontology<Type.Any>,
   options: {
     readonly roots: ReadonlyArray<Type.Any>;
-    readonly assign?: Partial<R.ReadonlyRecord<string, Type.Any>>;
+    readonly assign?: Partial<Record.ReadonlyRecord<string, Type.Any>>;
   },
 ): Erased {
   const { roots } = options;
-  const assigned = R.getSomes(R.map(options.assign ?? {}, Option.fromUndefinedOr));
-  const placed = Arr.map(ontology.types, (type) =>
+  const assigned = Record.getSomes(Record.map(options.assign ?? {}, Option.fromUndefinedOr));
+  const placed = Array.map(ontology.types, (type) =>
     Result.map(placement(type, roots, assigned), (root) => [type, root] as const),
   );
-  const [resolved, unplaced] = Arr.partition(placed, (result) => result);
-  const problem = Arr.head([...problemsOf(ontology, roots, assigned), ...unplaced]);
+  const [resolved, unplaced] = Array.partition(placed, (result) => result);
+  const problem = Array.head([...problemsOf(ontology, roots, assigned), ...unplaced]);
   if (Option.isSome(problem)) {
     throw new DeclarationError(problem.value);
   }
   const members = (root: Type.Any) =>
-    Arr.filterMap(resolved, ([type, owner]) =>
+    Array.filterMap(resolved, ([type, owner]) =>
       Option.contains(owner, root) ? Result.succeed(type) : Result.failVoid,
     );
   return {
@@ -156,10 +156,10 @@ export function partition(
     members,
     rootOf: (type) =>
       Option.flatMap(
-        Arr.findFirst(resolved, ([candidate]) => candidate === type),
+        Array.findFirst(resolved, ([candidate]) => candidate === type),
         ([, owner]) => owner,
       ),
-    instance: (root) => Schema.Union(Arr.map(members(root), (type) => type.instance)),
+    instance: (root) => Schema.Union(Array.map(members(root), (type) => type.instance)),
   };
 }
 
@@ -172,7 +172,10 @@ export type InExtent<Members extends Type.Any, T extends Type.Any> = Type.Instan
 const inExtentOf =
   <Members extends Type.Any, T extends Type.Any>(members: ReadonlyArray<Members>, type: T) =>
   (instance: Type.Instance<Members>): instance is Type.Instance<Members> & InExtent<Members, T> =>
-    Arr.some(members, (member) => member.name === instance.type && Type.isSubtypeOf(member, type));
+    Array.some(
+      members,
+      (member) => member.name === instance.type && Type.isSubtypeOf(member, type),
+    );
 
 const buildRooted = <
   Root extends Type.Any,
@@ -198,7 +201,10 @@ const buildRooted = <
   >,
   commands: ReadonlyArray<Schema.Top>,
   handlers: ReadonlyArray<Handler<Id, Type.Instance<Members>, Event, Rejection>>,
-  constraints: R.ReadonlyRecord<string, ConstraintRejection<Id, Type.Instance<Members>, Rejection>>,
+  constraints: Record.ReadonlyRecord<
+    string,
+    ConstraintRejection<Id, Type.Instance<Members>, Rejection>
+  >,
 ): Rooted<Root, Members, Id, Event, Command, Rejection> => ({
   ...definition,
   commands,
@@ -236,7 +242,7 @@ const buildRooted = <
       constraints,
     ),
   on: (type) => {
-    if (!Arr.contains(definition.members, type)) {
+    if (!Array.contains(definition.members, type)) {
       throw new DeclarationError({
         type: type.name,
         message: `${type.name} is not in ${definition.name}'s aggregate, so it cannot declare its commands`,
@@ -314,7 +320,7 @@ export function forRoot(
   },
 ): Rooted<Type.Any, Type.Any, unknown, Tagged, Tagged, unknown> {
   const { partition: divided, id } = options;
-  if (!Arr.contains(divided.roots, root)) {
+  if (!Array.contains(divided.roots, root)) {
     throw new DeclarationError({
       type: root.name,
       message: `${root.name} is not one of the partition's roots`,
@@ -322,10 +328,10 @@ export function forRoot(
   }
   const members = divided.members(root);
   const included = traitHandlers(members);
-  const traits = Arr.dedupe(Arr.flatMap(members, (member) => member.traits));
+  const traits = Array.dedupe(Array.flatMap(members, (member) => member.traits));
   const typeOf = (instance: Type.Instance<Type.Any>): Type.Any =>
     Option.getOrElse(
-      Arr.findFirst(divided.ontology.types, (type) => type.name === instance.type),
+      Array.findFirst(divided.ontology.types, (type) => type.name === instance.type),
       () => root,
     );
   const state = divided.instance(root);
@@ -335,7 +341,7 @@ export function forRoot(
       id,
       state,
       stored: options.stored ?? state,
-      events: Arr.dedupe([...options.events, ...Arr.flatMap(traits, (trait) => trait.events)]),
+      events: Array.dedupe([...options.events, ...Array.flatMap(traits, (trait) => trait.events)]),
       Repository: repositoryKey(root.name),
       History: historyKey(root.name),
       instanceType: Option.some(typeOf),
@@ -347,8 +353,8 @@ export function forRoot(
       root,
       members,
     },
-    Arr.dedupe(Arr.map(included, ({ command }) => command)),
-    Arr.map(included, ({ handler }) => handler),
+    Array.dedupe(Array.map(included, ({ command }) => command)),
+    Array.map(included, ({ handler }) => handler),
     {},
   );
 }
@@ -373,21 +379,21 @@ const traitHandlers = (
   readonly command: MessageSchema<Tagged>;
   readonly handler: Handler<unknown, Type.Instance<Type.Any>, Tagged, Tagged>;
 }> =>
-  Arr.flatMap(members, (member) =>
-    Arr.flatMap(
-      Arr.filter(
+  Array.flatMap(members, (member) =>
+    Array.flatMap(
+      Array.filter(
         member.traits,
         (trait: Trait.Any) =>
-          !Arr.some(
+          !Array.some(
             members,
             (other) =>
               other !== member &&
               Type.isSubtypeOf(member, other) &&
-              Arr.contains(other.traits, trait),
+              Array.contains(other.traits, trait),
           ),
       ),
       (trait: Trait.Any) =>
-        Arr.map(trait.handlers, (traitHandler: Trait.Handler) => ({
+        Array.map(trait.handlers, (traitHandler: Trait.Handler) => ({
           command: traitHandler.command,
           handler: {
             ...updating(
@@ -425,8 +431,8 @@ const keepTraitFields = (
 ): Type.Instance<Type.Any> => ({
   ...instance,
   fields: {
-    ...R.filter(instance.fields, (_, field) => !R.has(trait.fields, field)),
-    ...R.filter(next.fields, (_, field) => R.has(trait.fields, field)),
+    ...Record.filter(instance.fields, (_, field) => !Record.has(trait.fields, field)),
+    ...Record.filter(next.fields, (_, field) => Record.has(trait.fields, field)),
   },
   statements: next.statements,
 });

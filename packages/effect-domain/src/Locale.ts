@@ -6,10 +6,10 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { LanguageRange, LanguageTag } from "@thomasfosterau/effect-ext/Langtag";
 import { UnknownLocale } from "./Errors.ts";
@@ -81,7 +81,7 @@ export type Lineage = typeof Lineage.Type;
  * @since 0.1.0
  */
 export interface Facet {
-  readonly fields: R.ReadonlyRecord<string, unknown>;
+  readonly fields: Record.ReadonlyRecord<string, unknown>;
   readonly revision: number;
   readonly lineage: Option.Option<Lineage>;
 }
@@ -96,7 +96,7 @@ export interface Facet {
 export interface Localisation {
   readonly base: Tag;
   readonly revision: number;
-  readonly facets: R.ReadonlyRecord<Tag, Facet>;
+  readonly facets: Record.ReadonlyRecord<Tag, Facet>;
 }
 
 /**
@@ -114,7 +114,9 @@ export const schemaFor = (fields: Schema.Struct.Fields): Schema.Codec<Localisati
     facets: Schema.Record(
       Tag,
       Schema.Struct({
-        fields: Schema.Struct(R.map(fields, (schema) => Schema.optionalKey(Schema.toType(schema)))),
+        fields: Schema.Struct(
+          Record.map(fields, (schema) => Schema.optionalKey(Schema.toType(schema))),
+        ),
         revision: Schema.Int,
         lineage: Schema.Option(Lineage),
       }),
@@ -161,13 +163,13 @@ export const translatable = (type: Type.Any): ReadonlyArray<string> =>
 export const locales = (instance: Type.Instance<Type.Any>): ReadonlyArray<Tag> =>
   Option.match(Option.fromNullishOr(instance.localisation), {
     onNone: () => [],
-    onSome: ({ base, facets }) => [base, ...R.keys(facets)],
+    onSome: ({ base, facets }) => [base, ...Record.keys(facets)],
   });
 
 const revisionOf = (localisation: Localisation, tag: Tag): Option.Option<number> =>
   tag === localisation.base
     ? Option.some(localisation.revision)
-    : Option.map(R.get(localisation.facets, tag), (facet) => facet.revision);
+    : Option.map(Record.get(localisation.facets, tag), (facet) => facet.revision);
 
 /**
  * How {@link patch} records a translation: the locale it was translated
@@ -234,10 +236,10 @@ export function patch(
   type: Type.Any,
   instance: Type.Instance<Type.Any>,
   tag: Tag,
-  values: R.ReadonlyRecord<string, unknown>,
+  values: Record.ReadonlyRecord<string, unknown>,
   translated?: Translated,
 ): Effect.Effect<Type.Instance<Type.Any>, UnknownLocale> {
-  const own = R.filter(values, (_, field) => Arr.contains(translatable(type), field));
+  const own = Record.filter(values, (_, field) => Array.contains(translatable(type), field));
   const current = Option.getOrElse(
     Option.fromNullishOr(instance.localisation),
     (): Localisation => ({ base: tag, revision: -1, facets: {} }),
@@ -250,7 +252,7 @@ export function patch(
     });
   }
   const recorded: Effect.Effect<Option.Option<Lineage>, UnknownLocale> = translated === undefined
-    ? Effect.succeed(Option.flatMap(R.get(current.facets, tag), (facet) => facet.lineage))
+    ? Effect.succeed(Option.flatMap(Record.get(current.facets, tag), (facet) => facet.lineage))
     : Option.match(revisionOf(current, translated.from), {
         onNone: () =>
           Effect.fail(
@@ -268,12 +270,12 @@ export function patch(
           }),
       });
   return Effect.map(recorded, (lineage) => {
-    const facet = R.get(current.facets, tag);
+    const facet = Record.get(current.facets, tag);
     return {
       ...instance,
       localisation: {
         ...current,
-        facets: R.set(current.facets, tag, {
+        facets: Record.set(current.facets, tag, {
           fields: {
             ...Option.match(facet, { onNone: () => ({}), onSome: ({ fields }) => fields }),
             ...own,
@@ -314,8 +316,8 @@ export const stale = (instance: Type.Instance<Type.Any>): ReadonlyArray<Stale> =
   Option.match(Option.fromNullishOr(instance.localisation), {
     onNone: () => [],
     onSome: (localisation) =>
-      Arr.getSomes(
-        Arr.map(R.toEntries(localisation.facets), ([locale, facet]) =>
+      Array.getSomes(
+        Array.map(Record.toEntries(localisation.facets), ([locale, facet]) =>
           Option.flatMap(facet.lineage, ({ source, sourceRevision }) =>
             Option.flatMap(revisionOf(localisation, source), (currentRevision) =>
               currentRevision > sourceRevision
@@ -334,7 +336,7 @@ export const stale = (instance: Type.Instance<Type.Any>): ReadonlyArray<Stale> =
  * @since 0.1.0
  */
 export const isStale = (instance: Type.Instance<Type.Any>, tag: Tag): boolean =>
-  Arr.some(stale(instance), (each) => each.locale === tag);
+  Array.some(stale(instance), (each) => each.locale === tag);
 
 /**
  * An instance's declared fields as one locale serves them, and that locale.
@@ -370,7 +372,7 @@ export const resolve = <I extends Type.Instance<Type.Any>>(
       );
       return {
         locale: Option.some(served),
-        fields: Option.match(R.get(localisation.facets, served), {
+        fields: Option.match(Record.get(localisation.facets, served), {
           onNone: () => instance.fields,
           onSome: (facet) => ({ ...instance.fields, ...facet.fields }),
         }),

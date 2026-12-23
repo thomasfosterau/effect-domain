@@ -170,6 +170,7 @@ export const make = <A, I, Request, RequestEncoded>(
         ? persistence.make({ storeId })
         : persistence.make({ storeId, timeToLive: () => timeToLive }),
     );
+
     const Stored = Schema.Struct({ fingerprint: Schema.String, result: options.success });
     const encodeRequest = Schema.encodeEffect(
       Schema.fromJsonString(Schema.toCodecJson(options.request)),
@@ -212,6 +213,7 @@ export const make = <A, I, Request, RequestEncoded>(
               Effect.catchTag("SchemaError", Effect.die),
               Effect.mapError(fromPersistenceError),
             );
+
           return result;
         }),
     };

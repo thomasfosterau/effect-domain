@@ -5,7 +5,7 @@ import { Aggregate, Audit, Decision, Errors, Tenancy } from "@thomasfosterau/eff
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { assert, describe, expect } from "vite-plus/test";
 import { AlchemyAggregate, AlchemyMessage } from "../src/index.ts";
@@ -149,7 +149,7 @@ describe("AlchemyAggregate.make", () => {
       state: Schema.Struct({}),
       events: [],
     }).creates(
-      Schema.declare((u): u is { readonly _tag: "Make" } => P.isTagged(u, "Make")),
+      Schema.declare((u): u is { readonly _tag: "Make" } => Predicate.isTagged(u, "Make")),
       () => Effect.succeed(Decision.accept({}, [])),
     );
     expect(() => AlchemyAggregate.make(Bare, { rejects: [] })).toThrow(Errors.DeclarationError);

@@ -5,7 +5,7 @@
  *
  * @since 0.2.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -119,7 +119,7 @@ export const trait = Trait.make("Matches", {
   .handles(AddMatch, (instance, command) => {
     const match = Match.make(command);
     const held = instance.fields.matches;
-    const unchanged = Arr.some(
+    const unchanged = Array.some(
       held,
       (existing) =>
         existing.iri === match.iri &&
@@ -133,8 +133,8 @@ export const trait = Trait.make("Matches", {
             {
               ...instance,
               fields: {
-                matches: Arr.append(
-                  Arr.filter(held, (other) => other.iri !== match.iri),
+                matches: Array.append(
+                  Array.filter(held, (other) => other.iri !== match.iri),
                   match,
                 ),
               },
@@ -146,9 +146,9 @@ export const trait = Trait.make("Matches", {
   .handles(RemoveMatch, (instance, { iri }) => {
     const held = instance.fields.matches;
     return Effect.succeed(
-      Arr.some(held, (match) => match.iri === iri)
+      Array.some(held, (match) => match.iri === iri)
         ? Decision.accept(
-            { ...instance, fields: { matches: Arr.filter(held, (match) => match.iri !== iri) } },
+            { ...instance, fields: { matches: Array.filter(held, (match) => match.iri !== iri) } },
             [new MatchRemoved({ iri })],
           )
         : Decision.unchanged,
@@ -176,7 +176,7 @@ export const trait = Trait.make("Matches", {
  * @since 0.2.0
  */
 export const exact = (matches: ReadonlyArray<Match>): ReadonlyArray<string> =>
-  Arr.map(
-    Arr.filter(matches, (match) => match.strength === "exact"),
+  Array.map(
+    Array.filter(matches, (match) => match.strength === "exact"),
     (match) => match.iri,
   );

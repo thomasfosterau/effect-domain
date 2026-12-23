@@ -6,7 +6,7 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -129,7 +129,7 @@ export const stage = <W>(
     Effect.service(journal.current),
     Option.match({
       onNone: () => Effect.die("a staged write needs a staged transaction of the same backend"),
-      onSome: (buffer) => Ref.update(buffer, Arr.append(write)),
+      onSome: (buffer) => Ref.update(buffer, Array.append(write)),
     }),
   );
 
@@ -216,7 +216,7 @@ export const staged = <W>(options: StagedOptions<W>): Transaction["Service"] => 
       ),
     );
   const nested = <A, E, R>(parent: Ref.Ref<ReadonlyArray<W>>, work: Effect.Effect<A, E, R>) =>
-    buffered(work, (writes) => Ref.update(parent, Arr.appendAll(writes)));
+    buffered(work, (writes) => Ref.update(parent, Array.appendAll(writes)));
   const attempt = <A, E, R>(work: Effect.Effect<A, E, R>) =>
     buffered(work, (writes) =>
       Effect.uninterruptible(

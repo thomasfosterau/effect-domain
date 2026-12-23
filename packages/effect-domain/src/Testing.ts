@@ -8,15 +8,15 @@
  */
 import * as Query from "@thomasfosterau/effect-ext/Query";
 import * as Context from "effect/Context";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Eq from "effect/Equal";
+import * as Equal from "effect/Equal";
 import * as HashMap from "effect/HashMap";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -152,13 +152,13 @@ const makeLayer = (staged: Option.Option<{ readonly attempts?: number }>) =>
           registerScan: (scan) => Ref.update(scans, (all) => [...all, scan]),
           instances: Effect.map(
             Effect.flatMap(Ref.get(scans), (all) => Effect.all(all, { concurrency: 1 })),
-            Arr.flatten,
+            Array.flatten,
           ),
           lookup: (key) =>
             Effect.flatMap(Ref.get(lookups), (all) =>
               Effect.map(
                 Effect.forEach(all, (lookup) => lookup(key), { concurrency: 1 }),
-                Arr.getSomes,
+                Array.getSomes,
               ),
             ),
           write,
@@ -243,7 +243,7 @@ export interface RepositoryOptions<Id, State> {
    * covers. A save whose values for those fields equal another instance's
    * fails `ConstraintViolated`, as a database's unique index would.
    */
-  readonly unique?: R.ReadonlyRecord<string, ReadonlyArray<keyof State>>;
+  readonly unique?: Record.ReadonlyRecord<string, ReadonlyArray<keyof State>>;
   /**
    * The ontology the stored instances belong to. A save then checks every
    * relationship of the instance, as a database's foreign keys would: each
@@ -326,7 +326,7 @@ export const repository = <
       );
       const rows = yield* Ref.make(
         HashMap.fromIterable(
-          Arr.map([...seeded, ...(options.givenStored ?? [])], ([id, encoded]) => [
+          Array.map([...seeded, ...(options.givenStored ?? [])], ([id, encoded]) => [
             encode(id),
             {
               encoded,
@@ -340,7 +340,7 @@ export const repository = <
       yield* memory.register(snapshotOf(rows));
       yield* memory.registerScan(
         Effect.map(Ref.get(rows), (all) =>
-          Arr.filterMap(Arr.fromIterable(all), ([id, row]) =>
+          Array.filterMap(Array.fromIterable(all), ([id, row]) =>
             Option.match(Option.filter(stateOf(row), isInstance), {
               onNone: () => Result.failVoid,
               onSome: (instance) => Result.succeed({ id, instance }),
@@ -376,13 +376,13 @@ export const repository = <
       /** The first simulated unique constraint `state` shares with another instance. */
       const violated = (key: string, state: State) =>
         Effect.map(Ref.get(rows), (all) =>
-          Arr.findFirst(R.toEntries(options.unique ?? {}), ([, fields]) =>
+          Array.findFirst(Record.toEntries(options.unique ?? {}), ([, fields]) =>
             HashMap.some(
               all,
               (other, otherKey) =>
                 otherKey !== key &&
                 Option.exists(stateOf(other), (stored) =>
-                  Arr.every(fields, (field) => Eq.equals(stored[field], state[field])),
+                  Array.every(fields, (field) => Equal.equals(stored[field], state[field])),
                 ),
             ),
           ),
@@ -395,15 +395,15 @@ export const repository = <
           return Effect.succeedNone;
         }
         const inRange = (range: string) => (stored: string) =>
-          Option.exists(ontology.get(stored), (type) => Arr.contains(type.ancestors, range));
+          Option.exists(ontology.get(stored), (type) => Array.contains(type.ancestors, range));
         return Effect.findFirst(
-          Arr.flatMap(ontology.targets(state), ({ relationship, ids }) =>
-            Arr.map(ids, (target) => ({ relationship, target })),
+          Array.flatMap(ontology.targets(state), ({ relationship, ids }) =>
+            Array.map(ids, (target) => ({ relationship, target })),
           ),
           ({ relationship, target }) =>
             Effect.map(
               memory.lookup(target),
-              (held) => !Arr.some(held, inRange(relationship.range.name)),
+              (held) => !Array.some(held, inRange(relationship.range.name)),
             ),
         );
       };
@@ -487,8 +487,9 @@ export const repository = <
       const history = aggregate.History.of({
         entries: Effect.fn("Testing.history.entries")(function* (id, { before, limit }) {
           yield* scoped(id, yield* storedRow(id));
-          return Arr.take(
-            Arr.filterMap(Arr.reverse(yield* versionsOf(id)), ({ version, change }) =>
+
+          return Array.take(
+            Array.filterMap(Array.reverse(yield* versionsOf(id)), ({ version, change }) =>
               before === undefined || version < before
                 ? Result.succeed({ version, change })
                 : Result.failVoid,
@@ -497,7 +498,11 @@ export const repository = <
           );
         }),
         at: Effect.fn("Testing.history.at")(function* (id, version) {
-          const stored = Arr.findFirst(yield* versionsOf(id), (entry) => entry.version === version);
+          const stored = Array.findFirst(
+            yield* versionsOf(id),
+            (entry) => entry.version === version,
+          );
+
           return Option.zipWith(
             stored,
             yield* scoped(id, stored),
@@ -517,6 +522,7 @@ export const repository = <
           // Checked now against committed rows, so a staged save reports them typed too.
           yield* constraints(key, state);
           yield* memory.write(guarded(key, id, write, encoded));
+
           return next(expected);
         }),
       });
@@ -541,10 +547,10 @@ export const recorded: Effect.Effect<
 
 /** Whether a stored state is an ontology instance, as `Ontology.instance` decodes one. */
 const isInstance = <A>(state: A): state is A & Type.Instance<Type.Any> =>
-  P.hasProperty(state, "type") &&
-  P.isString(state.type) &&
-  P.hasProperty(state, "fields") &&
-  P.isObject(state.fields);
+  Predicate.hasProperty(state, "type") &&
+  Predicate.isString(state.type) &&
+  Predicate.hasProperty(state, "fields") &&
+  Predicate.isObject(state.fields);
 
 /**
  * The in-memory implementation of `read`, over every instance the
@@ -581,7 +587,7 @@ export const reads = <
   Name extends string,
   T extends Type.Any,
   P extends Schema.Struct.Fields,
-  C extends R.ReadonlyRecord<string, Read.Computed<unknown>>,
+  C extends Record.ReadonlyRecord<string, Read.Computed<unknown>>,
 >(
   read: Read.Read<Name, T, P, C>,
 ): Layer.Layer<Read.For<Name>, never, MemoryBackend> =>
@@ -677,14 +683,14 @@ const tag = (value: string): Locale.Tag => Locale.Tag.make(value);
 const notice = (
   headline: string,
   base: string,
-  facets: R.ReadonlyRecord<string, string>,
+  facets: Record.ReadonlyRecord<string, string>,
 ): Type.Instance<typeof Notice> => ({
   ...Type.of(Notice, { headline, pinned: false }),
   localisation: {
     base: tag(base),
     revision: 0,
-    facets: R.fromEntries(
-      Arr.map(R.toEntries(facets), ([locale, text]) => [
+    facets: Record.fromEntries(
+      Array.map(Record.toEntries(facets), ([locale, text]) => [
         tag(locale),
         { fields: { headline: text }, revision: 0, lineage: Option.none() },
       ]),
@@ -802,7 +808,7 @@ const readCase = <Rd extends Read.Any>(
     params,
     query: {
       filter: expr,
-      sort: Arr.map(sort, ({ field, direction }) => ({ field, direction })),
+      sort: Array.map(sort, ({ field, direction }) => ({ field, direction })),
       offset,
       limit: Option.fromUndefinedOr(limit),
     },
@@ -1017,12 +1023,12 @@ export const readConformance = {
 type AnyRow = Read.RowOf<Read.Any>;
 
 const idsOf = (rows: ReadonlyArray<AnyRow>): ReadonlyArray<string> =>
-  Arr.map(rows, (row) => (P.isString(row["id"]) ? row["id"] : "?"));
+  Array.map(rows, (row) => (Predicate.isString(row["id"]) ? row["id"] : "?"));
 
 const sameRows = (ordered: boolean, a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
   ordered
-    ? Arr.makeEquivalence(Eq.asEquivalence<string>())(a, b)
-    : a.length === b.length && Arr.every(a, (id) => Arr.contains(b, id));
+    ? Array.makeEquivalence(Equal.asEquivalence<string>())(a, b)
+    : a.length === b.length && Array.every(a, (id) => Array.contains(b, id));
 
 /**
  * Runs every case of {@link readConformance} through `run` (a backend's read
@@ -1082,16 +1088,16 @@ export const verifyReads = <E, Rq>(
               each.query,
               each.options,
             );
-            const differing = Arr.findFirst(ids, (id) => {
+            const differing = Array.findFirst(ids, (id) => {
               const byId = (row: AnyRow) => row["id"] === id;
               return Option.isSome(
                 Option.filter(
                   Option.zipWith(
-                    Arr.findFirst(rows, byId),
-                    Arr.findFirst(expected, byId),
+                    Array.findFirst(rows, byId),
+                    Array.findFirst(expected, byId),
                     (a, b) => [a, b] as const,
                   ),
-                  ([a, b]) => !Eq.equals(a, b),
+                  ([a, b]) => !Equal.equals(a, b),
                 ),
               );
             });
@@ -1103,5 +1109,5 @@ export const verifyReads = <E, Rq>(
         ),
       { concurrency: 1 },
     ),
-    Arr.getSomes,
+    Array.getSomes,
   );

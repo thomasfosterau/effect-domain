@@ -6,10 +6,10 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import type * as Type from "./Type.ts";
 
@@ -158,9 +158,9 @@ const predicates = {
 const key = "effect-domain/correspondences";
 
 const isCorrespondence = (value: unknown): value is Correspondence =>
-  P.hasProperty(value, "strength") &&
-  P.hasProperty(value, "iri") &&
-  P.isString(value.iri) &&
+  Predicate.hasProperty(value, "strength") &&
+  Predicate.hasProperty(value, "iri") &&
+  Predicate.isString(value.iri) &&
   (value.strength === "equivalent" ||
     value.strength === "narrower" ||
     value.strength === "close" ||
@@ -174,7 +174,7 @@ const isCorrespondence = (value: unknown): value is Correspondence =>
  */
 export const ofField = (schema: Schema.Constraint): ReadonlyArray<Correspondence> => {
   const value = Schema.resolveAnnotations(schema)?.[key];
-  return Arr.isArray(value) ? Arr.filter(value, isCorrespondence) : [];
+  return Array.isArray(value) ? Array.filter(value, isCorrespondence) : [];
 };
 
 /**
@@ -206,10 +206,10 @@ export const annotate =
 
 /** `type` and every supertype, each once, nearest first. */
 const lineage = (type: Type.Any): ReadonlyArray<Type.Any> =>
-  Arr.dedupe([type, ...Arr.flatMap(type.supertypes, lineage)]);
+  Array.dedupe([type, ...Array.flatMap(type.supertypes, lineage)]);
 
 const dedupe = (correspondences: ReadonlyArray<Correspondence>): ReadonlyArray<Correspondence> =>
-  Arr.dedupeWith(correspondences, (a, b) => a.strength === b.strength && a.iri === b.iri);
+  Array.dedupeWith(correspondences, (a, b) => a.strength === b.strength && a.iri === b.iri);
 
 /**
  * The published classes an instance of `type` belongs to: every term `type`
@@ -240,9 +240,9 @@ const dedupe = (correspondences: ReadonlyArray<Correspondence>): ReadonlyArray<C
  * @since 0.1.0
  */
 export const classesOf = (type: Type.Any): ReadonlyArray<string> =>
-  Arr.dedupe(
-    Arr.flatMap(lineage(type), (member) =>
-      Arr.map(Arr.filter(member.correspondences, isEmitted), (c) => c.iri),
+  Array.dedupe(
+    Array.flatMap(lineage(type), (member) =>
+      Array.map(Array.filter(member.correspondences, isEmitted), (c) => c.iri),
     ),
   );
 
@@ -254,16 +254,18 @@ export const classesOf = (type: Type.Any): ReadonlyArray<string> =>
  * @category encodings
  * @since 0.1.0
  */
-export const fields = (type: Type.Any): Readonly<Record<string, ReadonlyArray<Correspondence>>> => {
+export const fields = (
+  type: Type.Any,
+): Readonly<globalThis.Record<string, ReadonlyArray<Correspondence>>> => {
   const types = lineage(type);
-  return R.filter(
-    R.map(type.fields, (_, field) =>
+  return Record.filter(
+    Record.map(type.fields, (_, field) =>
       dedupe(
-        Arr.flatMap(types, (member) =>
-          Option.match(R.get(member.declared, field), { onNone: () => [], onSome: ofField }),
+        Array.flatMap(types, (member) =>
+          Option.match(Record.get(member.declared, field), { onNone: () => [], onSome: ofField }),
         ),
       ),
     ),
-    Arr.isReadonlyArrayNonEmpty,
+    Array.isReadonlyArrayNonEmpty,
   );
 };

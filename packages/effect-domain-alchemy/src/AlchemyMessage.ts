@@ -12,8 +12,8 @@ import { DeclarationError } from "@thomasfosterau/effect-domain/Errors";
 import type { Tagged } from "@thomasfosterau/effect-domain/Aggregate";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
 
@@ -53,9 +53,9 @@ export type FieldsOf<M extends Message> = Omit<M["fields"], "_tag">;
  */
 export const tagOf = (schema: Message): string =>
   Option.getOrThrowWith(
-    Option.flatMap(R.get(schema.fields, "_tag"), (field) => {
+    Option.flatMap(Record.get(schema.fields, "_tag"), (field) => {
       const { ast } = field;
-      return SchemaAST.isLiteral(ast) && P.isString(ast.literal)
+      return SchemaAST.isLiteral(ast) && Predicate.isString(ast.literal)
         ? Option.some(ast.literal)
         : Option.none();
     }),
@@ -72,7 +72,8 @@ export const tagOf = (schema: Message): string =>
  * @category getters
  * @since 0.1.0
  */
-export const fieldsOf = (schema: Message): Schema.Struct.Fields => R.remove(schema.fields, "_tag");
+export const fieldsOf = (schema: Message): Schema.Struct.Fields =>
+  Record.remove(schema.fields, "_tag");
 
 const events = new WeakMap<Message, AlchemyEvent.Any>();
 

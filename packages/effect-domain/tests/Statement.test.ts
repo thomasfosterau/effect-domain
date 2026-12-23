@@ -4,7 +4,7 @@ import * as Edtf from "@thomasfosterau/effect-ext/Edtf";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import {
   Aggregate,
@@ -45,7 +45,7 @@ const employment = Type.of(Employment, {
 describe("Statement.trait", () => {
   it("gives the including type and its subtypes the statement fields", () => {
     expect(Employment.traits).toEqual([Statement.trait]);
-    expect(R.keys(Employment.fields)).toEqual(
+    expect(Record.keys(Employment.fields)).toEqual(
       expect.arrayContaining(["rank", "certainty", "validPeriod", "subject", "employer"]),
     );
     expect(Claims.events).toEqual([Statement.RankChanged]);

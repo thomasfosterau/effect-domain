@@ -5,11 +5,11 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type * as DateTime from "effect/DateTime";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as FieldRole from "./FieldRole.ts";
@@ -85,7 +85,7 @@ export const kindOf = (schema: Schema.Constraint): Option.Option<Kind> =>
  * @since 0.1.0
  */
 export const fieldsOf = (type: Type.Any, kind: Kind): ReadonlyArray<string> =>
-  Arr.filterMap(R.toEntries(type.fields), ([field, schema]) =>
+  Array.filterMap(Record.toEntries(type.fields), ([field, schema]) =>
     Option.contains(kindOf(schema), kind) ? Result.succeed(field) : Result.failVoid,
   );
 
@@ -106,7 +106,7 @@ export interface Commit {
 
 /** The first value of a field of `type` stamped with `kind`; `none` when there is no such field. */
 const stampOf = (type: Type.Any, kind: Kind, fields: FieldRole.Values): Option.Option<unknown> =>
-  Option.flatMap(Arr.head(fieldsOf(type, kind)), (field) => R.get(fields, field));
+  Option.flatMap(Array.head(fieldsOf(type, kind)), (field) => Record.get(fields, field));
 
 /**
  * The tenant of an instance of `type`; `none` when `type` is not
@@ -183,7 +183,7 @@ export function apply(
   commit: Commit,
 ): Option.Option<Type.Instance<Type.Any>> {
   const created = Option.isNone(previous);
-  const stamps = Arr.filterMap(R.toEntries(type.fields), ([field, schema]) =>
+  const stamps = Array.filterMap(Record.toEntries(type.fields), ([field, schema]) =>
     Option.match(kindOf(schema), {
       onNone: () => Result.failVoid,
       onSome: (kind) =>
@@ -191,7 +191,7 @@ export function apply(
           Option.map(
             stampValue(
               kind,
-              Option.flatMap(previous, (instance) => R.get(instance.fields, field)),
+              Option.flatMap(previous, (instance) => Record.get(instance.fields, field)),
               created,
               commit,
             ),
@@ -202,6 +202,6 @@ export function apply(
   );
   return Option.map(Option.all(stamps), (entries) => ({
     ...next,
-    fields: { ...next.fields, ...R.fromEntries(entries) },
+    fields: { ...next.fields, ...Record.fromEntries(entries) },
   }));
 }

@@ -8,7 +8,7 @@
  */
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Decision from "./Decision.ts";
 import type * as FieldRole from "./FieldRole.ts";
@@ -74,7 +74,7 @@ export class Restored extends Schema.TaggedClass<Restored, { readonly brand: uni
 const archivedAt = (instance: Type.Instance<Type.Any>): boolean => {
   const values: FieldRole.Values = instance.fields;
   return Option.exists(
-    R.get(values, "archivedAt"),
+    Record.get(values, "archivedAt"),
     (at) => Option.isOption(at) && Option.isSome(at),
   );
 };

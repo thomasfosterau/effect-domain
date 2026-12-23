@@ -36,6 +36,6 @@ describe("OpenStatement", () => {
       property: p569,
       value: { _tag: "Literal", lexical: "Ada", language: "en" },
     });
-    expect(Schema.decodeUnknownSync(OpenStatement.Statements)(encoded)).toEqual([born, tagged]);
+    expect(Schema.decodeSync(OpenStatement.Statements)(encoded)).toEqual([born, tagged]);
   });
 });

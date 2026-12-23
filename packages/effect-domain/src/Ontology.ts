@@ -7,9 +7,9 @@
  *
  * @since 0.1.0
  */
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { DeclarationError } from "./Errors.ts";
 import * as Relationship from "./Relationship.ts";
@@ -105,8 +105,8 @@ export function make<const Types extends ReadonlyArray<Type.Any>>(
   types: Types,
 ): Ontology<Types[number]>;
 export function make(types: ReadonlyArray<Type.Any>): Erased {
-  const twin = Arr.findFirst(types, (type) =>
-    Arr.findFirst(types, (other) => other !== type && other.name === type.name),
+  const twin = Array.findFirst(types, (type) =>
+    Array.findFirst(types, (other) => other !== type && other.name === type.name),
   );
   if (Option.isSome(twin)) {
     throw new DeclarationError({
@@ -114,9 +114,9 @@ export function make(types: ReadonlyArray<Type.Any>): Erased {
       message: `two distinct types are named ${twin.value.name}`,
     });
   }
-  const orphan = Arr.findFirst(types, (type) =>
+  const orphan = Array.findFirst(types, (type) =>
     Option.map(
-      Arr.findFirst(type.supertypes, (supertype) => !Arr.contains(types, supertype)),
+      Array.findFirst(type.supertypes, (supertype) => !Array.contains(types, supertype)),
       (supertype) => [type, supertype] as const,
     ),
   );
@@ -127,16 +127,16 @@ export function make(types: ReadonlyArray<Type.Any>): Erased {
       message: `${type.name}'s supertype ${supertype.name} is not in the ontology`,
     });
   }
-  const listed = Arr.dedupe(types);
+  const listed = Array.dedupe(types);
   checkReified(listed);
-  const get = (name: string) => Arr.findFirst(listed, (type) => type.name === name);
+  const get = (name: string) => Array.findFirst(listed, (type) => type.name === name);
   const extent = (type: Type.Any): ReadonlyArray<Type.Any> =>
-    Arr.filter(listed, (candidate) => Arr.contains(candidate.ancestors, type.name));
-  Arr.forEach(listed, (type) => checkRelationships(type, get));
+    Array.filter(listed, (candidate) => Array.contains(candidate.ancestors, type.name));
+  Array.forEach(listed, (type) => checkRelationships(type, get));
   const relationships = (type: Type.Any) => resolveRelationships(type, get);
-  const allInverses = Arr.flatMap(listed, (type) =>
-    Arr.getSomes(
-      Arr.map(relationships(type), (relationship) =>
+  const allInverses = Array.flatMap(listed, (type) =>
+    Array.getSomes(
+      Array.map(relationships(type), (relationship) =>
         relationship.domain === type
           ? Option.map(relationship.inverse, (name): Relationship.Inverse => ({
               name,
@@ -147,10 +147,15 @@ export function make(types: ReadonlyArray<Type.Any>): Erased {
     ),
   );
   const inverses = (type: Type.Any): ReadonlyArray<Relationship.Inverse> =>
-    Arr.filter(allInverses, (inverse) => Arr.contains(type.ancestors, inverse.of.range.name));
-  Arr.forEach(listed, (type) => {
-    const names = [...R.keys(type.fields), ...Arr.map(inverses(type), (inverse) => inverse.name)];
-    const clash = Arr.findFirst(names, (name, index) => Arr.contains(names.slice(0, index), name));
+    Array.filter(allInverses, (inverse) => Array.contains(type.ancestors, inverse.of.range.name));
+  Array.forEach(listed, (type) => {
+    const names = [
+      ...Record.keys(type.fields),
+      ...Array.map(inverses(type), (inverse) => inverse.name),
+    ];
+    const clash = Array.findFirst(names, (name, index) =>
+      Array.contains(names.slice(0, index), name),
+    );
     if (Option.isSome(clash)) {
       throw new DeclarationError({
         type: type.name,
@@ -162,15 +167,16 @@ export function make(types: ReadonlyArray<Type.Any>): Erased {
     types: listed,
     get,
     extent,
-    instance: (type) => Schema.Union(Arr.map(extent(type), (member) => member.instance)),
-    isIn: (type) => (instance) => Arr.some(extent(type), (member) => member.name === instance.type),
+    instance: (type) => Schema.Union(Array.map(extent(type), (member) => member.instance)),
+    isIn: (type) => (instance) =>
+      Array.some(extent(type), (member) => member.name === instance.type),
     relationships,
     inverses,
     targets: (instance) =>
       Option.match(get(instance.type), {
         onNone: () => [],
         onSome: (type) =>
-          Arr.map(relationships(type), (relationship) => ({
+          Array.map(relationships(type), (relationship) => ({
             relationship,
             ids: encodeTargets(relationship, instance.fields),
           })),
@@ -180,15 +186,15 @@ export function make(types: ReadonlyArray<Type.Any>): Erased {
 
 /** Throws `DeclarationError` when two types reify one property. */
 const checkReified = (types: ReadonlyArray<Type.Any>): void => {
-  const reified = Arr.flatMap(types, (type) =>
-    Arr.map(
-      Arr.filter(type.correspondences, (c) => c.strength === "reifies"),
+  const reified = Array.flatMap(types, (type) =>
+    Array.map(
+      Array.filter(type.correspondences, (c) => c.strength === "reifies"),
       (c) => [type, c.iri] as const,
     ),
   );
-  const twice = Arr.findFirst(reified, ([type, iri], index) =>
+  const twice = Array.findFirst(reified, ([type, iri], index) =>
     Option.map(
-      Arr.findFirst(reified.slice(index + 1), ([, other]) => other === iri),
+      Array.findFirst(reified.slice(index + 1), ([, other]) => other === iri),
       ([other]) => [type, other, iri] as const,
     ),
   );
@@ -203,7 +209,7 @@ const checkReified = (types: ReadonlyArray<Type.Any>): void => {
 
 /** The field schema `type`'s supertypes give `field`, when one does. */
 const inheritedField = (type: Type.Any, field: string): Option.Option<Schema.Constraint> =>
-  Arr.findFirst(type.supertypes, (supertype) => R.get(supertype.fields, field));
+  Array.findFirst(type.supertypes, (supertype) => Record.get(supertype.fields, field));
 
 /** What is wrong with the relationship `type` declares or redeclares as `field`, if anything. */
 const relationshipProblem = (
@@ -231,7 +237,7 @@ const relationshipProblem = (
   }
   const after = own.value;
   const narrows = Option.exists(get(after.range), (range) =>
-    Arr.contains(range.ancestors, before.value.range),
+    Array.contains(range.ancestors, before.value.range),
   );
   const kept =
     after.cardinality === before.value.cardinality &&
@@ -244,7 +250,7 @@ const relationshipProblem = (
 };
 
 const checkRelationships = (type: Type.Any, get: (name: string) => Option.Option<Type.Any>) => {
-  const problem = Arr.findFirst(R.toEntries(type.declared), ([field, schema]) =>
+  const problem = Array.findFirst(Record.toEntries(type.declared), ([field, schema]) =>
     relationshipProblem(type, field, schema, get),
   );
   if (Option.isSome(problem)) {
@@ -256,20 +262,22 @@ const resolveRelationships = (
   type: Type.Any,
   get: (name: string) => Option.Option<Type.Any>,
 ): ReadonlyArray<Relationship.Relationship> =>
-  Arr.getSomes(
-    Arr.map(R.toEntries(type.fields), ([name, schema]) =>
+  Array.getSomes(
+    Array.map(Record.toEntries(type.fields), ([name, schema]) =>
       Option.flatMap(Relationship.declarationOf(schema), (declaration) =>
         Option.map(get(declaration.range), (range): Relationship.Relationship => {
-          const declarers = Arr.filter(Arr.getSomes(Arr.map(type.ancestors, get)), (ancestor) =>
-            Option.isSome(
-              Option.flatMap(R.get(ancestor.declared, name), Relationship.declarationOf),
-            ),
+          const declarers = Array.filter(
+            Array.getSomes(Array.map(type.ancestors, get)),
+            (ancestor) =>
+              Option.isSome(
+                Option.flatMap(Record.get(ancestor.declared, name), Relationship.declarationOf),
+              ),
           );
           const domain = Option.getOrElse(
-            Arr.findFirst(declarers, (declarer) =>
-              Arr.every(
+            Array.findFirst(declarers, (declarer) =>
+              Array.every(
                 declarers,
-                (other) => other === declarer || !Arr.contains(declarer.ancestors, other.name),
+                (other) => other === declarer || !Array.contains(declarer.ancestors, other.name),
               ),
             ),
             () => type,
@@ -292,7 +300,7 @@ const encodeTargets = (
   relationship: Relationship.Relationship,
   fields: Type.FieldsOf<Type.Any>,
 ): ReadonlyArray<string> =>
-  Option.match(R.get(fields, relationship.name), {
+  Option.match(Record.get(fields, relationship.name), {
     onNone: () => [],
     onSome: (value) =>
       relationship.cardinality === "many"

@@ -4,7 +4,7 @@
  *
  * @since 0.1.0
  */
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 
 /**
  * The command is accepted: `state` replaces the instance's state and `events`
@@ -76,4 +76,4 @@ export const unchanged: Unchanged = { _tag: "Unchanged" };
  */
 export const isUnchanged = <State, Event>(
   decision: Decision<State, Event>,
-): decision is Unchanged => P.isTagged(decision, "Unchanged");
+): decision is Unchanged => Predicate.isTagged(decision, "Unchanged");

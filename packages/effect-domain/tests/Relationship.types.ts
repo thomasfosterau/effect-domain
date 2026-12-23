@@ -5,7 +5,6 @@ import { Relationship, Type } from "@thomasfosterau/effect-domain";
 const PersonId = Schema.String.pipe(Schema.brand("PersonId"));
 type PersonId = typeof PersonId.Type;
 
-const Person = Type.make("Person", { fields: { name: Schema.String } });
 const Work = Type.make("Work", {
   supertypes: [],
   fields: {
@@ -23,5 +22,3 @@ expectTypeOf<Type.FieldsOf<typeof Work>>().toEqualTypeOf<{
 
 // @ts-expect-error a to-one relationship holds one id, not an array
 Type.of(Work, { creator: [PersonId.makeUnsafe("ada")], readers: [] });
-
-void Person;
