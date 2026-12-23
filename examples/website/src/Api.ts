@@ -59,7 +59,7 @@ interface CitationResource extends Encoding.ResourceOf<
   "citations",
   { readonly citing: Encoding.One<AnyWork>; readonly cited: Encoding.One<AnyWork> }
 > {}
-export type AnyWork = Encoding.FamilyOf<
+type AnyWork = Encoding.FamilyOf<
   WorkResource,
   readonly [WorkResource, ArticleResource, BlogPostingResource, NoteResource]
 >;
