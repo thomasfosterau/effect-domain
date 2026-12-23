@@ -87,17 +87,16 @@ export interface CommandClass<
   Command extends Aggregate.Tagged,
   Rejection extends Aggregate.Tagged,
 > extends SchemaWithoutNew {
-  readonly Type: Command;
+  readonly Type: Command & { readonly id: string };
   readonly kind: "Command";
   readonly annotations: Annotations;
   readonly tag: Command["_tag"];
-  readonly target: AlchemyCommand.TargetSchema;
   readonly events: ReadonlyArray<AlchemyEvent.Any>;
   readonly rejects: ReadonlyArray<RejectionClass<Rejection>>;
   readonly reply: undefined;
   readonly middleware: readonly [];
   readonly rpc: Rpc.Any;
-  new (...args: globalThis.Array<unknown>): Command;
+  new (...args: globalThis.Array<unknown>): Command & { readonly id: string };
 }
 
 /**
@@ -306,8 +305,11 @@ const messages = (name: string, schemas: ReadonlyArray<Schema.Top>) =>
  * provides them. An accepted command records its events then `Recorded`; an
  * `Unchanged` one records nothing, and a rejection records nothing.
  *
+ * Each Alchemy command carries the instance's id in an `id` field beside the
+ * command's own, which Alchemy reads to route it.
+ *
  * Commands and events must be `Schema.TaggedClass`es or `Schema.TaggedStruct`s,
- * and the id must decode to a string; otherwise it throws `DeclarationError`.
+ * the id must decode to a string, and no command may declare its own `id` field; otherwise it throws `DeclarationError`.
  * `rejects` lists the aggregate's own rejection classes; the kernel's are
  * added to every command.
  *
@@ -346,6 +348,15 @@ export const make = <A extends Any, const Rejects extends ReadonlyArray<AlchemyR
   const source = aggregate as unknown as Erased;
   const { name } = source;
   const commands = messages(name, source.commands);
+  Option.map(
+    Array.findFirst(commands, (schema) => Record.has(schema.fields, "id")),
+    (schema) => {
+      throw new DeclarationError({
+        type: name,
+        message: `${name}'s ${AlchemyMessage.tagOf(schema)} command declares an id field, which its Alchemy command uses for the instance's id`,
+      });
+    },
+  );
   const events = messages(name, source.events);
   const Recorded = AlchemyEvent.make(`${name}Recorded`, { state: source.state });
   const alchemyEvents = [...Array.map(events, AlchemyMessage.event), Recorded];
@@ -389,8 +400,7 @@ export const make = <A extends Any, const Rejects extends ReadonlyArray<AlchemyR
 
   const alchemyCommands = Array.map(commands, (schema) =>
     AlchemyCommand.make(AlchemyMessage.tagOf(schema), {
-      target: source.id,
-      input: AlchemyMessage.fieldsOf(schema),
+      input: { ...AlchemyMessage.fieldsOf(schema), id: source.id },
       events: alchemyEvents,
       rejects,
     }),
@@ -402,6 +412,7 @@ export const make = <A extends Any, const Rejects extends ReadonlyArray<AlchemyR
     state: Schema.Option(source.state),
     initial: Option.none(),
     commands: alchemyCommands,
+    keyOf: (command: { readonly id: string }) => command.id,
     decide: Record.fromEntries(
       Array.map(commands, (schema) => [AlchemyMessage.tagOf(schema), decide(schema)]),
     ),

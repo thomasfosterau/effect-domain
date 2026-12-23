@@ -13,7 +13,8 @@ import { Account, Open, Opened } from "./account.ts";
 export const AlchemyAccount = AlchemyAggregate.make(Account, { rejects: [] });
 
 declare const client: AlchemyAggregateModule.Client<typeof AlchemyAccount.definition>;
-const opened = client.send("a-1", new Open({ owner: "ada" }));
+declare const open: AlchemyAggregate.CommandClass<Open, never>["Type"];
+const opened = client.send(open);
 expectTypeOf<Effect.Error<typeof opened>>().toEqualTypeOf<AlchemyAggregate.KernelRejection>();
 expectTypeOf<Effect.Success<ReturnType<typeof client.get>>>().toEqualTypeOf<
   Option.Option<{ readonly owner: string }>

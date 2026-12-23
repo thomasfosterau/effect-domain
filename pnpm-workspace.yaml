@@ -7,13 +7,13 @@ packages:
 catalogMode: strict
 
 catalog:
-  "@alchemy.run/cloudflare": 2.0.0-beta.87
-  "@alchemy.run/github": 2.0.0-beta.87
+  "@alchemy.run/cloudflare": 2.0.0-beta.88
+  "@alchemy.run/github": 2.0.0-beta.88
   # alchemy.run.ts's security settings.
   "@thomasfosterau/alchemy-github": ^0.1.1
   # Alchemy's Domain library and the `alchemy` runtime it imports; pinned together, as Alchemy releases them.
-  "@alchemy.run/domain": 2.0.0-beta.87
-  alchemy: 2.0.0-beta.87
+  "@alchemy.run/domain": 2.0.0-beta.88
+  alchemy: 2.0.0-beta.88
   "@changesets/changelog-github": ^2.0.1
   "@changesets/cli": ^3.2.0
   "@effect/docgen": ^4.2.1
@@ -42,7 +42,7 @@ catalog:
 catalogs:
   peers:
     # Pre-1.0 betas change their API in any release, so the adapter names the one it is built on.
-    "@alchemy.run/domain": 2.0.0-beta.87
+    "@alchemy.run/domain": 2.0.0-beta.88
     # effect-ext, the kernel's `Query`, peers on effect ^4.2.0.
     effect: ^4.2.0
     "@effect/sql-pg": ^4.0.0
@@ -51,9 +51,6 @@ catalogs:
 # `vite` is vite-plus's core everywhere, else vitest's peer pulls in upstream vite;
 # it has no catalog entry because nothing depends on it directly, so it moves by hand with vite-plus.
 overrides:
-  # One copy, at the release `@alchemy.run/github` beta.87 uses. Move it with
-  # alchemy; beta.88 uses the one alchemy-github asks for, so drop it then.
-  "@thomasfosterau/alchemy-github>@distilled.cloud/github": 1.0.0-rc.20
   effect: "catalog:"
   vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
 nodeLinker: hoisted

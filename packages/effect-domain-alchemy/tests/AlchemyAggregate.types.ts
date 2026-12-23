@@ -11,7 +11,10 @@ const AlchemyAccount = AlchemyAggregate.make(Account, { rejects: [TooLarge] });
 
 // The client sends the aggregate's own commands, and fails with its rejections and the kernel's.
 declare const client: AlchemyAggregateModule.Client<typeof AlchemyAccount.definition>;
-const deposited = client.send("a-1", new Deposit({ amount: 1 }));
+// Each command carries the id of the instance it is for.
+declare const deposit: AlchemyAggregate.CommandClass<Deposit, TooLarge>["Type"];
+expectTypeOf(deposit.id).toEqualTypeOf<string>();
+const deposited = client.send(deposit);
 expectTypeOf<Effect.Error<typeof deposited>>().toEqualTypeOf<
   TooLarge | AlchemyAggregate.KernelRejection
 >();
@@ -30,7 +33,7 @@ expectTypeOf<Effect.Success<ReturnType<typeof client.get>>>().toEqualTypeOf<
 >();
 const notFound = new Errors.AggregateNotFound({ aggregate: "Account", id: "a-1" });
 // @ts-expect-error: a value that is none of the aggregate's commands
-export const notACommand = client.send("a-1", notFound);
+export const notACommand = client.send(notFound);
 
 // Every rejection the handlers can fail with needs a class in `rejects`.
 // @ts-expect-error: TooLarge is missing
