@@ -48,6 +48,13 @@ export interface Handler<Id, State, Event, Rejection> {
   ) => Effect.Effect<never, Rejection>;
 }
 
+/** `commands` with `command`, once however many types declare a handler for it. */
+export const declaring = (
+  commands: ReadonlyArray<Schema.Top>,
+  command: Schema.Top,
+): ReadonlyArray<Schema.Top> =>
+  Arr.contains(commands, command) ? commands : Arr.append(commands, command);
+
 export const unreachable = (command: Tagged, context: DispatchContext<unknown>) =>
   Effect.die(`${context.name} has no handler for ${command._tag}`);
 
@@ -172,7 +179,12 @@ export const build = <
       Event,
       Command | (typeof command)["Type"],
       Rejection | Effect.Error<ReturnType<typeof decide>>
-    >(definition, [...commands, command], [...handlers, creating(command, decide)], constraints),
+    >(
+      definition,
+      declaring(commands, command),
+      [...handlers, creating(command, decide)],
+      constraints,
+    ),
   handles: (command, decide) =>
     build<
       Name,
@@ -183,7 +195,7 @@ export const build = <
       Rejection | Effect.Error<ReturnType<typeof decide>>
     >(
       definition,
-      [...commands, command],
+      declaring(commands, command),
       [...handlers, updating(Option.none(), command, everything, decide, unreachable)],
       constraints,
     ),

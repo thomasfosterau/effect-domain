@@ -126,6 +126,10 @@ describe("forRoot", () => {
     expect(is(Type.of(Seminar, { title: "DDD", startsAt: "09:00", speaker: "Eric" }))).toBe(false);
   });
 
+  it("lists a command once, however many types handle it", () => {
+    expect(Works.commands.filter((command) => command === Describe)).toEqual([Describe]);
+  });
+
   it("rejects a command declared on a type outside the aggregate", () => {
     // Over an ontology typed only as `Type.Any`, the compiler cannot reject it.
     const types: ReadonlyArray<Type.Any> = Catalogue.types;

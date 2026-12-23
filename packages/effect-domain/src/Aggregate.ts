@@ -125,6 +125,7 @@ export interface Aggregate<
    */
   readonly stored: Schema.Codec<State, unknown>;
   readonly events: ReadonlyArray<MessageSchema<Event>>;
+  /** Each command it handles, once even when several of its types override the handler. */
   readonly commands: ReadonlyArray<Schema.Top>;
   /**
    * The context key of this aggregate's repository. Provide it with
