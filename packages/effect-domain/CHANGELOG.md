@@ -1,5 +1,13 @@
 # @thomasfosterau/effect-domain
 
+## 0.2.1
+
+### Patch Changes
+
+- [#132](https://github.com/thomasfosterau/effect-domain/pull/132) [`f5d7e2e`](https://github.com/thomasfosterau/effect-domain/commit/f5d7e2efdb735c313a816e4986d8208ff12ad915) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `Aggregate.commands` lists a command once when a more specific type overrides its handler. It was listed once per handler, so an adapter registering one entry per command failed on the duplicate name.
+
+- [#121](https://github.com/thomasfosterau/effect-domain/pull/121) [`b078c6d`](https://github.com/thomasfosterau/effect-domain/commit/b078c6d178c649ea1819c665d8d91f8b3f9f54b0) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `Relationship.rejectOutOfRange` keeps a rooted aggregate's `root`, `members` and `on` in its type.
+
 ## 0.2.0
 
 ### Minor Changes

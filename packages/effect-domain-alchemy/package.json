@@ -1,6 +1,6 @@
 {
   "name": "@thomasfosterau/effect-domain-alchemy",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Converts @thomasfosterau/effect-domain aggregates, commands, events and rejections into Alchemy Domain (@alchemy.run/domain) ones, so the same decide runs on Alchemy's hosts and in its stories.",
   "keywords": [
     "aggregate",
