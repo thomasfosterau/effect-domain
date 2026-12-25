@@ -1,0 +1,31 @@
+{
+  "name": "@effect-domain/example-website",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A blog-and-notes slice of a website: one domain stored in PostgreSQL, served over JSON:API, synced with legation and published as RDF.",
+  "type": "module",
+  "dependencies": {
+    "@effect/sql-pg": "catalog:",
+    "@thomasfosterau/effect-domain": "workspace:^",
+    "@thomasfosterau/effect-drizzle-ext": "catalog:",
+    "@thomasfosterau/effect-drizzle-ext-domain": "catalog:",
+    "@thomasfosterau/effect-drizzle-ext-pg": "catalog:",
+    "@thomasfosterau/effect-ext": "catalog:",
+    "@thomasfosterau/effect-jsonapi": "catalog:",
+    "@thomasfosterau/effect-jsonapi-domain": "catalog:",
+    "@thomasfosterau/effect-parse": "catalog:",
+    "@thomasfosterau/effect-rdf": "catalog:",
+    "@thomasfosterau/effect-rdf-domain": "catalog:",
+    "@thomasfosterau/effect-xml": "catalog:",
+    "@thomasfosterau/legation": "catalog:",
+    "@thomasfosterau/legation-domain": "catalog:",
+    "drizzle-orm": "catalog:",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "drizzle-kit": "catalog:"
+  }
+}

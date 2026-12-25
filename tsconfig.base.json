@@ -45,12 +45,17 @@
         // `@effect/vitest` runs every Effect suite; the `Sql*` ports are
         // Effect's SQL client, persisted queue, reactivity and digest
         // (packages/effect-domain/AGENTS.md); the suites use the SQLite and
-        // PostgreSQL drivers; Alchemy Domain's commands are RPCs.
+        // PostgreSQL drivers; Alchemy Domain's commands are RPCs; the example
+        // serves an HTTP API and mints its ids.
         "allowedUnstableApis": [
+          "@effect/platform-node",
           "@effect/vitest",
           "@effect/sql-pg",
           "@effect/sql-sqlite-node",
           "effect/crypto/Digest",
+          "effect/crypto/SecureRandom",
+          "effect/http",
+          "effect/http-api",
           "effect/persistence",
           "effect/reactivity",
           "effect/rpc/Rpc",
