@@ -10,7 +10,7 @@ catalog:
   "@alchemy.run/cloudflare": 2.0.0-beta.88
   "@alchemy.run/github": 2.0.0-beta.88
   # alchemy.run.ts's security settings.
-  "@thomasfosterau/alchemy-github": ^0.1.1
+  "@thomasfosterau/alchemy-github": ^0.3.2
   # Alchemy's Domain library and the `alchemy` runtime it imports; pinned together, as Alchemy releases them.
   "@alchemy.run/domain": 2.0.0-beta.88
   alchemy: 2.0.0-beta.88
@@ -30,7 +30,7 @@ catalog:
   "@vitest/coverage-istanbul": 5.1.2
   effect: 4.2.1
   # The kernel's one dependency besides `effect`: `Query` for reads, `Langtag` and `Edtf` (ADR-0010, ADR-0014).
-  "@thomasfosterau/effect-ext": ^0.13.0
+  "@thomasfosterau/effect-ext": ^0.16.0
   fallow: 3.59.1
   # TS6 for JS-API consumers (docgen, editors); `@typescript/native` is TS7.
   typescript: "npm:@typescript/typescript6@6.0.2"
