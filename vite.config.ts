@@ -165,6 +165,12 @@ export default defineConfig({
           "promise/valid-params": "off",
         },
       },
+      // Resources that refer to each other are typed by interfaces, which
+      // TypeScript resolves lazily; each only names an adapter's type.
+      {
+        files: ["examples/website/src/Api.ts"],
+        rules: { "typescript/no-empty-object-type": "off" },
+      },
       // SQL NULL is the driver's wire form for an empty column, so
       // `SqlRepository`'s column type names it; a columns codec maps it to an
       // `Option` (`Schema.OptionFromNullOr`).
@@ -234,6 +240,7 @@ export default defineConfig({
           "@thomasfosterau/effect-domain#check",
           "@thomasfosterau/effect-domain-alchemy#check",
           "@effect-domain/dist-consumer#check",
+          "@effect-domain/example-website#check",
         ],
         cache: false,
       },
@@ -296,7 +303,7 @@ export default defineConfig({
   test: {
     // One entry per package: each package's own vite.config.ts is a vitest
     // project, so the root run and the root coverage map cover them all.
-    projects: ["packages/*/vite.config.ts"],
+    projects: ["packages/*/vite.config.ts", "examples/*/vite.config.ts"],
     coverage: {
       provider: "istanbul",
       reporter: ["text-summary", "json-summary", "json"],
