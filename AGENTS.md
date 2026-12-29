@@ -39,4 +39,4 @@ Follow the shared [testing policy](https://github.com/thomasfosterau/create/blob
 
 ## Fallow
 
-The pre-commit hook runs `vp run fallow:audit` and blocks on findings your change introduces; fix them rather than skipping the hook.
+The `fallow` agent skill is linked into `.claude/skills/` and `.agents/skills/` from the installed `fallow` package after `vp install`. The pre-commit hook runs `vp run fallow:audit` and blocks on findings your change introduces; fix them rather than skipping the hook.
