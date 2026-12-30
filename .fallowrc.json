@@ -12,6 +12,7 @@
     "**/vite.config.ts",
     "**/vitest.integration.config.ts"
   ],
+  "ignorePatterns": ["examples/**"],
   "ignoreFindings": ["tests/dist-consumer/**"],
   "ignoreDependencies": ["@effect/docgen", "@effect/language-service"],
   "rulePacks": ["fallow-rules.json"],
