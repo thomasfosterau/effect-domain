@@ -22,7 +22,14 @@ export default defineConfig({
     ],
   },
   lint: {
-    ignorePatterns: ["**/dist/**", "packages/*/docs/**", "**/coverage/**", "**/node_modules/**"],
+    // examples/website is outside the workspace until its adapters are on npm.
+    ignorePatterns: [
+      "**/dist/**",
+      "packages/*/docs/**",
+      "**/coverage/**",
+      "**/node_modules/**",
+      "examples/**",
+    ],
     extends: [recommended, effect.configs.recommended],
     // oxlint's default plugins plus `import`, `promise`, `vitest` and `jsdoc`.
     plugins: ["eslint", "typescript", "unicorn", "oxc", "import", "promise", "vitest", "jsdoc"],
@@ -240,7 +247,6 @@ export default defineConfig({
           "@thomasfosterau/effect-domain#check",
           "@thomasfosterau/effect-domain-alchemy#check",
           "@effect-domain/dist-consumer#check",
-          "@effect-domain/example-website#check",
         ],
         cache: false,
       },
@@ -303,7 +309,7 @@ export default defineConfig({
   test: {
     // One entry per package: each package's own vite.config.ts is a vitest
     // project, so the root run and the root coverage map cover them all.
-    projects: ["packages/*/vite.config.ts", "examples/*/vite.config.ts"],
+    projects: ["packages/*/vite.config.ts"],
     coverage: {
       provider: "istanbul",
       reporter: ["text-summary", "json-summary", "json"],
