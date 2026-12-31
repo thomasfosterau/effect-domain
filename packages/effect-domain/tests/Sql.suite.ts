@@ -269,10 +269,10 @@ export const suite = (driver: Driver) => {
           ),
         );
         const error = Exit.findErrorOption(exit);
-        expect(Option.map(error, (e) => e._tag)).toEqual(Option.some("ConstraintViolated"));
+        expect(Option.map(error, (entry) => entry._tag)).toEqual(Option.some("ConstraintViolated"));
         expect(
-          Option.map(error, (e) =>
-            Schema.is(ConstraintViolated)(e) ? [e.constraint, e.table] : [],
+          Option.map(error, (entry) =>
+            Schema.is(ConstraintViolated)(entry) ? [entry.constraint, entry.table] : [],
           ),
         ).toEqual(Option.some([driver.uniqueTitle, Option.some("counters")]));
       }),

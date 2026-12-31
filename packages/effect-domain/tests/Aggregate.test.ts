@@ -72,7 +72,9 @@ describe("execute", () => {
       expect(executed.version).toBe(1n);
       expect(executed.events).toEqual([new MemberAdded({ listId: l1, userId: "u-2" })]);
       const stored = yield* load(l1);
-      expect(Option.map(stored, (s) => s.state.members)).toEqual(Option.some(["u-1", "u-2"]));
+      expect(Option.map(stored, (loaded) => loaded.state.members)).toEqual(
+        Option.some(["u-1", "u-2"]),
+      );
     }).pipe(Effect.provide(seeded)),
   );
 
@@ -82,7 +84,7 @@ describe("execute", () => {
         Aggregate.execute(SharedList, l1, new AddMember({ userId: "u-1" })),
       ).pipe(Effect.flip);
       expect(error).toEqual(new AlreadyMember({ userId: "u-1" }));
-      expect(Option.map(yield* load(l1), (s) => s.version)).toEqual(Option.some(0n));
+      expect(Option.map(yield* load(l1), (loaded) => loaded.version)).toEqual(Option.some(0n));
       expect(yield* Testing.recorded).toEqual([]);
     }).pipe(Effect.provide(seeded)),
   );
@@ -216,7 +218,9 @@ describe("Transaction.atomically", () => {
       ).pipe(Effect.flip);
       expect(error._tag).toBe("AlreadyMember");
       expect(yield* load(l2)).toEqual(Option.none());
-      expect(Option.map(yield* load(l1), (s) => s.state.members)).toEqual(Option.some(["u-1"]));
+      expect(Option.map(yield* load(l1), (loaded) => loaded.state.members)).toEqual(
+        Option.some(["u-1"]),
+      );
       expect(yield* Testing.recorded).toEqual([]);
     }).pipe(Effect.provide(seeded)),
   );
@@ -235,7 +239,7 @@ describe("Transaction.atomically", () => {
         }),
       );
       expect(yield* load(l2)).toEqual(Option.none());
-      expect(Option.map(yield* load(l1), (s) => s.version)).toEqual(Option.some(1n));
+      expect(Option.map(yield* load(l1), (loaded) => loaded.version)).toEqual(Option.some(1n));
       expect((yield* Testing.recorded).map((entry) => entry.id)).toEqual(["l-1"]);
     }).pipe(Effect.provide(seeded)),
   );
@@ -248,7 +252,7 @@ describe("Transaction.atomically", () => {
           return yield* Effect.die("boom");
         }),
       ).pipe(Effect.exit);
-      expect(Option.map(yield* load(l1), (s) => s.version)).toEqual(Option.some(0n));
+      expect(Option.map(yield* load(l1), (loaded) => loaded.version)).toEqual(Option.some(0n));
     }).pipe(Effect.provide(seeded)),
   );
 });
@@ -271,9 +275,17 @@ describe("Testing.repository", () => {
     Effect.gen(function* () {
       const add = (userId: string) =>
         Transaction.atomically(Aggregate.execute(SharedList, l1, new AddMember({ userId })));
-      const [a, b] = yield* Effect.all([add("u-2"), add("u-3")], { concurrency: "unbounded" });
-      expect([a.version, b.version].toSorted((x, y) => Number(x - y))).toEqual([1n, 2n]);
-      expect(Option.map(yield* load(l1), (s) => s.state.members.length)).toEqual(Option.some(3));
+      const [firstExecuted, secondExecuted] = yield* Effect.all([add("u-2"), add("u-3")], {
+        concurrency: "unbounded",
+      });
+      expect(
+        [firstExecuted.version, secondExecuted.version].toSorted((length, index) =>
+          Number(length - index),
+        ),
+      ).toEqual([1n, 2n]);
+      expect(Option.map(yield* load(l1), (loaded) => loaded.state.members.length)).toEqual(
+        Option.some(3),
+      );
     }).pipe(Effect.provide(seeded)),
   );
 

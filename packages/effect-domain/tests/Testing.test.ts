@@ -26,7 +26,7 @@ const Gauge = Aggregate.make("Gauge", {
   state: Schema.Struct({ n: Schema.Finite }),
   stored: Schema.Struct({ n: Schema.Int }),
   events: [],
-}).creates(SetGauge, ({ n }) => Effect.succeed(Decision.accept({ n }, [])));
+}).creates(SetGauge, ({ n: count }) => Effect.succeed(Decision.accept({ n: count }, [])));
 
 describe("Testing.repository", () => {
   it.effect("upgrades an older stored shape on load", () =>

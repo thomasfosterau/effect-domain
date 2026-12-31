@@ -169,7 +169,9 @@ describe("AlchemyAggregate.make", () => {
       state: Schema.Struct({}),
       events: [],
     }).creates(
-      Schema.declare((u): u is { readonly _tag: "Make" } => Predicate.isTagged(u, "Make")),
+      Schema.declare((input): input is { readonly _tag: "Make" } =>
+        Predicate.isTagged(input, "Make"),
+      ),
       () => Effect.succeed(Decision.accept({}, [])),
     );
     expect(() => AlchemyAggregate.make(Bare, { rejects: [] })).toThrow(Errors.DeclarationError);

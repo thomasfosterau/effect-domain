@@ -188,8 +188,8 @@ export function make(types: ReadonlyArray<Type.Any>): Erased {
 const checkReified = (types: ReadonlyArray<Type.Any>): void => {
   const reified = Array.flatMap(types, (type) =>
     Array.map(
-      Array.filter(type.correspondences, (c) => c.strength === "reifies"),
-      (c) => [type, c.iri] as const,
+      Array.filter(type.correspondences, (correspondence) => correspondence.strength === "reifies"),
+      (correspondence) => [type, correspondence.iri] as const,
     ),
   );
   const twice = Array.findFirst(reified, ([type, iri], index) =>
@@ -241,7 +241,10 @@ const relationshipProblem = (
   );
   const kept =
     after.cardinality === before.value.cardinality &&
-    Option.makeEquivalence((a: string, b: string) => a === b)(after.inverse, before.value.inverse);
+    Option.makeEquivalence((left: string, right: string) => left === right)(
+      after.inverse,
+      before.value.inverse,
+    );
   return narrows && kept
     ? Option.none()
     : Option.some(

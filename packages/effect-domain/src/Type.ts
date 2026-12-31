@@ -193,7 +193,10 @@ const checkCorrespondences = (
   correspondences: ReadonlyArray<Correspondence.Correspondence>,
   kind: "class" | "property",
 ): void => {
-  const reified = Array.filter(correspondences, (c) => c.strength === "reifies");
+  const reified = Array.filter(
+    correspondences,
+    (correspondence) => correspondence.strength === "reifies",
+  );
   if (Array.isReadonlyArrayNonEmpty(reified) && (kind === "property" || reified.length > 1)) {
     throw new DeclarationError({
       type,
@@ -212,7 +215,8 @@ const checkCorrespondences = (
   }
   const twice = Array.findFirst(
     correspondences,
-    (c) => Array.filter(correspondences, (other) => other.iri === c.iri).length > 1,
+    (correspondence) =>
+      Array.filter(correspondences, (other) => other.iri === correspondence.iri).length > 1,
   );
   if (Option.isSome(twice)) {
     throw new DeclarationError({
@@ -368,7 +372,7 @@ export function make(
   }
   const inherited = Record.fromEntries(
     Array.map(
-      Array.dedupeWith(offered, (a, b) => a.field === b.field),
+      Array.dedupeWith(offered, (left, right) => left.field === right.field),
       ({ field, schema }) => [field, schema] as const,
     ),
   );

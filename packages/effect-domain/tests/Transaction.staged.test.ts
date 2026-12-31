@@ -47,8 +47,8 @@ const bothLoaded = Effect.fn("bothLoaded")(function* () {
 
   return {
     arrive: Effect.flatMap(
-      Ref.updateAndGet(arrived, (n) => n + 1),
-      (n) => (n >= 2 ? Deferred.succeed(both, undefined) : Deferred.await(both)),
+      Ref.updateAndGet(arrived, (count) => count + 1),
+      (count) => (count >= 2 ? Deferred.succeed(both, undefined) : Deferred.await(both)),
     ),
   };
 });
@@ -122,7 +122,7 @@ describe("Transaction.staged", () => {
       const add = (userId: string) =>
         Transaction.atomically(
           Effect.gen(function* () {
-            yield* Ref.update(runs, (n) => n + 1);
+            yield* Ref.update(runs, (count) => count + 1);
             const executed = yield* Aggregate.execute(SharedList, l1, new AddMember({ userId }));
             yield* barrier.arrive;
 

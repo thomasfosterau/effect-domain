@@ -89,7 +89,7 @@ describe("Idempotency", () => {
           timeToLive: "1 hour",
         });
         const runs = yield* Ref.make(0);
-        const count = Ref.updateAndGet(runs, (n) => n + 1);
+        const count = Ref.updateAndGet(runs, (total) => total + 1);
 
         const failed = yield* Effect.exit(
           Transaction.atomically(
@@ -125,7 +125,7 @@ describe("Idempotency", () => {
           results.once(
             "same-key",
             "transfer",
-            Ref.updateAndGet(runs, (n) => n + 1),
+            Ref.updateAndGet(runs, (count) => count + 1),
           ),
         );
 
@@ -153,7 +153,7 @@ describe("Idempotency", () => {
             results.once(
               "k",
               { amount },
-              Ref.updateAndGet(runs, (n) => n + 1),
+              Ref.updateAndGet(runs, (count) => count + 1),
             ),
           );
 
@@ -180,7 +180,7 @@ describe("Idempotency", () => {
           results.once(
             "k",
             "r",
-            Ref.updateAndGet(runs, (n) => n + 1),
+            Ref.updateAndGet(runs, (count) => count + 1),
           ),
         );
 

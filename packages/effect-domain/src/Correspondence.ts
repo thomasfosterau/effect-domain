@@ -209,7 +209,10 @@ const lineage = (type: Type.Any): ReadonlyArray<Type.Any> =>
   Array.dedupe([type, ...Array.flatMap(type.supertypes, lineage)]);
 
 const dedupe = (correspondences: ReadonlyArray<Correspondence>): ReadonlyArray<Correspondence> =>
-  Array.dedupeWith(correspondences, (a, b) => a.strength === b.strength && a.iri === b.iri);
+  Array.dedupeWith(
+    correspondences,
+    (left, right) => left.strength === right.strength && left.iri === right.iri,
+  );
 
 /**
  * The published classes an instance of `type` belongs to: every term `type`
@@ -242,7 +245,10 @@ const dedupe = (correspondences: ReadonlyArray<Correspondence>): ReadonlyArray<C
 export const classesOf = (type: Type.Any): ReadonlyArray<string> =>
   Array.dedupe(
     Array.flatMap(lineage(type), (member) =>
-      Array.map(Array.filter(member.correspondences, isEmitted), (c) => c.iri),
+      Array.map(
+        Array.filter(member.correspondences, isEmitted),
+        (correspondence) => correspondence.iri,
+      ),
     ),
   );
 

@@ -90,7 +90,7 @@ export class MatchRemoved extends Schema.TaggedClass<
   { readonly brand: unique symbol }
 >()("MatchRemoved", { iri: Schema.String }) {}
 
-const sameCertainty = Option.makeEquivalence<Statement.Certainty>((a, b) => a === b);
+const sameCertainty = Option.makeEquivalence<Statement.Certainty>((left, right) => left === right);
 
 /**
  * The matches trait: a `matches` field (none when left out), at most one
