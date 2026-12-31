@@ -8,7 +8,7 @@
  * @since 0.1.0
  */
 import { CrossTenantAccess, IdempotencyConflict, TransientFailure } from "./Errors.ts";
-import { CurrentActor } from "./Audit.ts";
+import { scopedKey } from "./internal/scopedKey.ts";
 import { CurrentTenant } from "./Tenancy.ts";
 import type { InTransaction } from "./Transaction.ts";
 import * as Context from "effect/Context";
@@ -87,15 +87,6 @@ export interface Options<A, I, Request, RequestEncoded> {
 /** A persistence failure is a backend failure, retryable like the transaction it was in. */
 const fromPersistenceError = (error: { readonly message: string }): TransientFailure =>
   new TransientFailure({ message: error.message, cause: error });
-
-/** The stored key: the tenant, the actor and the client's key, unambiguously joined. */
-const scopedKey = Schema.encodeSync(
-  Schema.fromJsonString(
-    Schema.toCodecJson(
-      Schema.Tuple([Schema.Option(Schema.String), Schema.Option(Schema.String), Schema.String]),
-    ),
-  ),
-);
 
 /**
  * A store of command results on the `Persistence` in context. With
@@ -187,8 +178,7 @@ export const make = <A, I, Request, RequestEncoded>(
           if (options.requireTenant === true && Option.isNone(tenant)) {
             return yield* new CrossTenantAccess({ aggregate: storeId, id: "" });
           }
-          const actor = Option.map(yield* Effect.serviceOption(CurrentActor), ({ id }) => id);
-          const persistable = persistableOf(scopedKey([tenant, actor, key]));
+          const persistable = persistableOf(yield* scopedKey(key));
           const encoded = yield* Effect.orDie(encodeRequest(request));
           const fingerprint = yield* digest.digestHex(
             Digest.sha256,

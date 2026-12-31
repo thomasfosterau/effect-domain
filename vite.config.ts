@@ -144,13 +144,16 @@ export default defineConfig({
       },
       // The browser check is the one suite that needs Node itself: it runs
       // the bundled transaction in a `node:vm` sandbox with web globals alone, and
-      // its fixture is that bundle's entry point, where the program runs.
+      // its fixtures are those bundles' entry points, where the program runs.
       {
         files: ["packages/effect-domain/tests/browser.test.ts"],
         rules: { "effect/avoid-node-imports": "off" },
       },
       {
-        files: ["packages/effect-domain/tests/fixtures/browser.ts"],
+        files: [
+          "packages/effect-domain/tests/fixtures/browser.ts",
+          "packages/effect-domain/tests/fixtures/offline.ts",
+        ],
         rules: { "effect/effect-run-in-body": "off" },
       },
       // The Alchemy adapter turns runtime schemas into classes whose types
@@ -171,7 +174,9 @@ export default defineConfig({
       // Each assertion carries a SAFETY comment, which stays required.
       {
         files: [
+          "packages/effect-domain/src/DomainOntology.ts",
           "packages/effect-domain/src/DomainPlatform.ts",
+          "packages/effect-domain/src/DomainTrait.ts",
           "packages/effect-domain/src/internal/platform/**/*.ts",
         ],
         rules: {

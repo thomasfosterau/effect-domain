@@ -44,15 +44,26 @@ The [guide](README.md#alchemy-domain-models-experimental) describes it, with its
 - Alchemy does not tell a platform which commands are scheduled, or that a model is imported to or rewritten, so those three fail at the first call.
 - A model's own invariants, over every instance, can't be checked on a save. Only Alchemy's prover and stories check them.
 - A view added to a model with recorded events is refused. Filling it from history has to come before an application can add one to a live model, so before step 5.
-- Command ids are not scoped to a tenant or actor, as `SqlIdempotency`'s keys are. That belongs with tenancy in step 3.
+- Command ids were not scoped to a tenant or actor, as `SqlIdempotency`'s keys are. Step 3 scopes them.
 
-### 3. The ontology
+### 3. The ontology (done)
 
 - A root type's extent as an aggregate's state, with handlers for a type and its subtypes that name the types they accept, checked against the ontology at module load, and the view the adapters take.
 - Traits, whose commands and events join the aggregate's.
 - Stamps, tenancy and archiving, applied by the platform after the events are folded and before the save, with invariants checked on the stamped state.
 - History and `revert`. A revert has no Alchemy equivalent, so it needs a design of its own.
 - The kernel's errors as Alchemy rejections, keeping their tags.
+
+The [guide](README.md#an-ontology-as-an-alchemy-aggregate) describes it, with its limits. What building it settled or showed:
+
+- A revert records events that the application declares, and is folded, checked and delivered as a decision's events are. It reads the past state from the `History` port, so the model stays plain Alchemy and names no history.
+- A handler names its types as strings, and `DomainOntology.aggregate` checks the names. With them, Alchemy's prover proves that commands on an existing instance keep the schema and the rules. It proves nothing about the fields of an instance just created or refined.
+- Archive commands can't be one shared class, as `Archive.Archive` is, since Alchemy's API gives a command to one aggregate. Each aggregate declares its own.
+- A platform's refusals (another tenant, an archived instance, a stale version) have no typed channel unless the command declares them. Undeclared, they are defects.
+- View keys are not scoped to a tenant. The adapters must check it when they serve one, in step 4.
+- `DomainOntology.aggregate` gives the adapters the rooted aggregate they take today, so they compile unchanged. Until step 4 their writes still skip policies and views.
+- Every adapter's peer range is `^0.2.0`. The release that carries these modules is 0.3.0, so each adapter must widen its range before an application can install both.
+- Locales were not tried on an Alchemy aggregate.
 
 ### 4. The adapters
 

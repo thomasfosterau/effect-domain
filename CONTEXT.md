@@ -114,6 +114,7 @@ Aggregate, instance, command, event, rejection, decide, receipt, send, version a
 | **Version** counts an instance's events, from 1 | A **Version** counts accepted changes, from 0 |
 | **Envelope** wraps each event with its stream, sequence and time | An outbox entry holds all of one command's events, with the aggregate, id and version |
 | **Commit** is a stream and the version a command left it at | A commit is the time, actor and tenant a command is stamped with |
+| No equivalent: a stream only grows | A **Revert** takes an instance back to a past version by recording new events |
 | **Relation** is a rule that holds between instances | A **Relationship** is a field that links them |
 | **UnexpectedVersion** refuses an import made against another version | `StaleVersion` refuses a command, and `VersionConflict` a save that lost a race |
 

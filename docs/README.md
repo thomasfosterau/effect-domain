@@ -190,18 +190,66 @@ const program = Effect.gen(function* () {
 - **Policies** run before the commit, so one that dies undoes the command that caused it. One that catches a rejection carries on. More than `maxDepth` deliveries in a row (16 by default) is a `ReactionDepthExceeded` defect. Don't call an external system from one: the transaction may still roll back.
 - **Decisions.** `Domain.Decision` reads several instances. Each one it read is unchanged when it commits, including those it did not write (`READ-002`).
 - **Rules.** An aggregate's `invariants` and `transitions` and a decision's `transitions` are checked before each save, and a broken one is a `RuleBroken` defect (`RULE-001`). Stored state that already breaks an invariant refuses every command until one repairs it. A model's own `invariants` range over every instance, so they are checked only by Alchemy's prover and stories.
-- **Command ids.** A command sent again with the same `commandId` answers with its first receipt and does nothing (`IDEM-002`).
+- **Command ids.** A command sent again with the same `commandId` answers with its first receipt and does nothing (`IDEM-002`). Ids are kept apart for each tenant and actor.
 - **Conflicts.** The platform runs a transaction it opened again when another writer got in first, `attempts` times at most (3 by default). Alchemy's clients have no typed error for what is left, or for a conflict in a transaction you opened, so it arrives as a defect: `DomainPlatform.surfaceFailures` around the whole transaction turns it back into `VersionConflict` or `TransientFailure`.
+- **Expected versions.** `DomainPlatform.expecting(accounts.send(...), version)` sends only if the instance is still at the repository version the caller saw, and fails `StaleVersion` otherwise (`HISTORY-002`).
 - **Constraints.** Chain `.onConstraint` on the kernel's side to turn a database constraint into one of the command's declared rejections (`AGG-003`).
 
 Limits, for now:
 
-- Sagas, projections, streams, compactions and [stamped fields](#tenancy-audit-stamps-and-archiving) are refused with `ModelNotHostable` when the model's Layer is built, and so is a view or policy that is new to a model with recorded events, since filling it from history is not there yet.
+- Sagas, projections, streams and compactions are refused with `ModelNotHostable` when the model's Layer is built, and so are [stamped fields](#tenancy-audit-stamps-and-archiving) outside [an ontology](#an-ontology-as-an-alchemy-aggregate), and a view or policy that is new to a model with recorded events, since filling it from history is not there yet.
+- A view's keys are not scoped to a tenant. Put the tenant in the key, or check it before you serve one.
 - Alchemy does not tell a platform about scheduled commands, imports and rewrites, so those die when they are first used.
 - One model hosts an aggregate at a time, and every write must go through it. A write straight to the repository, or by an adapter that calls `Aggregate.send`, feeds no view and triggers no policy.
 - Watching a view or an instance polls it (`pollInterval`, one second by default).
 - Inside a policy, waiting for a view with `atLeast` can time out, because the view may be fed after the policy ends.
 - A `Domain.Model` is large, so declare it in a file only the server imports.
+
+### An ontology as an Alchemy aggregate
+
+`DomainOntology` makes a root type's extent the state of a `Domain.Aggregate`. `on(root, { partition })` gives the aggregate its `state` and `initial`, and helpers that write its `decide` and `evolve`; `aggregate` then checks the class against the ontology when the module loads, and makes the kernel's side that a repository, the platform and the adapters take.
+
+```ts
+const partition = Aggregate.partition(Ontology.make([Work, Book]), { roots: [Work] });
+const works = DomainOntology.on("Work", { partition });
+
+class WorkAggregate extends Domain.Aggregate("Work", {
+  id: Schema.String,
+  state: works.state,
+  initial: works.initial,
+  commands: [Add, Retitle, Publish, Shelve, Star],
+  keyOf: ({ id }) => id,
+  decide: {
+    ...works.trait(Starrable, ["Book"]).decide,
+    Add: works.creates(({ title }) => [new Added({ title })]),
+    Retitle: works.handles(["Work", "Book"], (_, { title }) => [new Retitled({ title })]),
+    Publish: works.handles(["Work"], (_, { isbn }) => [new Published({ isbn })], alreadyABook),
+    Shelve: works.archives(() => [new Shelved({})]),
+  },
+  evolve: {
+    ...works.trait(Starrable, ["Book"]).evolve,
+    Added: works.created(({ title }) => ({ type: "Work", fields: { title } })),
+    Retitled: works.evolved((work, { title }) => Type.patch(work, { title })),
+    Published: works.refined(["Work"], "Book", (_, { isbn }) => ({ isbn, stars: 0 })),
+    Shelved: works.archived,
+  },
+}) {}
+
+const Works = DomainOntology.aggregate(WorkAggregate, { partition });
+```
+
+- **Types.** A handler names every type it accepts, subtypes included; leaving a subtype out is a `DeclarationError`, unless the handler given last, here `alreadyABook`, takes it. The names are what lets Alchemy's prover read a handler.
+- **Rejections.** `./DomainErrors` has the kernel's failures as `Domain.Rejection`s, under the same tags. A command lists the ones it can meet: `AggregateNotFound` for a handler, `AggregateAlreadyExists` for a creating one, `CommandNotApplicable` where some type is not accepted, `CrossTenantAccess` on a tenant-scoped type, `InstanceArchived` on one that archives. The platform refuses with the last two itself, and dies with them when the command does not list them.
+- **Traits.** `DomainTrait.make` declares a trait with Alchemy commands and events. `works.trait` gives its handlers and folds for the types that include it. Two aggregates in one model can share a trait, but Alchemy's API gives a command to one aggregate, so give each its own commands where both are served.
+- **Stamps.** The platform fills the [tenant, audit and archive stamps](#tenancy-audit-stamps-and-archiving) after the events are folded, then checks the rules, computes the reply and saves (`STAMP-001`). Until then, and on any other platform, a new instance has the event's time, no actor and an empty tenant.
+- **Archiving.** `archives` and `restores` decide a command of your own, and `archived` and `restored` fold its event. An archived instance refuses to have anything else recorded on it, by a decision too (`ARCHIVE-001`).
+- **Reverting.** `DomainPlatform.revert(Works, id, { version, decide })` reads the past state from the aggregate's `History` port (`HISTORY-001`) and records the events `decide` returns, which are folded, checked, stamped and delivered as a command's are. Declare an event for it in the aggregate's `events`, such as a `Reverted` that carries `works.instance`, built with `History.reapply`. It needs a repository that keeps history, which `SqlRepository` does not.
+
+Limits, besides those above:
+
+- `Aggregate.decide(Works, ...)` decides offline as the platform does, but `Aggregate.send` feeds no view and triggers no policy, so an adapter that uses it bypasses them.
+- Alchemy's prover can't see the fields of an instance that `created` or `refined` has just made, so it proves no invariant over them, and proves that a creating command keeps the schema for short lists only.
+- A view sees an event, not the state, so it never sees a stamp. A decision's `reply` is computed before the stamps are filled.
 
 ## In the browser
 

@@ -47,8 +47,13 @@
         "packages/effect-domain/src/*.ts",
         "packages/effect-domain/src/internal/aggregate/**"
       ],
-      "exclude": ["packages/effect-domain/src/DomainPlatform.ts"],
-      "message": "Only DomainPlatform.ts and src/internal/platform/** import Alchemy (ADR-0016), an optional peer that must not reach the root barrel or a browser bundle. See packages/effect-domain/AGENTS.md → Boundary.",
+      "exclude": [
+        "packages/effect-domain/src/DomainErrors.ts",
+        "packages/effect-domain/src/DomainOntology.ts",
+        "packages/effect-domain/src/DomainPlatform.ts",
+        "packages/effect-domain/src/DomainTrait.ts"
+      ],
+      "message": "Only DomainErrors.ts, DomainOntology.ts, DomainPlatform.ts, DomainTrait.ts and src/internal/platform/** import Alchemy (ADR-0016), an optional peer that must not reach the root barrel, or a browser bundle that hosts no Alchemy aggregate. See packages/effect-domain/AGENTS.md → Boundary.",
       "severity": "error"
     },
     {

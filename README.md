@@ -1,13 +1,13 @@
 # effect-domain
 
-Domain-driven design on [Effect](https://effect.website): aggregates whose commands are decided by pure Effects and committed through an all-or-nothing transaction onto tables the application defines. The database is the source of truth; events are an outbox by-product. The kernel imports only `effect` and effect-ext's `Query` and `Langtag` (one optional module aside, which hosts Alchemy Domain models), so the same `decide` runs offline in the browser and again on the server.
+Domain-driven design on [Effect](https://effect.website): aggregates whose commands are decided by pure Effects and committed through an all-or-nothing transaction onto tables the application defines. The database is the source of truth; events are an outbox by-product. The kernel imports only `effect` and effect-ext's `Query` and `Langtag` (a few optional modules aside, which host Alchemy Domain models), so the same `decide` runs offline in the browser and again on the server.
 
 > [!CAUTION]
 > Experimental and pre-1.0, largely written with Claude Code. The API may change in any release.
 
 ## Inspiration
 
-effect-domain is inspired by [Alchemy](https://alchemy.run/)'s Domain library ([`@alchemy.run/domain`](https://www.npmjs.com/package/@alchemy.run/domain)). It borrows Domain's vocabulary and model shape (commands, events and typed rejections decided by pure functions) and its given/when/then style of testing over an in-memory host. It differs where the applications it serves need something else: the consistency boundary is a transaction on the application's own database rather than a single-writer actor, so several commands on several aggregates can commit together; state lives in tables the application defines; and nothing but the optional `./DomainPlatform` depends on Alchemy. That module, which is experimental, hosts models written with `@alchemy.run/domain` itself in the same transactions ([guide](docs/README.md#alchemy-domain-models-experimental)); the library is [moving onto it](docs/alchemy-migration.md).
+effect-domain is inspired by [Alchemy](https://alchemy.run/)'s Domain library ([`@alchemy.run/domain`](https://www.npmjs.com/package/@alchemy.run/domain)). It borrows Domain's vocabulary and model shape (commands, events and typed rejections decided by pure functions) and its given/when/then style of testing over an in-memory host. It differs where the applications it serves need something else: the consistency boundary is a transaction on the application's own database rather than a single-writer actor, so several commands on several aggregates can commit together; state lives in tables the application defines; and nothing but the optional `./DomainPlatform`, `./DomainOntology`, `./DomainTrait` and `./DomainErrors` depends on Alchemy. Those modules, which are experimental, host models written with `@alchemy.run/domain` itself in the same transactions ([guide](docs/README.md#alchemy-domain-models-experimental)); the library is [moving onto it](docs/alchemy-migration.md).
 
 ## Install
 

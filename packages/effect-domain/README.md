@@ -1,6 +1,6 @@
 # @thomasfosterau/effect-domain
 
-The domain-driven design kernel: aggregates, commands decided by pure Effects, declared reads, and the `Transaction`, `Repository`, `Outbox` and read ports an adapter fills. It imports only `effect` and effect-ext's `Query` and `Langtag`, so it runs in the browser as well as on the server; `./DomainPlatform` alone also needs the optional peer `@alchemy.run/domain`.
+The domain-driven design kernel: aggregates, commands decided by pure Effects, declared reads, and the `Transaction`, `Repository`, `Outbox` and read ports an adapter fills. It imports only `effect` and effect-ext's `Query` and `Langtag`, so it runs in the browser as well as on the server; `./DomainPlatform`, `./DomainOntology`, `./DomainTrait` and `./DomainErrors` alone also need the optional peer `@alchemy.run/domain`.
 
 > [!CAUTION]
 > Experimental and pre-1.0. The API may change in any release.
@@ -11,7 +11,7 @@ Its model of commands, events, rejections and pure `decide` functions follows [A
 
 | Import | What it is |
 | --- | --- |
-| `@thomasfosterau/effect-domain` | Every module below except `DomainPlatform` and `Testing`, as a namespace. |
+| `@thomasfosterau/effect-domain` | Every module below except those that need Alchemy and `Testing`, as a namespace. |
 | `./Aggregate` | `make`, `.creates`, `.handles`, `.onConstraint`, `send`, `revert`. |
 | `./Type` | `make`, `of`, `refine`, `isSubtypeOf`: the types of an ontology and their instances. |
 | `./Ontology` | `make`: a closed set of types, with each type's extent, its instance schema, and its relationships and inverses. |
@@ -35,7 +35,10 @@ Its model of commands, events, rejections and pure `decide` functions follows [A
 | `./Outbox` | The outbox port and its `Entry`. |
 | `./Errors` | `AggregateNotFound`, `AggregateAlreadyExists`, `VersionConflict`, `ConstraintViolated`, `TransientFailure`, `DeclarationError`, `InvalidRefinement`, `RelationshipOutOfRange`. |
 | `./Testing` | An in-memory backend for every port, in either transaction mode (`layer`, `layerStaged`), reads over it (`reads`), and the read conformance suite (`readConformance`, `verifyReads`). |
-| `./DomainPlatform` | `layer`, `aggregate`, `surfaceFailures`: hosts models declared with `@alchemy.run/domain` on the kernel's ports, each command in one transaction with its views and policies ([guide](../../docs/README.md#alchemy-domain-models-experimental); experimental, ADR-0016). |
+| `./DomainPlatform` | `layer`, `aggregate`, `surfaceFailures`, `expecting`, `revert`: hosts models declared with `@alchemy.run/domain` on the kernel's ports, each command in one transaction with its views and policies ([guide](../../docs/README.md#alchemy-domain-models-experimental); experimental, ADR-0016). |
+| `./DomainOntology` | `on`, `aggregate`: an ontology's root type as the state of a `Domain.Aggregate`, with handlers that name the types they accept ([guide](../../docs/README.md#an-ontology-as-an-alchemy-aggregate); experimental). |
+| `./DomainTrait` | `make`: a trait whose commands and events are Alchemy Domain's (experimental). |
+| `./DomainErrors` | The kernel's rejections as `Domain.Rejection`s, for a command's `rejects` (experimental). |
 | `./DomainStore` | The port for what a hosted model keeps beside its state: event counts, events, receipts and view snapshots (experimental). |
 | `./SqlDomainStore` | `layer()`: `DomainStore` on four tables over the `SqlClient` in context. `createTables()` creates them for a migration (experimental). |
 | `./Errors` | `AggregateNotFound`, `AggregateAlreadyExists`, `VersionConflict`, `ConstraintViolated`, `TransientFailure`, `DeclarationError`, `InvalidRefinement`, `RelationshipOutOfRange`, `CrossTenantAccess`, `IdempotencyConflict`, `InstanceArchived`, `StaleVersion`, `VersionNotFound`, `ModelNotHostable`, `RuleBroken`. |

@@ -74,10 +74,13 @@ export const tagOf = (event: Json): Effect.Effect<string> =>
   Effect.map(Effect.orDie(eventOf(event)), ({ _tag }) => _tag);
 
 /** How to decode each of `classes`, by tag. */
-const decodersOf = (classes: ReadonlyArray<Schema.Top & { readonly tag: string }>) =>
+export const decodersOf = (classes: ReadonlyArray<Schema.Top & { readonly tag: string }>) =>
   Record.fromIterableWith(classes, (each) => [each.tag, decodeJson(each)]);
 
-const decodeEvents = (decoders: ReturnType<typeof decodersOf>, events: ReadonlyArray<Json>) =>
+export const decodeEvents = (
+  decoders: ReturnType<typeof decodersOf>,
+  events: ReadonlyArray<Json>,
+) =>
   Effect.forEach(
     events,
     (event) =>

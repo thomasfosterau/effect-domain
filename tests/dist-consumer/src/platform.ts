@@ -36,7 +36,7 @@ expectTypeOf<(typeof Counters.state)["Type"]>().toEqualTypeOf<{ readonly total: 
 expectTypeOf<DomainPlatform.EventOf<typeof Counter>["by"]>().toEqualTypeOf<number>();
 expectTypeOf(DomainPlatform.layer([Counters])).toEqualTypeOf<
   Layer.Layer<
-    Platform | Transaction | SecureRandom.SecureRandom,
+    Platform | DomainPlatform.Reverts | Transaction | SecureRandom.SecureRandom,
     never,
     Transaction | Outbox | DomainStore | Repository.For<"Counter">
   >
