@@ -11,31 +11,36 @@ Two throwaway trials on `@alchemy.run/domain` 2.0.0-beta.88 and PostgreSQL 16:
 - Unchanged Alchemy code gave the same balances on our platform and on Alchemy's in-memory one, including a `Domain.Decision` across two accounts, with a rejected send rolling back everything in its transaction.
 - The website example's works, declared as a `Domain.Aggregate` over the ontology, passed the example's existing 12 tests under the published adapters, unmodified. With a platform on the kernel's ports and the JSON:API writes sent through Alchemy's client, a policy and a view ran in the request's Drizzle transaction and rolled back with it.
 
-Not tried: a backend without interactive transactions, SQLite, tenancy and audit stamps, archiving, history and revert, locales, traits, after-commit policies, sagas, schedules, projections, streams and live reads.
+Not tried: SQLite in Node, tenancy and audit stamps, archiving, history and revert, locales, traits, after-commit policies, sagas, schedules, projections, streams and live reads.
 
 ## Steps
 
-### 1. Settle what could still stop this
+### 1. Settle what could still stop this (done)
 
-A trial of each, with no published change. If one fails, the ADR is revisited before anything is built.
+Three trials on `@alchemy.run/domain` 2.0.0-beta.88. None stops the move.
 
-- **Staged batches (Cloudflare D1).** effect-biz and effect-auth run on D1, where a load doesn't see the transaction's own writes. A policy that sends a command to the instance that triggered it needs to. The platform would keep the transaction's working copies itself.
-- **The browser.** `decide` runs offline against a client replica. One Alchemy aggregate bundled to about 130 KB gzipped, against 26 KB for a bare Effect program (a rough comparison). Measure the real cost for a legation client, and what importing only the aggregate module saves.
-- **Handlers the prover can read.** The prover read an ontology state when handlers were written plainly, but not through our helpers or `Type.refine` and `Type.patch`. Find a form of helper it reads, or document the plain form.
+- **Staged batches (Cloudflare D1): works.** On a local D1 (workerd), a policy changed the instance that triggered it and both writes went in one batch, a broken policy wrote nothing, several sends read each other's writes, and concurrent transfers kept their total by retrying. It needs two things from step 2:
+  - the platform wraps the `Transaction` it is given, to keep the transaction's working copies and drop a failed savepoint's;
+  - the storage ports can confirm that an instance is still at the version it was read at. Without that check, two decisions that each read what the other wrote both committed.
+
+  A constraint found broken only at commit still can't become a typed rejection, as today.
+
+- **The browser: no real cost, with one rule.** A small aggregate that decides offline is 38.9 KB gzipped with Alchemy and 38.6 KB with today's kernel. `Domain.Model` takes it to 125 KB, and destructuring `Domain` to 164 KB, so a model is declared in a server-only file and `Domain` is used as `Domain.Aggregate`. A bundle-size test holds the kernel's own modules to this.
+- **Handlers the prover can read: found.** It reads handler helpers from another file, and `Type.patch`, when a helper takes the names of the types it accepts, not the `Type` values, and the kernel's errors are exported `Domain.Rejection` classes. `Type.refine` was not tried in this form; the trial built the refined instance as a literal. A rule that depends on a list is checked only for lists of up to two items.
 
 ### 2. The platform
 
 In the kernel: the platform over `Transaction`, `Repository` and `Outbox`, and a new port for what Alchemy stores beside the state (each instance's event count, its events, command receipts and view snapshots), filled in memory and over Effect's SQL client.
 
-- Aggregates, `Domain.Decision`, views and policies, delivered inside the transaction.
+- Aggregates, `Domain.Decision`, views and policies, delivered inside the transaction, on interactive and staged backends.
 - A decision's reads confirmed at commit: an instance it read but did not write must be unchanged, by a lock where the database has one and a version check where it does not.
 - Invariants and transitions, declared in Alchemy's own fields and checked before each save.
-- One contract suite of Alchemy models, run on Alchemy's in-memory platform and on ours over SQLite and PostgreSQL.
+- One contract suite of Alchemy models, run on Alchemy's in-memory platform and on ours over SQLite, PostgreSQL and the staged in-memory backend.
 - Every part of `Platform` not yet supported fails when the model is built, never at the first call.
 
 ### 3. The ontology
 
-- A root type's extent as an aggregate's state, with handlers for a type and its subtypes, and the view the adapters take.
+- A root type's extent as an aggregate's state, with handlers for a type and its subtypes that name the types they accept, checked against the ontology at module load, and the view the adapters take.
 - Traits, whose commands and events join the aggregate's.
 - Stamps, tenancy and archiving, applied by the platform after the events are folded and before the save, with invariants checked on the stamped state.
 - History and `revert`. A revert has no Alchemy equivalent, so it needs a design of its own.
