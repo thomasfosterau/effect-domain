@@ -9,7 +9,7 @@
 import * as Effect from "effect/Effect";
 import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
-import type { HandlerContext, MessageSchema, Tagged } from "./Aggregate.ts";
+import type { DecideContext, MessageSchema, Tagged } from "./Aggregate.ts";
 import type * as Decision from "./Decision.ts";
 import type * as OpenStatement from "./OpenStatement.ts";
 import { field } from "./Read.ts";
@@ -43,7 +43,7 @@ export interface Handler<out Rejection extends Tagged = Tagged> {
   decide(
     instance: Including<Schema.Struct.Fields>,
     command: Tagged,
-    context: HandlerContext<unknown>,
+    context: DecideContext<unknown>,
   ): Effect.Effect<Decision.Decision<Including<Schema.Struct.Fields>, Tagged>, Rejection>;
 }
 
@@ -96,7 +96,7 @@ export interface Trait<
     decide: (
       instance: Including<Fields>,
       command: C,
-      context: HandlerContext<unknown>,
+      context: DecideContext<unknown>,
     ) => Effect.Effect<Decision.Decision<Including<Fields>, Event>, R>,
   ): Trait<Name, Fields, Event, Command | C, Rejection | R, Computed>;
 }
@@ -161,7 +161,7 @@ const build = <
       decide: (
         instance: Including<Fields>,
         command: C,
-        context: HandlerContext<unknown>,
+        context: DecideContext<unknown>,
       ) => Effect.Effect<Decision.Decision<Including<Fields>, Event>, R>,
     ) => {
       const is = Schema.is(command);

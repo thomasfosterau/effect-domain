@@ -142,7 +142,7 @@ export default defineConfig({
         },
       },
       // The browser check is the one suite that needs Node itself: it runs
-      // the bundled saga in a `node:vm` sandbox with web globals alone, and
+      // the bundled transaction in a `node:vm` sandbox with web globals alone, and
       // its fixture is that bundle's entry point, where the program runs.
       {
         files: ["packages/effect-domain/tests/browser.test.ts"],

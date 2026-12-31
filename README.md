@@ -46,7 +46,7 @@ const SharedList = Aggregate.make("SharedList", {
 
 // One command per transaction, or a whole JSON:API atomic request in one.
 const program = Transaction.atomically(
-  Aggregate.execute(SharedList, "l-1", new AddMember({ userId: "u-2" })),
+  Aggregate.send(SharedList, "l-1", new AddMember({ userId: "u-2" })),
 );
 ```
 

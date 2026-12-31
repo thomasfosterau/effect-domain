@@ -194,7 +194,7 @@ describe("Testing.reads", () => {
     Effect.gen(function* () {
       const before = yield* Read.run(Writers, { about: "tea" }, Query.make());
       yield* Transaction.atomically(
-        Aggregate.execute(Notes, "n-1", new Write({ text: "more tea", by: "u-1" })),
+        Aggregate.send(Notes, "n-1", new Write({ text: "more tea", by: "u-1" })),
       );
       const after = yield* Read.run(Writers, { about: "tea" }, Query.make());
       expect(before).toEqual([]);

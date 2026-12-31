@@ -8,17 +8,16 @@ import { Aggregate, Transaction } from "@thomasfosterau/effect-domain";
 import * as Testing from "@thomasfosterau/effect-domain/Testing";
 import { Orders, OutOfStock, Place, Reserve, Stock } from "./fixtures/Fulfilment.ts";
 
-// A saga written in domain terms: placing an order reserves its stock, and
+// Commands on two aggregates: placing an order reserves its stock, and
 // both aggregates commit, with their events, in one transaction or not at all.
 
 const placeOrder = (order: string, sku: string, quantity: number) =>
   Effect.gen(function* () {
-    const placed = yield* Aggregate.execute(Orders, order, new Place({ sku, quantity }));
+    const placed = yield* Aggregate.send(Orders, order, new Place({ sku, quantity }));
     // React to the order's own events, in the same transaction.
     yield* Effect.forEach(
       placed.events,
-      (event) =>
-        Aggregate.execute(Stock, event.sku, new Reserve({ order, quantity: event.quantity })),
+      (event) => Aggregate.send(Stock, event.sku, new Reserve({ order, quantity: event.quantity })),
       { concurrency: 1, discard: true },
     );
   });
@@ -33,7 +32,7 @@ const backends = [
   ["staged", Testing.layerStaged()],
 ] as const;
 
-describe.each(backends)("a saga across aggregates on the %s backend", (_mode, backend) => {
+describe.each(backends)("a transaction across aggregates on the %s backend", (_mode, backend) => {
   const ports = Layer.mergeAll(
     Testing.repository(Orders),
     Testing.repository(Stock, {
@@ -69,7 +68,7 @@ describe.each(backends)("a saga across aggregates on the %s backend", (_mode, ba
     }).pipe(Effect.provide(ports)),
   );
 
-  it.effect("keeps the saga when a nested step fails and is handled (savepoint)", () =>
+  it.effect("keeps the transaction when a nested step fails and is handled (savepoint)", () =>
     Effect.gen(function* () {
       yield* Transaction.atomically(
         Effect.gen(function* () {

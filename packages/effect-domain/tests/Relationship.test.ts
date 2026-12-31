@@ -172,18 +172,16 @@ describe("Relationship ranges at commit", () => {
 
   const given = Effect.all(
     [
-      Transaction.atomically(Aggregate.execute(Agents, "ada", enter(Person, { name: "Ada" }))),
-      Transaction.atomically(
-        Aggregate.execute(Agents, "acme", enter(Organization, { name: "Acme" })),
-      ),
+      Transaction.atomically(Aggregate.send(Agents, "ada", enter(Person, { name: "Ada" }))),
+      Transaction.atomically(Aggregate.send(Agents, "acme", enter(Organization, { name: "Acme" }))),
     ],
     { concurrency: 1 },
   );
 
   const work = (id: string, type: Type.Any, fields: Record.ReadonlyRecord<string, unknown>) =>
-    Transaction.atomically(Aggregate.execute(Works, id, enter(type, fields)));
+    Transaction.atomically(Aggregate.send(Works, id, enter(type, fields)));
   const membership = (id: string, fields: Record.ReadonlyRecord<string, unknown>) =>
-    Transaction.atomically(Aggregate.execute(Memberships, id, enter(Membership, fields)));
+    Transaction.atomically(Aggregate.send(Memberships, id, enter(Membership, fields)));
 
   it.effect("accepts a target anywhere in the range's extent", () =>
     Effect.gen(function* () {

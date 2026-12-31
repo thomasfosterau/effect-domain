@@ -70,8 +70,8 @@ const ports = Layer.mergeAll(
   SqlRepository.layer(Note, { table: "notes" }),
 );
 
-const execute = (command: Open | Increment, id = "c-1") =>
-  Transaction.atomically(Aggregate.execute(Counter, id, command));
+const send = (command: Open | Increment, id = "c-1") =>
+  Transaction.atomically(Aggregate.send(Counter, id, command));
 
 const load = (id = "c-1") =>
   Transaction.atomically(Counter.Repository.use((repo) => repo.load(id)));
@@ -107,8 +107,8 @@ export const suite = (driver: Driver) => {
   it.effect("creates at version 0 and records the events in the same transaction", () =>
     provide(
       Effect.gen(function* () {
-        expect((yield* execute(new Open({ title: "Visitors" }))).version).toBe(0n);
-        expect((yield* execute(new Increment({ by: 2 }))).version).toBe(1n);
+        expect((yield* send(new Open({ title: "Visitors" }))).version).toBe(0n);
+        expect((yield* send(new Increment({ by: 2 }))).version).toBe(1n);
         expect(yield* load()).toEqual(
           Option.some({ state: { title: "Visitors", count: 2 }, version: 1n }),
         );
@@ -135,7 +135,7 @@ export const suite = (driver: Driver) => {
     provide(
       Effect.gen(function* () {
         yield* Transaction.atomically(
-          Aggregate.execute(Note, "n-1", new Write({ tags: ["a"], at: 12n })),
+          Aggregate.send(Note, "n-1", new Write({ tags: ["a"], at: 12n })),
         );
         const loaded = yield* Transaction.atomically(
           Note.Repository.use((repo) => repo.load("n-1")),
@@ -162,7 +162,7 @@ export const suite = (driver: Driver) => {
         expect(yield* loadNote("n-1")).toEqual(
           Option.some({ state: { tags: ["old"], at: 0n }, version: 0n }),
         );
-        yield* Transaction.atomically(Aggregate.execute(Note, "n-1", new Retag({ tags: ["new"] })));
+        yield* Transaction.atomically(Aggregate.send(Note, "n-1", new Retag({ tags: ["new"] })));
         const sql = yield* SqlClient.SqlClient;
         const [row] = yield* sql<{ readonly state: unknown }>`SELECT state FROM notes`;
         const stored = yield* Schema.decodeUnknownEffect(
@@ -178,9 +178,9 @@ export const suite = (driver: Driver) => {
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
         yield* sql`ALTER TABLE counters ADD COLUMN search TEXT`;
-        yield* execute(new Open({ title: "Visitors" }));
+        yield* send(new Open({ title: "Visitors" }));
         yield* Transaction.atomically(
-          Aggregate.execute(Note, "n-1", new Write({ tags: ["a"], at: 1n })),
+          Aggregate.send(Note, "n-1", new Write({ tags: ["a"], at: 1n })),
         );
         const selects: Array<string> = [];
         const recording: Statement.Transformer = (statement) =>
@@ -209,7 +209,7 @@ export const suite = (driver: Driver) => {
         expect(failure).toMatchObject({ aggregate: "Note", id: "n-2" });
         expect(
           yield* errorTag(
-            Transaction.atomically(Aggregate.execute(Note, "n-2", new Retag({ tags: ["new"] }))),
+            Transaction.atomically(Aggregate.send(Note, "n-2", new Retag({ tags: ["new"] }))),
           ),
         ).toEqual(Option.some("StoredStateInvalid"));
       }),
@@ -231,7 +231,7 @@ export const suite = (driver: Driver) => {
         );
         expect(yield* save(Option.some(0n))).toBe(1n);
         expect(yield* errorTag(save(Option.some(0n)))).toEqual(Option.some("VersionConflict"));
-        expect(yield* errorTag(execute(new Increment({ by: 1 }), "missing"))).toEqual(
+        expect(yield* errorTag(send(new Increment({ by: 1 }), "missing"))).toEqual(
           Option.some("AggregateNotFound"),
         );
       }),
@@ -243,8 +243,8 @@ export const suite = (driver: Driver) => {
     () =>
       provide(
         Effect.gen(function* () {
-          yield* execute(new Open({ title: "Visitors" }));
-          const exit = yield* Effect.exit(execute(new Increment({ by: -1 })));
+          yield* send(new Open({ title: "Visitors" }));
+          const exit = yield* Effect.exit(send(new Increment({ by: -1 })));
           expect(Exit.findErrorOption(exit)).toEqual(Option.some(new Negative({ count: -1 })));
           expect(Option.map(yield* load(), ({ version }) => version)).toEqual(Option.some(0n));
           expect(yield* outbox).toHaveLength(1);
@@ -255,7 +255,7 @@ export const suite = (driver: Driver) => {
   it.effect("reports a broken unique constraint by name as ConstraintViolated", () =>
     provide(
       Effect.gen(function* () {
-        yield* execute(new Open({ title: "Visitors" }));
+        yield* send(new Open({ title: "Visitors" }));
         const exit = yield* Effect.exit(
           Transaction.atomically(
             Counter.Repository.use((repo) =>
@@ -287,7 +287,7 @@ export const suite = (driver: Driver) => {
           const failed = yield* Effect.exit(
             Transaction.atomically(
               Effect.andThen(
-                Aggregate.execute(Counter, "c-1", new Open({ title: "Visitors" })),
+                Aggregate.send(Counter, "c-1", new Open({ title: "Visitors" })),
                 Effect.fail("abandoned" as const),
               ),
             ),
@@ -298,11 +298,11 @@ export const suite = (driver: Driver) => {
 
           const inner = yield* Transaction.atomically(
             Effect.gen(function* () {
-              yield* Aggregate.execute(Counter, "c-1", new Open({ title: "Visitors" }));
+              yield* Aggregate.send(Counter, "c-1", new Open({ title: "Visitors" }));
               return yield* Effect.exit(
                 Transaction.atomically(
                   Effect.andThen(
-                    Aggregate.execute(Counter, "c-1", new Increment({ by: 1 })),
+                    Aggregate.send(Counter, "c-1", new Increment({ by: 1 })),
                     Effect.fail("abandoned" as const),
                   ),
                 ),
@@ -324,9 +324,9 @@ export const suite = (driver: Driver) => {
         yield* Transaction.atomically(
           Effect.all(
             [
-              Aggregate.execute(Counter, "c-1", new Open({ title: "One" })),
-              Aggregate.execute(Counter, "c-2", new Open({ title: "Two" })),
-              Aggregate.execute(Note, "n-1", new Write({ tags: [], at: 0n })),
+              Aggregate.send(Counter, "c-1", new Open({ title: "One" })),
+              Aggregate.send(Counter, "c-2", new Open({ title: "Two" })),
+              Aggregate.send(Note, "n-1", new Write({ tags: [], at: 0n })),
             ],
             { concurrency: 1 },
           ),

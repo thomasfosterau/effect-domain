@@ -63,7 +63,7 @@ const names = (rows: ReadonlyArray<{ readonly name: string }>) => rows.map((row)
 const post = Query.fields<{ readonly title: string }>();
 
 const run = (id: string, command: Aggregate.CommandOf<typeof Ledgers>) =>
-  Transaction.atomically(Aggregate.execute(Ledgers, id, command));
+  Transaction.atomically(Aggregate.send(Ledgers, id, command));
 
 describe("Tenancy", () => {
   it("declares a tenant-scoped type by its tenant stamp, which its subtypes inherit", () => {

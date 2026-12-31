@@ -24,7 +24,7 @@ import {
   SharedList,
 } from "./fixtures/SharedList.ts";
 
-export const executed = Aggregate.execute(
+export const receipt = Aggregate.send(
   SharedList,
   ListId.make("l-1"),
   new AddMember({ userId: "u" }),
@@ -32,7 +32,7 @@ export const executed = Aggregate.execute(
 
 // The error channel is the handlers' and constraints' rejections plus the
 // kernel's own failures; `ConstraintViolated` itself never reaches it.
-expectTypeOf<Effect.Error<typeof executed>>().toEqualTypeOf<
+expectTypeOf<Effect.Error<typeof receipt>>().toEqualTypeOf<
   | AlreadyMember
   | OwnerTaken
   | AggregateNotFound
@@ -45,7 +45,7 @@ expectTypeOf<Effect.Error<typeof executed>>().toEqualTypeOf<
 >();
 
 // It needs the aggregate's repository, the outbox and an open transaction.
-expectTypeOf<Effect.Services<typeof executed>>().toEqualTypeOf<
+expectTypeOf<Effect.Services<typeof receipt>>().toEqualTypeOf<
   Repository.For<"SharedList"> | Outbox | InTransaction
 >();
 
@@ -57,7 +57,7 @@ expectTypeOf<Aggregate.RejectionOf<typeof SharedList>>().toEqualTypeOf<
 >();
 
 // @ts-expect-error an id must be the aggregate's own id type
-export const unbranded = Aggregate.execute(SharedList, "l-1", new CreateList({ owner: "u" }));
+export const unbranded = Aggregate.send(SharedList, "l-1", new CreateList({ owner: "u" }));
 
 class Unrelated extends Schema.TaggedClass<Unrelated, { readonly brand: unique symbol }>()(
   "Unrelated",
@@ -65,4 +65,4 @@ class Unrelated extends Schema.TaggedClass<Unrelated, { readonly brand: unique s
 ) {}
 
 // @ts-expect-error a command the aggregate does not handle
-export const foreign = Aggregate.execute(SharedList, ListId.make("l-1"), new Unrelated());
+export const foreign = Aggregate.send(SharedList, ListId.make("l-1"), new Unrelated());

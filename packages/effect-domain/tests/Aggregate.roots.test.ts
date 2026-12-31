@@ -49,7 +49,7 @@ const given = [
 const withWorks = Testing.repository(Works, { given }).pipe(Layer.provideMerge(Testing.layer));
 
 const run = (id: string, command: Aggregate.CommandOf<typeof Works>) =>
-  Transaction.atomically(Aggregate.execute(Works, id, command));
+  Transaction.atomically(Aggregate.send(Works, id, command));
 
 describe("partition", () => {
   it("gives each type the aggregate of the root it descends from", () => {
@@ -142,11 +142,11 @@ describe("forRoot", () => {
   });
 });
 
-describe("execute on a rooted aggregate", () => {
+describe("send on a rooted aggregate", () => {
   it.effect("inherits a root command down the extent", () =>
     Effect.gen(function* () {
-      const executed = yield* run("n-1", new Retitle({ title: "Sanditon" }));
-      expect(executed.state).toEqual(
+      const receipt = yield* run("n-1", new Retitle({ title: "Sanditon" }));
+      expect(receipt.state).toEqual(
         Type.of(Novel, { title: "Sanditon", isbn: "2", genre: "romance" }),
       );
     }).pipe(Effect.provide(withWorks)),
@@ -206,10 +206,8 @@ describe("execute on a rooted aggregate", () => {
 
   it.effect("dispatches a cross-root type's commands in the aggregate it is assigned to", () =>
     Effect.gen(function* () {
-      const executed = yield* Transaction.atomically(
-        Aggregate.execute(Events, "s-1", new Describe()),
-      );
-      expect(executed.events).toEqual([new Described({ by: "Seminar" })]);
+      const receipt = yield* Transaction.atomically(Aggregate.send(Events, "s-1", new Describe()));
+      expect(receipt.events).toEqual([new Described({ by: "Seminar" })]);
     }).pipe(
       Effect.provide(
         Testing.repository(Events, {

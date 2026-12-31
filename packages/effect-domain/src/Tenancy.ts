@@ -1,6 +1,6 @@
 /**
  * The tenant scope: a tenant-scoped type's instances carry the tenant they
- * were created in, and `Aggregate.execute` rejects a command from any other
+ * were created in, and `Aggregate.send` rejects a command from any other
  * (`TENANT-001`). A repository's `load` refuses another tenant's instance
  * (`Aggregate.scopeLoaded`), and `Read.run` confines every row and
  * relationship walk to the current tenant (`Read.narrow`).

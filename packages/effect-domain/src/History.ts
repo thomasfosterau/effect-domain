@@ -198,7 +198,7 @@ export class CurrentDetails extends Context.Service<CurrentDetails, Details>()(
  *
  * const program = Transaction.atomically(
  *   Effect.gen(function* () {
- *     yield* Aggregate.execute(Counter, "c-1", new Count()).pipe(
+ *     yield* Aggregate.send(Counter, "c-1", new Count()).pipe(
  *       History.withDetails({ note: "Recount" }),
  *     )
  *     const history = yield* Counter.History

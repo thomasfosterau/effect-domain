@@ -211,7 +211,7 @@ export const constraintName = (domain: string, field: string): string => `${doma
 /**
  * Turn each relationship constraint of an aggregate's types into the typed
  * rejection `RelationshipOutOfRange`, so a command that names a missing
- * target, or one outside the range's extent, fails in `execute`'s error
+ * target, or one outside the range's extent, fails in `send`'s error
  * channel and writes nothing (`REL-001`). `type` is the type the aggregate's
  * state ranges over; every relationship of every type in its extent is
  * covered. A rooted aggregate stays rooted: the result keeps its `root`,

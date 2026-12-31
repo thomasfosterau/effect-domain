@@ -34,9 +34,7 @@ const withStagedLedgers = Testing.repository(Ledgers).pipe(
 );
 
 const run = (command: Aggregate.CommandOf<typeof Ledgers>) =>
-  Transaction.atomically(Aggregate.execute(Ledgers, "l-1", command)).pipe(
-    Tenancy.withTenant("acme"),
-  );
+  Transaction.atomically(Aggregate.send(Ledgers, "l-1", command)).pipe(Tenancy.withTenant("acme"));
 
 const entries = (window: History.Window = { limit: 10 }) =>
   Transaction.atomically(Ledgers.History.use((history) => history.entries("l-1", window)));
@@ -117,13 +115,13 @@ describe.each([
   );
 });
 
-describe("Aggregate.execute with an expected version (HISTORY-002)", () => {
+describe("Aggregate.send with an expected version (HISTORY-002)", () => {
   it.effect("fails StaleVersion before deciding, and writes nothing", () =>
     Effect.gen(function* () {
       yield* renamed;
       const rename = (expected: bigint) =>
         Transaction.atomically(
-          Aggregate.execute(Ledgers, "l-1", new Rename({ name: "Till" }), { expected }),
+          Aggregate.send(Ledgers, "l-1", new Rename({ name: "Till" }), { expected }),
         ).pipe(inAcme);
       expect(yield* Effect.flip(rename(0n))).toEqual(
         new StaleVersion({ aggregate: "Ledger", id: "l-1", expected: 0n, actual: 1n }),

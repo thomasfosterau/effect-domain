@@ -921,8 +921,8 @@ export function evaluate(
  * const AllNotes = Read.make("AllNotes", { ontology, type: Note })
  *
  * const program = Effect.gen(function* () {
- *   yield* Transaction.atomically(Aggregate.execute(Notes, "n-1", new Write({ text: "ours" })))
- *   yield* Transaction.atomically(Aggregate.execute(Notes, "n-2", new Write({ text: "theirs" }))).pipe(
+ *   yield* Transaction.atomically(Aggregate.send(Notes, "n-1", new Write({ text: "ours" })))
+ *   yield* Transaction.atomically(Aggregate.send(Notes, "n-2", new Write({ text: "theirs" }))).pipe(
  *     Tenancy.withTenant("globex"),
  *   )
  *   return yield* Read.run(AllNotes, {}, Query.make())

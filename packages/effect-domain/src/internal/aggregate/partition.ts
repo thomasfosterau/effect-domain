@@ -13,7 +13,7 @@ import * as Stamp from "../../Stamp.ts";
 import * as Type from "../../Type.ts";
 import type {
   ConstraintRejection,
-  HandlerContext,
+  DecideContext,
   MembersOf,
   MessageSchema,
   Partition,
@@ -403,7 +403,7 @@ const traitHandlers = (
               (
                 instance: Type.Instance<Type.Any>,
                 command: Tagged,
-                context: HandlerContext<unknown>,
+                context: DecideContext<unknown>,
               ) =>
                 Effect.map(
                   traitHandler.decide(instance, command, context),

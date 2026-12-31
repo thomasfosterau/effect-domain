@@ -49,10 +49,10 @@ expectTypeOf(Works.state.Type).toEqualTypeOf<
   Type.Instance<typeof Work | typeof Book | typeof Novel | typeof Recording | typeof Audiobook>
 >();
 
-export const executed = Aggregate.execute(Works, "w-1", new Describe());
+export const receipt = Aggregate.send(Works, "w-1", new Describe());
 
 // A command declared below the root adds `CommandNotApplicable`; a refinement adds its rejection.
-expectTypeOf<Effect.Error<typeof executed>>().toEqualTypeOf<
+expectTypeOf<Effect.Error<typeof receipt>>().toEqualTypeOf<
   | CommandNotApplicable
   | InvalidRefinement
   | AggregateNotFound
@@ -63,7 +63,7 @@ expectTypeOf<Effect.Error<typeof executed>>().toEqualTypeOf<
   | StoredStateInvalid
   | TransientFailure
 >();
-expectTypeOf<Repository.For<"Work">>().toExtend<Effect.Services<typeof executed>>();
+expectTypeOf<Repository.For<"Work">>().toExtend<Effect.Services<typeof receipt>>();
 
 // A type outside the aggregate cannot declare its commands.
 // @ts-expect-error Seminar belongs to the Event aggregate.

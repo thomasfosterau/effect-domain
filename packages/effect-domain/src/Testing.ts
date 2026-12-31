@@ -209,7 +209,7 @@ export const layer: Layer.Layer<Transaction | Outbox | MemoryBackend> = makeLaye
  * const Counter = Aggregate.make("Counter", { id: Schema.String, state: Schema.Finite, events: [] })
  *   .handles(Count, (n) => Effect.succeed(Decision.accept(n + 1)))
  *
- * const program = Transaction.atomically(Aggregate.execute(Counter, "c-1", new Count()))
+ * const program = Transaction.atomically(Aggregate.send(Counter, "c-1", new Count()))
  * const backend = Testing.repository(Counter, { given: [["c-1", 0]] }).pipe(
  *   Layer.provideMerge(Testing.layerStaged()),
  * )

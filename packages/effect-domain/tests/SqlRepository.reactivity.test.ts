@@ -41,7 +41,7 @@ describe("Reactivity", () => {
       yield* sql`CREATE TABLE counters (id TEXT PRIMARY KEY, version INTEGER NOT NULL, title TEXT NOT NULL, count INTEGER NOT NULL)`;
       yield* SqlOutbox.createTable();
       yield* Transaction.atomically(
-        Aggregate.execute(Counter, "c-1", new Open({ title: "Visitors" })),
+        Aggregate.send(Counter, "c-1", new Open({ title: "Visitors" })),
       );
 
       const reads = yield* Ref.make(0);
@@ -61,12 +61,12 @@ describe("Reactivity", () => {
       yield* Effect.exit(
         Transaction.atomically(
           Effect.andThen(
-            Aggregate.execute(Counter, "c-1", new Increment({ by: 5 })),
+            Aggregate.send(Counter, "c-1", new Increment({ by: 5 })),
             Effect.fail("abandoned" as const),
           ),
         ),
       );
-      yield* Transaction.atomically(Aggregate.execute(Counter, "c-1", new Increment({ by: 1 })));
+      yield* Transaction.atomically(Aggregate.send(Counter, "c-1", new Increment({ by: 1 })));
       expect(yield* Queue.take(counts)).toEqual(Option.some(1));
       expect(yield* Ref.get(reads)).toBe(2);
     }).pipe(Effect.scoped, Effect.provide(live)),

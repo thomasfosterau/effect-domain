@@ -42,13 +42,13 @@ describe("SqlQueueOutbox on PostgreSQL", () => {
       const exit = yield* Effect.exit(
         Transaction.atomically(
           Effect.andThen(
-            Aggregate.execute(Counter, "q-1", new Open({ title: "Rolled back" })),
+            Aggregate.send(Counter, "q-1", new Open({ title: "Rolled back" })),
             Effect.fail("abandoned" as const),
           ),
         ),
       );
       expect(Exit.isFailure(exit)).toBe(true);
-      yield* Transaction.atomically(Aggregate.execute(Counter, "q-1", new Open({ title: "Kept" })));
+      yield* Transaction.atomically(Aggregate.send(Counter, "q-1", new Open({ title: "Kept" })));
       const queue = yield* SqlQueueOutbox.queue({ name: "queue-test" });
       const entry = yield* queue.take(Effect.succeed);
       expect(entry.events).toEqual([

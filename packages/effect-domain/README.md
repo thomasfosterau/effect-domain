@@ -12,7 +12,7 @@ Its model of commands, events, rejections and pure `decide` functions follows [A
 | Import | What it is |
 | --- | --- |
 | `@thomasfosterau/effect-domain` | Every module below except `Testing`, as a namespace. |
-| `./Aggregate` | `make`, `.creates`, `.handles`, `.onConstraint`, `execute`, `revert`. |
+| `./Aggregate` | `make`, `.creates`, `.handles`, `.onConstraint`, `send`, `revert`. |
 | `./Type` | `make`, `of`, `refine`, `isSubtypeOf`: the types of an ontology and their instances. |
 | `./Ontology` | `make`: a closed set of types, with each type's extent, its instance schema, and its relationships and inverses. |
 | `./VersionTree` | `define`: a hierarchy of levels, markers and leaves, whose every change appends a version; checked at module load, with each level's path and the leaves below it; `fromOntology` derives one from an `Ontology`, every type a leaf. The model only: an adapter stores it (effect-orm's `effect-orm-domain`). |
@@ -22,15 +22,16 @@ Its model of commands, events, rejections and pure `decide` functions follows [A
 | `./Locale` | `patch`, `resolve`, `stale`, `isStale`: translatable fields in a base locale and per-locale facets with lineage (experimental, ADR-0012). |
 | `./Read` | `make`, `.where`, `evaluate`, `narrow`, `run`: reads of a type's extent, filtered, sorted and windowed by effect-ext's `Query`, with their in-memory implementation and the `Implementation` port a backend fills. |
 | `./Relationship` | `one`, `many`: relationship fields holding target ids; `declarationOf`; `rejectOutOfRange`. |
-| `./Tenancy` | `fields`, `CurrentTenant`, `withTenant`: the tenant scope `execute`, `load` and `Read.run` enforce. |
+| `./Tenancy` | `fields`, `CurrentTenant`, `withTenant`: the tenant scope `send`, `load` and `Read.run` enforce. |
 | `./Audit` | `fields`, `CurrentActor`, `withActor`: created and updated stamps, set at commit. |
 | `./Archive` | `fields`, the `Archive` and `Restore` commands and their handlers and events, and `isActive`, the default read filter. |
-| `./Stamp` | `stamped`, `apply`: the stamped fields `execute` fills at commit. |
+| `./Stamp` | `stamped`, `apply`: the stamped fields `send` fills at commit. |
 | `./OpenStatement` | The open statements an instance carries beside its declared fields, `merge` and `assertedClasses`. |
 | `./Decision` | `accept`, `unchanged`: what a handler returns. |
 | `./Transaction` | The `Transaction` port, `atomically` and the `InTransaction` marker; `staged`, `makeJournal` and `stage` for backends without interactive transactions. |
 | `./Repository` | The repository port and `Version`. |
 | `./History` | The history port of a backend that keeps versions, the `Change` each save carries, `withDetails`, and `reapply` for `Aggregate.revert`. |
+| `./Policy` | `on`, `send`, `run`: reactions of the form "when this event is recorded, send that command", run in one transaction (experimental). |
 | `./Outbox` | The outbox port and its `Entry`. |
 | `./Errors` | `AggregateNotFound`, `AggregateAlreadyExists`, `VersionConflict`, `ConstraintViolated`, `TransientFailure`, `DeclarationError`, `InvalidRefinement`, `RelationshipOutOfRange`. |
 | `./Testing` | An in-memory backend for every port, in either transaction mode (`layer`, `layerStaged`), reads over it (`reads`), and the read conformance suite (`readConformance`, `verifyReads`). |
@@ -69,7 +70,7 @@ const DomainLive = Layer.mergeAll(
   }),
 ).pipe(Layer.provide(PgClient.layer({ url })));
 
-const program = Transaction.atomically(Aggregate.execute(SharedList, "l-1", new Rename({ title })));
+const program = Transaction.atomically(Aggregate.send(SharedList, "l-1", new Rename({ title })));
 ```
 
 - The statements use `INSERT … ON CONFLICT … DO NOTHING` and `RETURNING`, which PostgreSQL and SQLite 3.35+ run.

@@ -124,7 +124,7 @@ describe("Type.refine", () => {
 const backend = () => Testing.repository(AgentAggregate).pipe(Layer.provideMerge(Testing.layer));
 
 const run = (command: Aggregate.CommandOf<typeof AgentAggregate>) =>
-  Transaction.atomically(Aggregate.execute(AgentAggregate, "Q7259", command));
+  Transaction.atomically(Aggregate.send(AgentAggregate, "Q7259", command));
 
 const stored = Transaction.atomically(
   AgentAggregate.Repository.use((repository) => repository.load("Q7259")),

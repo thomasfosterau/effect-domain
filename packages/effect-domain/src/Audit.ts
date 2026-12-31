@@ -11,7 +11,7 @@ import * as Schema from "effect/Schema";
 import * as Stamp from "./Stamp.ts";
 
 /**
- * Who is acting: the id `Aggregate.execute` stamps into `createdBy` and
+ * Who is acting: the id `Aggregate.send` stamps into `createdBy` and
  * `updatedBy`. Without it, both are stamped empty.
  *
  * @category services

@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { Aggregate, Decision } from "@thomasfosterau/effect-domain";
 
-// Two aggregates a saga spans: an order, and the stock its lines reserve.
+// Two aggregates one transaction spans: an order, and the stock its lines reserve.
 
 export class Placed extends Schema.TaggedClass<Placed, { readonly brand: unique symbol }>()(
   "Placed",

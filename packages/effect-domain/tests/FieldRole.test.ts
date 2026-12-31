@@ -82,7 +82,7 @@ describe("derived payload shapes", () => {
 const backend = () => Testing.repository(AccountAggregate).pipe(Layer.provideMerge(Testing.layer));
 
 const run = (command: Aggregate.CommandOf<typeof AccountAggregate>) =>
-  Transaction.atomically(Aggregate.execute(AccountAggregate, "acct-1", command));
+  Transaction.atomically(Aggregate.send(AccountAggregate, "acct-1", command));
 
 const stored = Transaction.atomically(
   AccountAggregate.Repository.use((repository) => repository.load("acct-1")),

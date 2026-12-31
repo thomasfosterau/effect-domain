@@ -1,5 +1,5 @@
 /**
- * Stamped fields: kernel-managed fields `Aggregate.execute` fills at commit
+ * Stamped fields: kernel-managed fields `Aggregate.send` fills at commit
  * from the commit's time, actor and tenant. `Audit`, `Tenancy` and `Archive`
  * declare them; a handler never sets one (`FIELD-001`, `STAMP-001`).
  *
@@ -90,7 +90,7 @@ export const fieldsOf = (type: Type.Any, kind: Kind): ReadonlyArray<string> =>
   );
 
 /**
- * The time, actor and tenant of one commit, as `Aggregate.execute` reads
+ * The time, actor and tenant of one commit, as `Aggregate.send` reads
  * them from `Clock`, `Audit.CurrentActor` and `Tenancy.CurrentTenant`, and
  * whether the command archives or restores the instance.
  *

@@ -81,7 +81,7 @@ const archivedAt = (instance: Type.Instance<Type.Any>): boolean => {
 
 /**
  * The handler for {@link Archive}: `Archived`, or `Unchanged` when the
- * instance is archived already. `Aggregate.execute` stamps `archivedAt`.
+ * instance is archived already. `Aggregate.send` stamps `archivedAt`.
  *
  * @category handlers
  * @since 0.1.0
@@ -96,7 +96,7 @@ export const archive = <I extends Type.Instance<Type.Any>>(
 
 /**
  * The handler for {@link Restore}: `Restored`, or `Unchanged` when the
- * instance is not archived. `Aggregate.execute` clears `archivedAt`.
+ * instance is not archived. `Aggregate.send` clears `archivedAt`.
  *
  * @category handlers
  * @since 0.1.0

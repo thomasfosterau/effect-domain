@@ -3,7 +3,7 @@
 Converts `@thomasfosterau/effect-domain` aggregates, commands and events into [Alchemy Domain](https://alchemy.run/domain) (`@alchemy.run/domain`) ones, so the same `decide` is hosted by Alchemy (Cloudflare Durable Objects, Effect Cluster, Rivet or in memory) and specified with its given/when/then stories.
 
 > [!CAUTION]
-> Experimental and pre-1.0. Built on `@alchemy.run/domain` 2.0.0-beta.87, whose API may change in any beta.
+> Experimental and pre-1.0. Built on `@alchemy.run/domain` 2.0.0-beta.88, whose API may change in any beta.
 
 ## Modules
 
@@ -22,10 +22,13 @@ Converts `@thomasfosterau/effect-domain` aggregates, commands and events into [A
 | A rejection (`Schema.TaggedError`) | The same class, in every command's `rejects`, beside the kernel's errors |
 | `Decision.accept(state, events)` | `events`, then `<Name>Recorded { state }` |
 | `Decision.unchanged` | No events |
+| `Aggregate.send`, returning a `Receipt` | The client's `send`, returning a `Receipt` |
 
 effect-domain decides the next state, while Alchemy folds events into it, so a converted aggregate records one more event after each accepted command: `<Name>Recorded`, carrying the state the handler decided. `evolve` takes the state from it and ignores the other events, which views and policies still receive, typed, as Alchemy event values.
 
 Each converted command runs `Aggregate.decide`, so tenancy, archiving and the audit stamps hold: the commit's time is Alchemy's clock, and the actor and tenant are `Audit.CurrentActor` and `Tenancy.CurrentTenant` when the sender provides them (in a story, `Story.provide`).
+
+The terms the two libraries share, and those they use differently, are in [CONTEXT.md](https://github.com/thomasfosterau/effect-domain/blob/trunk/CONTEXT.md#alchemy-domains-terms).
 
 ## Usage
 
