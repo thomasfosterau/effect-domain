@@ -2,9 +2,6 @@
 
 One domain, declared once in [`src/Domain.ts`](src/Domain.ts), and everything a website needs from it: PostgreSQL tables, a JSON:API, a sync engine and linked data. It is not published.
 
-> [!NOTE]
-> This example can't be installed yet: its four adapters are not on npm, so it sits outside the pnpm workspace and CI does not check it.
-
 The domain is a blog with notes. A `CreativeWork` is an `Article`, a `BlogPosting` (which is an `Article`) or a `Note`; works have a `Person` as author, are about `Concept`s, and cite each other through `Citation`s. Works are drafted, edited, tagged, published and refined: `RefineToBlogPosting` turns an article into a blog post without changing its id, and a blog post overrides `Publish` to refuse one that is about nothing.
 
 | Module | What it adds | Adapter |
