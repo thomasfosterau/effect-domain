@@ -63,8 +63,11 @@
     "./SqlQueueOutbox": "./src/SqlQueueOutbox.ts",
     "./SqlRepository": "./src/SqlRepository.ts",
     "./SqlTransaction": "./src/SqlTransaction.ts",
+    "./DomainErrors": "./src/DomainErrors.ts",
+    "./DomainOntology": "./src/DomainOntology.ts",
     "./DomainPlatform": "./src/DomainPlatform.ts",
     "./DomainStore": "./src/DomainStore.ts",
+    "./DomainTrait": "./src/DomainTrait.ts",
     "./SqlDomainStore": "./src/SqlDomainStore.ts",
     "./Testing": "./src/Testing.ts"
   },
@@ -194,6 +197,14 @@
         "types": "./dist/SqlTransaction.d.ts",
         "default": "./dist/SqlTransaction.js"
       },
+      "./DomainErrors": {
+        "types": "./dist/DomainErrors.d.ts",
+        "default": "./dist/DomainErrors.js"
+      },
+      "./DomainOntology": {
+        "types": "./dist/DomainOntology.d.ts",
+        "default": "./dist/DomainOntology.js"
+      },
       "./DomainPlatform": {
         "types": "./dist/DomainPlatform.d.ts",
         "default": "./dist/DomainPlatform.js"
@@ -201,6 +212,10 @@
       "./DomainStore": {
         "types": "./dist/DomainStore.d.ts",
         "default": "./dist/DomainStore.js"
+      },
+      "./DomainTrait": {
+        "types": "./dist/DomainTrait.d.ts",
+        "default": "./dist/DomainTrait.js"
       },
       "./SqlDomainStore": {
         "types": "./dist/SqlDomainStore.d.ts",

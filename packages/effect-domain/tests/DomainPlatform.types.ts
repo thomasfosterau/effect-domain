@@ -39,7 +39,7 @@ expectTypeOf<DomainPlatform.EventOf<typeof Bank.Account>["_tag"]>().toEqualTypeO
 // A repository is asked for by name, for every aggregate given.
 expectTypeOf(DomainPlatform.layer([Accounts, Users])).toEqualTypeOf<
   Layer.Layer<
-    Platform | Transaction | SecureRandom.SecureRandom,
+    Platform | DomainPlatform.Reverts | Transaction | SecureRandom.SecureRandom,
     never,
     Transaction | Outbox | DomainStore | Repository.For<"Account"> | Repository.For<"User">
   >

@@ -20,25 +20,35 @@ import * as Result from "effect/Result";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import type { Aggregate, Tagged } from "../../Aggregate.ts";
+import type { Tagged } from "../../Aggregate.ts";
 import type { Address, DomainStore, Entry, Head } from "../../DomainStore.ts";
 import {
+  AggregateNotFound,
   type ConstraintViolated,
+  CrossTenantAccess,
+  InstanceArchived,
   ModelNotHostable,
+  StaleVersion,
+  type StoredStateInvalid,
   TransientFailure,
   VersionConflict,
+  VersionNotFound,
 } from "../../Errors.ts";
 import * as History from "../../History.ts";
 import type { Outbox } from "../../Outbox.ts";
 import type * as Repository from "../../Repository.ts";
-import * as Stamp from "../../Stamp.ts";
+import type * as Stamp from "../../Stamp.ts";
 import { InTransaction, type Transaction } from "../../Transaction.ts";
-import { currentCommit } from "../aggregate/send.ts";
+import { actionOf, checkExpected, currentCommit, encodeEvents, REVERT } from "../aggregate/send.ts";
+import { scopedKey } from "../scopedKey.ts";
 import { drain, enqueue } from "./frame.ts";
+import * as Instance from "./instance.ts";
 import {
   aggregateRules,
   decisionRules,
+  decodeEvents,
   decodeJson,
+  decodersOf,
   encodeJson,
   type Sent,
   tagOf,
@@ -46,9 +56,38 @@ import {
 
 /** A kernel aggregate made from an Alchemy one, with its types erased, and its repository. */
 export interface Stored {
-  readonly aggregate: Aggregate<string, string, unknown, Tagged, Tagged, unknown>;
+  readonly aggregate: Instance.Erased;
   readonly repository: Repository.Repository<string, unknown>;
 }
+
+/** What a revert takes an instance back with (`HISTORY-001`), its aggregate's types erased. */
+export interface Reversal {
+  readonly version: Repository.Version;
+  readonly expected: Option.Option<Repository.Version>;
+  /** The past version, from the caller's `History` port. */
+  readonly past: Effect.Effect<
+    Option.Option<History.Past<unknown>>,
+    CrossTenantAccess | StoredStateInvalid | TransientFailure,
+    InTransaction
+  >;
+  readonly decide: (
+    current: unknown,
+    past: unknown,
+  ) => Effect.Effect<ReadonlyArray<Tagged>, Refused>;
+}
+
+/** What reverting an instance came to, or left as it was. */
+interface Reverted {
+  readonly state: unknown;
+  readonly version: Repository.Version;
+  readonly events: ReadonlyArray<Tagged>;
+}
+
+/** Reverts an instance of one hosted aggregate, by its encoded id. */
+export type Revert = (
+  id: string,
+  reversal: Reversal,
+) => Effect.Effect<Reverted, Refused | Conflict | StoredStateInvalid>;
 
 /** What every model on one platform runs on. */
 export interface Backend {
@@ -60,6 +99,8 @@ export interface Backend {
   readonly attempts: number;
   readonly maxDepth: number;
   readonly pollInterval: Duration.Input;
+  /** Filled as models are hosted, by aggregate name. */
+  readonly reverts: MutableHashMap.MutableHashMap<string, Revert>;
 }
 
 type Conflict = VersionConflict | TransientFailure;
@@ -73,15 +114,33 @@ const isConflict = Schema.is(Schema.Union([VersionConflict, TransientFailure]));
  */
 export const surfaceFailures = <A, E, R>(
   effect: Effect.Effect<A, E, R>,
-): Effect.Effect<A, E | Conflict, R> =>
+): Effect.Effect<A, E | Conflict, R> => surfaced(effect, isConflict);
+
+const surfaced = <A, E, R, Failure>(
+  effect: Effect.Effect<A, E, R>,
+  is: (defect: unknown) => defect is Failure,
+): Effect.Effect<A, E | Failure, R> =>
   Effect.catchCauseFilter(
     effect,
-    (cause) => Result.filterOrFail(Cause.findDefect(cause), isConflict, () => cause),
-    (conflict) => Effect.fail(conflict),
+    (cause) => Result.filterOrFail(Cause.findDefect(cause), is, () => cause),
+    (failure) => Effect.fail(failure),
   );
 
-/** A command was refused: fails its transaction, so that nothing it did stays. */
-class Refused extends Schema.TaggedError<Refused, { readonly brand: unique symbol }>()(
+/** Send with the version the caller saw (`HISTORY-002`). */
+export const expecting = <A, E, R>(
+  effect: Effect.Effect<A, E, R>,
+  version: Repository.Version,
+): Effect.Effect<A, E | StaleVersion, R> =>
+  surfaced(
+    Effect.provideService(effect, Instance.Expected, Option.some(version)),
+    Schema.is(StaleVersion),
+  );
+
+/**
+ * A command or a revert was refused: fails its transaction, so that nothing it did
+ * stays. A command's rejection is encoded, and a revert's is as it was raised.
+ */
+export class Refused extends Schema.TaggedError<Refused, { readonly brand: unique symbol }>()(
   "effect-domain/DomainPlatform/Refused",
   { rejection: Schema.Unknown },
 ) {}
@@ -91,15 +150,6 @@ const rejected = ({ rejection }: Refused) => ({ _tag: "Rejected" as const, rejec
 /** A conflict a staged transaction has already run again for; more attempts would repeat its own. */
 const wasRetried = (failure: Conflict) =>
   Schema.is(TransientFailure)(failure) && Schema.is(VersionConflict)(failure.cause);
-
-const hasFields = (
-  schema: Schema.Top,
-): schema is Schema.Top & { readonly fields: Schema.Struct.Fields } =>
-  Predicate.hasProperty(schema, "fields");
-const hasMembers = (
-  schema: Schema.Top,
-): schema is Schema.Top & { readonly members: ReadonlyArray<Schema.Top> } =>
-  Predicate.hasProperty(schema, "members");
 
 /** What Alchemy hands a platform to store is JSON, which it types `unknown`. */
 // SAFETY: Alchemy's kernel makes each with `Schema.toCodecJson`, or from numbers and strings.
@@ -124,13 +174,67 @@ interface Decided {
   readonly events: ReadonlyArray<Alchemy.StoredEvent>;
 }
 
-/** A command's class, with the rejections a broken constraint may become, and its value. */
-interface Command extends Sent {
-  readonly class: AlchemyDecision.Any["command"];
+/** What was decided, as it is saved: `state` with its stamps, and `saved`, the same decoded. */
+interface Settled extends Decided {
+  readonly by: Stamp.Commit;
+  readonly saved: unknown;
 }
 
+/** What decided on an instance: a command, or a revert. */
+interface Change extends Sent {
+  readonly tag: string;
+  /** Refuses with a rejection the kernel raised because of `cause`. */
+  readonly refuse: (rejection: unknown, cause: unknown) => Effect.Effect<never, Refused>;
+}
+
+/** What a revert is to a transition, which is given the command that made each step. */
+const Reverting = Schema.TaggedStruct(REVERT, { version: Schema.BigInt });
+
+type CommandClass = AlchemyDecision.Any["command"];
+
+const isTagged = Schema.is(Schema.Struct({ _tag: Schema.String }));
+
+/** The class of `command` that a kernel rejection stands for, by its tag, and its value. */
+const declaredBy = (command: CommandClass, rejection: unknown) =>
+  Option.orElse(
+    Option.map(
+      Array.findFirst(command.rejects, (each) => Schema.is(each)(rejection)),
+      (declared) => ({ declared, instance: rejection }),
+    ),
+    () =>
+      Option.map(
+        Array.findFirst(
+          command.rejects,
+          (each) =>
+            isTagged(rejection) &&
+            Predicate.hasProperty(each, "tag") &&
+            each.tag === rejection._tag,
+        ),
+        // `DomainErrors` has each kernel error's fields, under its tag.
+        (declared) => ({ declared, instance: new declared(rejection) }),
+      ),
+  );
+
+/**
+ * A command as a {@link Change}: refused with the rejection it declares under the
+ * same tag, encoded, and a defect when it declares none.
+ */
+const sentAs = (command: CommandClass, value: Alchemy.Json): Change => ({
+  class: command,
+  tag: command.tag,
+  value,
+  refuse: (rejection, cause) =>
+    Option.match(declaredBy(command, rejection), {
+      onNone: () => Effect.die(cause),
+      onSome: ({ declared, instance }) =>
+        Effect.flatMap(encodeJson(declared)(instance), (json) =>
+          Effect.fail(new Refused({ rejection: json })),
+        ),
+    }),
+});
+
 /** Everything a hosted aggregate needs to be read and written. */
-interface AggregateHost extends Stored {
+interface AggregateHost extends Stored, Instance.Bridge {
   readonly kit: Alchemy.AggregateKit;
   readonly decodeId: (id: string) => Effect.Effect<string>;
   readonly decodeState: (state: Alchemy.Json) => Effect.Effect<unknown>;
@@ -188,12 +292,16 @@ export const makeModel = (
       ),
     );
 
+  /** Run `work`, then the deliveries it queued, whose own commands expect no version. */
+  const delivering = <A, E>(work: Effect.Effect<A, E, InTransaction>) =>
+    Effect.tap(work, () => Effect.provideService(drain, Instance.Expected, Option.none()));
+
   /** Handle a command: decide and save, then run the deliveries before the transaction ends. */
   const handled = <A>(
     work: Effect.Effect<A, Refused | Conflict, InTransaction>,
   ): Effect.Effect<A | ReturnType<typeof rejected>> =>
     Effect.catchTag(
-      atomically(Effect.tap(work, () => drain)),
+      atomically(delivering(work)),
       "effect-domain/DomainPlatform/Refused",
       (refused) => Effect.succeed(rejected(refused)),
     );
@@ -202,63 +310,102 @@ export const makeModel = (
   const instanceAddress = (name: string, id: string) => addressOf(`aggregate/${name}`, id);
 
   const load = Effect.fnUntraced(function* (host: AggregateHost, id: string) {
-    const loaded = yield* Effect.catchTags(host.repository.load(yield* host.decodeId(id)), {
-      CrossTenantAccess: Effect.die,
-      StoredStateInvalid: Effect.die,
-    });
+    const loaded = yield* Effect.catchTag(
+      host.repository.load(yield* host.decodeId(id)),
+      "StoredStateInvalid",
+      Effect.die,
+    );
     const state = yield* Option.match(loaded, {
       onNone: () => Effect.succeed(null),
-      onSome: (current) => host.encodeState(current.state),
+      onSome: (current) => host.encodeState(host.toAlchemy(current.state)),
     });
 
     return { loaded, state };
   });
 
   /** Read an instance to decide on it: its stream first, which locks it where the database can. */
-  const open = Effect.fnUntraced(function* (host: AggregateHost, id: string) {
+  const open = Effect.fnUntraced(function* (host: AggregateHost, id: string, change: Change) {
     const address = instanceAddress(host.kit.name, id);
     const head = yield* store.open(address);
-    const current = yield* load(host, id);
+    const current = yield* Effect.catchTag(load(host, id), "CrossTenantAccess", (denied) =>
+      change.refuse(denied, denied),
+    );
 
     return { host, id, stream: `${host.kit.name}/${id}`, address, head, ...current };
   });
 
   /** The rejection a broken constraint is declared to become, or a defect (`AGG-003`). */
-  const refuse = Effect.fnUntraced(function* (
+  const refuse = (
     { host, id }: Opened,
     violation: ConstraintViolated,
     state: unknown,
-    command: Command,
-  ) {
-    const rejection = yield* Option.match(
-      Record.get(host.aggregate.constraints, violation.constraint),
-      {
-        onNone: () => Effect.die(violation),
-        onSome: (reject) => Effect.succeed(reject(violation, { id, state })),
-      },
-    );
-    const declared = Array.findFirst(command.class.rejects, (each) => Schema.is(each)(rejection));
-    return yield* Option.match(declared, {
+    change: Change,
+  ): Effect.Effect<never, Refused> =>
+    Option.match(Record.get(host.aggregate.constraints, violation.constraint), {
       onNone: () => Effect.die(violation),
-      onSome: (rejects) =>
-        Effect.flatMap(encodeJson(rejects)(rejection), (json) =>
-          Effect.fail(new Refused({ rejection: json })),
+      onSome: (reject) => change.refuse(reject(violation, { id, state }), violation),
+    });
+
+  /** Refuses with `StaleVersion` when the instance is not at the version the caller saw. */
+  const checkVersion = (
+    { host, id, loaded }: Opened,
+    expected: Option.Option<Repository.Version>,
+    change: Change,
+  ): Effect.Effect<void, Refused> =>
+    Option.match(expected, {
+      onNone: () => Effect.void,
+      onSome: (version) =>
+        Effect.catchTag(
+          checkExpected(host.kit.name, id, loaded, version),
+          "StaleVersion",
+          (stale) => change.refuse(stale, stale),
         ),
     });
-  });
 
-  /** Check what a command decided for an instance, then save it and record its events. */
-  const commit = Effect.fnUntraced(function* (
-    opened: Opened,
+  /**
+   * What was decided for an instance, stamped as it will be saved (`STAMP-001`).
+   * Whether it archives or restores is what its events folded to; anything else
+   * recorded on an archived instance is refused (`ARCHIVE-001`).
+   */
+  const settle = Effect.fnUntraced(function* (
+    { host, id, loaded }: Opened,
     decided: Decided,
-    command: Command,
+    change: Change,
     now: number,
   ) {
+    const { aggregate } = host;
+    const { name } = aggregate;
+    const next = yield* Effect.flatMap(host.decodeState(decided.state), (state) =>
+      Option.match(host.fromAlchemy(state), {
+        onNone: () => Effect.die(`${name}/${id} recorded events, but none that creates it`),
+        onSome: Effect.succeed,
+      }),
+    );
+    const previous = Option.map(loaded, ({ state }) => state);
+    const archiving = Instance.archivingOf(aggregate, previous, next);
+    if (archiving === "keep" && Option.exists(previous, Instance.isArchived(aggregate))) {
+      const archived = new InstanceArchived({ aggregate: name, id, command: change.tag });
+      return yield* change.refuse(archived, archived);
+    }
+    const by = { ...(yield* currentCommit), at: DateTime.makeUnsafe(now), archiving };
+    const saved = yield* Effect.catchTag(
+      Instance.stamp(aggregate, id, next, previous, by),
+      "CrossTenantAccess",
+      (denied) => change.refuse(denied, denied),
+    );
+    const state = Option.isNone(aggregate.concerns)
+      ? decided.state
+      : yield* host.encodeState(host.toAlchemy(saved));
+
+    return { ...decided, state, by, saved };
+  });
+
+  /** Check what was decided for an instance, then save it and record its events. */
+  const commit = Effect.fnUntraced(function* (opened: Opened, settled: Settled, change: Change) {
     const { host, id, stream, address, head, loaded } = opened;
-    const events = Array.map(decided.events, ({ event }) => event);
-    yield* host.check({ stream, before: opened.state, after: decided.state, events }, command);
-    const state = yield* host.decodeState(decided.state);
-    const { actor } = yield* currentCommit;
+    const { saved: state, by } = settled;
+    const events = Array.map(settled.events, ({ event }) => event);
+    yield* host.check({ stream, before: opened.state, after: settled.state, events }, change);
     const details = yield* Effect.serviceOption(History.CurrentDetails);
     const version = yield* host.repository
       .save({
@@ -266,28 +413,28 @@ export const makeModel = (
         expected: Option.map(loaded, (current) => current.version),
         state,
         change: {
-          action: Option.isNone(loaded) ? "create" : "update",
-          at: DateTime.makeUnsafe(now),
-          actor,
+          action: actionOf(Option.isNone(loaded), by.archiving),
+          at: by.at,
+          actor: by.actor,
           details: Option.getOrElse(details, () => History.noDetails),
         },
       })
       .pipe(
         Effect.catchTag("ConstraintViolated", (violation) =>
-          refuse(opened, violation, state, command),
+          refuse(opened, violation, state, change),
         ),
       );
     yield* store.save({
       address,
       expected: head.revision,
-      version: decided.version,
+      version: settled.version,
       snapshot: Option.none(),
-      entries: Array.map(decided.events, (row): Entry => ({
+      entries: Array.map(settled.events, (row): Entry => ({
         seq: row.envelope.seq,
         value: stored(row),
       })),
     });
-    return yield* outbox.record({
+    yield* outbox.record({
       aggregate: host.kit.name,
       id,
       version,
@@ -297,6 +444,8 @@ export const makeModel = (
         { concurrency: 1 },
       ),
     });
+
+    return version;
   });
 
   /** An instance's stored events past `after`. */
@@ -333,36 +482,77 @@ export const makeModel = (
       ),
     );
 
-  const sendTo = (aggregate: AlchemyAggregate.Any, host: AggregateHost) =>
-    Effect.fnUntraced(function* (
+  /**
+   * A command's reply, which Alchemy computed before the state was stamped, from
+   * the state as it is saved.
+   */
+  const replyTo = (aggregate: AlchemyAggregate.Any) => {
+    const { definition } = aggregate;
+    const decoders = decodersOf(definition.events);
+    return Effect.fnUntraced(function* (
+      { reply: schema, tag }: CommandClass,
+      { host }: Opened,
+      settled: Settled,
+      reply: Alchemy.Json,
+    ) {
+      const compute = Option.flatMap(Option.fromUndefinedOr(definition.reply), Record.get(tag));
+      if (
+        Option.isNone(host.aggregate.concerns) ||
+        Option.isNone(compute) ||
+        schema === undefined
+      ) {
+        return reply;
+      }
+      const events = yield* decodeEvents(
+        decoders,
+        Array.map(settled.events, ({ event }) => event),
+      );
+      // SAFETY: Alchemy types a reply to take its aggregate's state and events, erased here.
+      const replyOf = compute.value as (
+        state: unknown,
+        events: ReadonlyArray<unknown>,
+      ) => Schema.Top["Type"];
+      return yield* encodeJson(schema)(replyOf(host.toAlchemy(settled.saved), events));
+    });
+  };
+
+  const sendTo = (aggregate: AlchemyAggregate.Any, host: AggregateHost) => {
+    const replying = replyTo(aggregate);
+    return Effect.fnUntraced(function* (
       id: string,
       command: Alchemy.Json,
       meta: AlchemyAggregate.SendMeta,
     ): Effect.fn.Return<Alchemy.SendResult, Refused | Conflict, InTransaction> {
       const { kit } = host;
-      const opened = yield* open(host, id);
+      const sent = yield* commandClass(aggregate, command);
+      const change = sentAs(sent, command);
+      const opened = yield* open(host, id, change);
       const { address, head, state, stream } = opened;
-      const receipt = yield* store.receipt(address, meta.commandId);
+      const commandId = yield* scopedKey(meta.commandId);
+      const receipt = yield* store.receipt(address, commandId);
       if (Option.isSome(receipt)) {
         // SAFETY: only this handler writes an instance's receipts, each a `StoredResult`.
         return yield* resent(opened, receipt.value as unknown as Alchemy.StoredResult, meta);
       }
+      yield* checkVersion(opened, yield* Instance.Expected, change);
       const now = yield* Clock.currentTimeMillis;
       const result = yield* kit.handle({ ...meta, id, state, version: head.version, command, now });
       if (Predicate.isTagged(result, "Rejected")) {
         return yield* new Refused({ rejection: result.rejection });
       }
-      const { version, events, reply } = result;
-      yield* Array.match(events, {
-        onEmpty: () => store.confirm(address, head.revision),
+      const { version, events } = result;
+      const reply = yield* Array.match(events, {
+        onEmpty: () => Effect.as(store.confirm(address, head.revision), result.reply),
         onNonEmpty: () =>
-          Effect.flatMap(commandClass(aggregate, command), (sent) =>
-            commit(opened, result, { class: sent, value: command }, now),
-          ),
+          Effect.gen(function* () {
+            const settled = yield* settle(opened, result, change, now);
+            yield* commit(opened, settled, change);
+            return yield* replying(sent, opened, settled, result.reply);
+          }),
       });
       yield* store.recordReceipt(
         address,
-        meta.commandId,
+        commandId,
         stored(Alchemy.storedResult(version, events.length, reply, meta.fingerprint)),
       );
       yield* enqueue(result.deliveries, kit.deliver, backend.maxDepth);
@@ -372,6 +562,73 @@ export const makeModel = (
         receipt: { stream, version, events: Array.map(events, ({ event }) => event), reply },
       };
     });
+  };
+
+  /**
+   * Take an instance back to a past version with the events the caller records for
+   * it (`HISTORY-001`). Alchemy has no such command, so it is folded and saved as
+   * a decision's events are.
+   */
+  const revertOn =
+    (host: AggregateHost): Revert =>
+    (id, { version, expected, past, decide }) =>
+      surfaceFailures(
+        atomically(
+          delivering(
+            Effect.gen(function* () {
+              const { aggregate, kit } = host;
+              const change: Change = {
+                class: Reverting,
+                tag: REVERT,
+                value: yield* encodeJson(Reverting)({ _tag: REVERT, version }),
+                refuse: (rejection) => Effect.fail(new Refused({ rejection })),
+              };
+              // Read before the load, so that nothing is read between the load and the save (`AGG-001`).
+              const before = yield* Effect.catchTag(past, "CrossTenantAccess", (denied) =>
+                change.refuse(denied, denied),
+              );
+              const opened = yield* open(host, id, change);
+              const { address, head, loaded, state, stream } = opened;
+              if (Option.isNone(loaded)) {
+                const missing = new AggregateNotFound({ aggregate: kit.name, id });
+                return yield* change.refuse(missing, missing);
+              }
+              const current = loaded.value;
+              yield* checkVersion(opened, expected, change);
+              if (Instance.isArchived(aggregate)(current.state)) {
+                const archived = new InstanceArchived({ aggregate: kit.name, id, command: REVERT });
+                return yield* change.refuse(archived, archived);
+              }
+              if (Option.isNone(before)) {
+                const unknown = new VersionNotFound({ aggregate: kit.name, id, version });
+                return yield* change.refuse(unknown, unknown);
+              }
+              const events = yield* decide(current.state, before.value.state);
+              if (Array.isReadonlyArrayEmpty(events)) {
+                yield* store.confirm(address, head.revision);
+                return { ...current, events };
+              }
+              const now = yield* Clock.currentTimeMillis;
+              const commandId = `revert/${stream}/${head.version + 1}`;
+              const encoded = yield* encodeEvents(aggregate.events, events);
+              const recorded = yield* kit.record({
+                id,
+                state,
+                version: head.version,
+                events: Array.map(encoded, ({ payload }) => payload),
+                commandId,
+                now,
+                correlationId: commandId,
+              });
+              const settled = yield* settle(opened, recorded, change, now);
+              const saved = yield* commit(opened, settled, change);
+              yield* enqueue(recorded.deliveries, kit.deliver, backend.maxDepth);
+
+              return { state: settled.saved, version: saved, events };
+            }),
+          ),
+        ),
+      );
 
   const unscheduled = Effect.die(
     new ModelNotHostable({ model, message: "scheduled commands are not supported yet" }),
@@ -403,19 +660,6 @@ export const makeModel = (
       (before, after) => before.version === after.version,
     );
 
-  /** The fields `send` stamps on a rooted aggregate, which nothing would fill or check here. */
-  const stampedFields = (state: Schema.Top): ReadonlyArray<string> =>
-    Array.flatMap(hasMembers(state) ? state.members : [state], (each) =>
-      hasFields(each)
-        ? Array.map(
-            Array.filter(Record.toEntries(each.fields), ([, field]) =>
-              Option.isSome(Stamp.kindOf(field)),
-            ),
-            ([name]) => name,
-          )
-        : [],
-    );
-
   const hostAggregate: Alchemy.ModelHost["aggregate"] = Effect.fnUntraced(
     function* (aggregate, kit) {
       const { definition, aggregateName: name } = aggregate;
@@ -423,14 +667,16 @@ export const makeModel = (
       if (Option.isNone(given)) {
         return yield* unhostable(`${name} is not one of the aggregates given to the platform`);
       }
-      // Asked for by schema: `onConstraint` makes a new aggregate of the same ones.
-      if (given.value.aggregate.state !== definition.state) {
+      const bridge = Instance.bridgeOf(given.value.aggregate, definition);
+      if (Option.isNone(bridge)) {
         return yield* unhostable(`the platform was given another aggregate named ${name}`);
       }
-      const stamps = stampedFields(definition.state);
+      const stamps = Option.isNone(given.value.aggregate.concerns)
+        ? Instance.strayStamps(definition.state)
+        : [];
       if (Array.isReadonlyArrayNonEmpty(stamps)) {
         return yield* unhostable(
-          `${name} has stamped fields (${Array.join(stamps, ", ")}), which are not supported yet`,
+          `${name} has stamped fields (${Array.join(stamps, ", ")}), which only a type's instance has filled: declare it with DomainOntology`,
         );
       }
       yield* claim(name);
@@ -438,6 +684,7 @@ export const makeModel = (
       const decodeId = decodeJson(definition.id);
       const host: AggregateHost = {
         ...given.value,
+        ...bridge.value,
         kit,
         // SAFETY: an Alchemy aggregate's id decodes to a string.
         decodeId: (id) => decodeId(id) as Effect.Effect<string>,
@@ -446,16 +693,26 @@ export const makeModel = (
         check: aggregateRules(aggregate, kit),
       };
       MutableHashMap.set(aggregates, name, host);
+      MutableHashMap.set(backend.reverts, name, revertOn(host));
       const send = sendTo(aggregate, host);
+      /** An instance for a reader, whose client has no failure to be refused another tenant's with. */
+      const visible = (id: string) =>
+        Effect.catchTag(load(host, id), "CrossTenantAccess", Effect.die);
       // The version is read first, so that a state read later is never older than it.
       const state = (id: string) =>
         atomically(
           Effect.flatMap(store.head(instanceAddress(name, id)), ({ version }) =>
-            Effect.map(load(host, id), (current) => ({ state: current.state, version })),
+            Effect.map(visible(id), (current) => ({ state: current.state, version })),
           ),
         );
       const eventsAfter = (id: string, after: number) =>
-        atomically(eventsOf(instanceAddress(name, id), after));
+        atomically(
+          Effect.andThen(
+            // An instance's events are as private to its tenant as its state (`TENANT-001`).
+            Option.isSome(host.aggregate.concerns) ? visible(id) : Effect.void,
+            eventsOf(instanceAddress(name, id), after),
+          ),
+        );
       return {
         send: (id, command, meta) => handled(send(id, command, meta)),
         schedule: () => unscheduled,
@@ -491,14 +748,22 @@ export const makeModel = (
         command: Alchemy.Json,
         meta: AlchemyAggregate.SendMeta,
       ): Effect.fn.Return<Alchemy.DecisionResult, Refused | Conflict, InTransaction> {
+        if (Option.isSome(yield* Instance.Expected)) {
+          return yield* Effect.die(
+            `${kit.name} is a decision, which reads several instances, so it cannot expect a version`,
+          );
+        }
+        const change = sentAs(decision.command, command);
+        const commandId = yield* scopedKey(meta.commandId);
         const reads = yield* kit.reads(command);
         // In stream order, as `reads` gives them, so two decisions lock alike.
         const opened = yield* Effect.forEach(
           reads,
-          ({ aggregate, id }) => Effect.flatMap(hostOf(aggregate), (host) => open(host, id)),
+          ({ aggregate, id }) =>
+            Effect.flatMap(hostOf(aggregate), (host) => open(host, id, change)),
           { concurrency: 1 },
         );
-        const seen = yield* store.receipt(address, meta.commandId);
+        const seen = yield* store.receipt(address, commandId);
         if (Option.isSome(seen)) {
           const receipt = yield* Alchemy.decisionReceiptOf(
             // SAFETY: only this handler writes a decision's receipts.
@@ -523,21 +788,28 @@ export const makeModel = (
           Array.zip(opened, writes),
           ([instance, { events, version, id }]) => {
             const { state } = instance;
-            const recorded = Array.isReadonlyArrayEmpty(events)
+            const settled = Array.isReadonlyArrayEmpty(events)
               ? Effect.succeedNone
               : Effect.asSome(
-                  instance.host.kit.record({
-                    id,
-                    state,
-                    version,
-                    events,
-                    commandId: meta.commandId,
-                    now,
-                    correlationId,
-                    ...(trace !== undefined && { trace }),
-                  }),
+                  Effect.flatMap(
+                    instance.host.kit.record({
+                      id,
+                      state,
+                      version,
+                      events,
+                      commandId: meta.commandId,
+                      now,
+                      correlationId,
+                      ...(trace !== undefined && { trace }),
+                    }),
+                    ({ deliveries, ...recorded }) =>
+                      Effect.map(settle(instance, recorded, change, now), (each) => ({
+                        ...each,
+                        deliveries,
+                      })),
+                  ),
                 );
-            return Effect.map(recorded, (decided) => ({ instance, decided }));
+            return Effect.map(settled, (decided) => ({ instance, decided }));
           },
           { concurrency: 1 },
         );
@@ -552,19 +824,18 @@ export const makeModel = (
             },
           ]),
         );
-        const sent: Command = { class: decision.command, value: command };
         yield* Effect.forEach(
           steps,
           ({ instance, decided }) =>
             Option.match(decided, {
               onNone: () => store.confirm(instance.address, instance.head.revision),
-              onSome: (each) => commit(instance, each, sent, now),
+              onSome: (each) => Effect.asVoid(commit(instance, each, change)),
             }),
           { concurrency: 1, discard: true },
         );
         yield* store.recordReceipt(
           address,
-          meta.commandId,
+          commandId,
           stored(Alchemy.storedDecisionReceipt(receipt)),
         );
         yield* Effect.forEach(

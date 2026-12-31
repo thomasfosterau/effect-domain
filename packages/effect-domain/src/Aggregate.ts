@@ -99,6 +99,13 @@ export interface Concerns<in out State> {
   /** The instance's tenant; `none` when its type is not tenant-scoped. */
   readonly tenantOf: (state: State) => Option.Option<unknown>;
   readonly isArchived: (state: State) => boolean;
+  /**
+   * What a command does to the archive stamp, where the aggregate has its own
+   * commands for that. By default, `Archive.Archive` and `Archive.Restore` do.
+   *
+   * @since 0.3.0
+   */
+  readonly archiving?: (command: Tagged) => Stamp.Commit["archiving"];
   /** `next` stamped for `commit`; `none` when a tenant-scoped create has no tenant. */
   readonly stamp: (
     next: State,

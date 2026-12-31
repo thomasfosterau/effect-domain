@@ -37,7 +37,7 @@ import type {
 import { dispatch } from "./definition.ts";
 
 /** The tag `InstanceArchived` names for a revert, which has no command. */
-const REVERT = "Revert";
+export const REVERT = "Revert";
 
 /** Who runs a decision: the instance's encoded id, the command's tag and the commit. */
 interface Attempt {
@@ -79,6 +79,16 @@ const settle = Effect.fnUntraced(function* <State, Event, E>(
   return Decision.accept(state, decision.events);
 });
 
+/** What `command` does to the archive stamp of an instance of `aggregate`. */
+const intentOf = <State>(
+  { concerns }: { readonly concerns: Option.Option<Concerns<State>> },
+  command: Tagged,
+): Stamp.Commit["archiving"] =>
+  Option.match(
+    Option.flatMap(concerns, ({ archiving }) => Option.fromUndefinedOr(archiving)),
+    { onNone: () => Archive.intentOf(command), onSome: (archiving) => archiving(command) },
+  );
+
 export const decide = <
   Name extends string,
   Id,
@@ -104,17 +114,17 @@ export const decide = <
       {
         encodedId,
         command: command._tag,
-        commit: { ...commit, archiving: Archive.intentOf(command) },
+        commit: { ...commit, archiving: intentOf(aggregate, command) },
       },
       dispatch(aggregate, command, current, { id, name: aggregate.name, encodedId }),
     );
   });
 
-const encodeId = <Id>(aggregate: { readonly id: Schema.Codec<Id, string> }, id: Id) =>
+export const encodeId = <Id>(aggregate: { readonly id: Schema.Codec<Id, string> }, id: Id) =>
   Effect.orDie(Schema.encodeEffect(aggregate.id)(id));
 
 /** Fails `StaleVersion` when the instance is not at the version the caller saw (`HISTORY-002`). */
-const checkExpected = (
+export const checkExpected = (
   aggregate: string,
   id: string,
   current: Option.Option<Repository.Loaded<unknown>>,
@@ -128,7 +138,7 @@ const checkExpected = (
         : Effect.fail(new StaleVersion({ aggregate, id, expected, actual: version })),
   });
 
-const actionOf = (creating: boolean, archiving: Stamp.Commit["archiving"]): History.Action =>
+export const actionOf = (creating: boolean, archiving: Stamp.Commit["archiving"]): History.Action =>
   creating ? "create" : archiving === "keep" ? "update" : archiving;
 
 /** Save what was accepted at the version it was decided on, and record its events. */
@@ -261,7 +271,7 @@ export function send<
       Option.map(current, (loaded) => loaded.state),
       commit,
     );
-    const stamped = { ...commit, archiving: Archive.intentOf(command) };
+    const stamped = { ...commit, archiving: intentOf(aggregate, command) };
     return yield* commitDecision(aggregate, id, current, stamped, decision);
   });
 }
@@ -379,7 +389,7 @@ const encoderFor = (schemas: ReadonlyArray<MessageSchema<Tagged>>) =>
     return encode;
   });
 
-const encodeEvents = <Event extends Tagged>(
+export const encodeEvents = <Event extends Tagged>(
   schemas: ReadonlyArray<MessageSchema<Event>>,
   events: ReadonlyArray<Event>,
 ): Effect.Effect<ReadonlyArray<OutboxEvent>> => {

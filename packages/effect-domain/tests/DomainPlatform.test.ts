@@ -155,7 +155,10 @@ describe("a model with a part that is not supported is refused when it is built"
         Effect.exit,
       );
       expect(defectOf(built)).toMatchObject(
-        Option.some({ message: "Note has stamped fields (tenantId), which are not supported yet" }),
+        Option.some({
+          message:
+            "Note has stamped fields (tenantId), which only a type's instance has filled: declare it with DomainOntology",
+        }),
       );
     }),
   );

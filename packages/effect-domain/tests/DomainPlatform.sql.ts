@@ -9,6 +9,7 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import type { Driver } from "./Sql.suite.ts";
+import * as OntologySuite from "./DomainOntology.suite.ts";
 import { Accounts, contract, transactions, Users } from "./DomainPlatform.suite.ts";
 
 const tables = (jsonType: string) =>
@@ -19,6 +20,7 @@ const tables = (jsonType: string) =>
         [
           "accounts",
           "users",
+          "works",
           "effect_domain_outbox",
           "platform_streams",
           "platform_entries",
@@ -30,6 +32,9 @@ const tables = (jsonType: string) =>
       );
       yield* sql.unsafe(
         `CREATE TABLE accounts (id TEXT PRIMARY KEY, version BIGINT NOT NULL, state ${jsonType} NOT NULL)`,
+      );
+      yield* sql.unsafe(
+        `CREATE TABLE works (id TEXT PRIMARY KEY, version BIGINT NOT NULL, state ${jsonType} NOT NULL)`,
       );
       yield* sql`CREATE TABLE users (
         id TEXT PRIMARY KEY,
@@ -44,12 +49,16 @@ const tables = (jsonType: string) =>
 
 /** The platform's ports on `client`, with the tables already made. */
 export const platform = Layer.provideMerge(
-  DomainPlatform.layer([Accounts, Users], { attempts: 10, pollInterval: "5 millis" }),
+  DomainPlatform.layer([Accounts, Users, OntologySuite.Works], {
+    attempts: 10,
+    pollInterval: "5 millis",
+  }),
   Layer.mergeAll(
     SqlTransaction.layer,
     SqlOutbox.layer(),
     SqlDomainStore.layer({ prefix: "platform_" }),
     SqlRepository.layer(Accounts, { table: "accounts" }),
+    SqlRepository.layer(OntologySuite.Works, { table: "works" }),
     SqlRepository.layer(Users, {
       table: "users",
       columns: Schema.Struct({ email: Schema.String }),
@@ -64,4 +73,6 @@ export const fresh = ({ client, jsonType }: Pick<Driver, "client" | "jsonType">)
 export const suite = (driver: Pick<Driver, "client" | "jsonType">) => {
   contract(() => ({ platform: fresh(driver), settle: Effect.void }));
   transactions(() => fresh(driver));
+  OntologySuite.contract(() => ({ platform: fresh(driver), settle: Effect.void }));
+  OntologySuite.stamped(() => fresh(driver));
 };

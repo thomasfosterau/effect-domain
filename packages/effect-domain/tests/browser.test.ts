@@ -17,6 +17,7 @@ class BrowserCheckFailed extends Schema.TaggedError<
 
 /** A page's main module that runs a transaction, and the whole root barrel. */
 const page = `${import.meta.dirname}/fixtures/browser.ts`;
+const offline = `${import.meta.dirname}/fixtures/offline.ts`;
 const barrel = `${import.meta.dirname}/../src/index.ts`;
 
 /** The web-platform globals a page has and the sandbox lends; never `process`, `Buffer` or `require`. */
@@ -88,6 +89,18 @@ describe("in a browser", () => {
       const modules = (yield* bundle(barrel)).flatMap(({ moduleIds }) => moduleIds);
       expect(modules).toContainEqual(expect.stringContaining("/src/DomainStore.ts"));
       expect(modules).not.toContainEqual(expect.stringMatching(/alchemy/u));
+    }),
+  );
+
+  it.effect("decides on an ontology's Alchemy aggregate without what hosts a model", () =>
+    Effect.gen(function* () {
+      const chunks = yield* bundle(offline);
+      const modules = chunks.flatMap(({ moduleIds }) => moduleIds);
+      expect(modules).toContainEqual(expect.stringContaining("/src/DomainOntology.ts"));
+      expect(modules).not.toContainEqual(
+        expect.stringMatching(/@alchemy\.run\/domain\/\w+\/(Kernel|Model|Platform)\./u),
+      );
+      expect(yield* runInSandbox(chunks.map(({ code }) => code).join("\n"))).toEqual(["hello"]);
     }),
   );
 });

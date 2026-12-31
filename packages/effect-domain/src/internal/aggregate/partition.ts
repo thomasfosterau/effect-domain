@@ -12,6 +12,7 @@ import type * as Trait from "../../Trait.ts";
 import * as Stamp from "../../Stamp.ts";
 import * as Type from "../../Type.ts";
 import type {
+  Concerns,
   ConstraintRejection,
   DecideContext,
   MembersOf,
@@ -150,6 +151,11 @@ export function partition(
     Array.filterMap(resolved, ([type, owner]) =>
       Option.contains(owner, root) ? Result.succeed(type) : Result.failVoid,
     );
+  // One schema per root, so that two aggregates over it can be told to share their state.
+  const instances = Array.map(
+    roots,
+    (root) => [root, Schema.Union(Array.map(members(root), (type) => type.instance))] as const,
+  );
   return {
     ontology,
     roots,
@@ -159,7 +165,11 @@ export function partition(
         Array.findFirst(resolved, ([candidate]) => candidate === type),
         ([, owner]) => owner,
       ),
-    instance: (root) => Schema.Union(Array.map(members(root), (type) => type.instance)),
+    instance: (root) =>
+      Option.match(
+        Array.findFirst(instances, ([candidate]) => candidate === root),
+        { onNone: () => Schema.Never, onSome: ([, instance]) => instance },
+      ),
   };
 }
 
@@ -312,14 +322,32 @@ export function forRoot<
 >;
 export function forRoot(
   root: Type.Any,
-  options: {
-    readonly partition: Partition<Type.Any, Type.Any, unknown>;
-    readonly id: Schema.Codec<unknown, string>;
-    readonly stored?: Schema.Codec<Type.Instance<Type.Any>, unknown>;
-    readonly events: ReadonlyArray<MessageSchema<Tagged>>;
-  },
+  options: ErasedOptions,
 ): Rooted<Type.Any, Type.Any, unknown, Tagged, Tagged, unknown> {
-  const { partition: divided, id } = options;
+  const { traits, ...definition } = rootedOn(root, options);
+  const included = traitHandlers(definition.members);
+  return buildRooted(
+    {
+      ...definition,
+      events: Array.dedupe([...options.events, ...Array.flatMap(traits, (trait) => trait.events)]),
+    },
+    Array.dedupe(Array.map(included, ({ command }) => command)),
+    Array.map(included, ({ handler }) => handler),
+    {},
+  );
+}
+
+/** {@link forRoot}'s options, with their types erased. */
+interface ErasedOptions {
+  readonly partition: Partition<Type.Any, Type.Any, unknown>;
+  readonly id: Schema.Codec<unknown, string>;
+  readonly stored?: Schema.Codec<Type.Instance<Type.Any>, unknown>;
+  readonly events: ReadonlyArray<MessageSchema<Tagged>>;
+}
+
+/** What an aggregate on `root` is, before its commands. */
+const rootedOn = (root: Type.Any, options: ErasedOptions) => {
+  const { partition: divided, id, events } = options;
   if (!Array.contains(divided.roots, root)) {
     throw new DeclarationError({
       type: root.name,
@@ -327,37 +355,62 @@ export function forRoot(
     });
   }
   const members = divided.members(root);
-  const included = traitHandlers(members);
-  const traits = Array.dedupe(Array.flatMap(members, (member) => member.traits));
   const typeOf = (instance: Type.Instance<Type.Any>): Type.Any =>
     Option.getOrElse(
       Array.findFirst(divided.ontology.types, (type) => type.name === instance.type),
       () => root,
     );
   const state = divided.instance(root);
+  const concerns: Concerns<Type.Instance<Type.Any>> = {
+    tenantOf: (instance) => Stamp.tenantOf(typeOf(instance), instance.fields),
+    isArchived: (instance) => Stamp.isArchived(typeOf(instance), instance.fields),
+    stamp: (next, previous, commit) => Stamp.apply(typeOf(next), next, previous, commit),
+  };
+  return {
+    name: root.name,
+    id,
+    state,
+    stored: options.stored ?? state,
+    events,
+    Repository: repositoryKey<string, unknown, Type.Instance<Type.Any>>(root.name),
+    History: historyKey<string, unknown, Type.Instance<Type.Any>>(root.name),
+    instanceType: Option.some(typeOf),
+    concerns: Option.some(concerns),
+    root,
+    members,
+    traits: Array.dedupe(Array.flatMap(members, (member) => member.traits)),
+  };
+};
+
+/**
+ * An aggregate on `root` whose `commands` are all decided elsewhere, by
+ * `decide`, which also says what each does to the archive stamp.
+ */
+export const decidedBy = (
+  root: Type.Any,
+  options: ErasedOptions,
+  commands: ReadonlyArray<Schema.Top>,
+  decide: Handler<unknown, Type.Instance<Type.Any>, Tagged, unknown>["decide"],
+  archiving: NonNullable<Concerns<Type.Instance<Type.Any>>["archiving"]>,
+): Rooted<Type.Any, Type.Any, unknown, Tagged, Tagged, unknown> => {
+  const { traits: _, ...definition } = rootedOn(root, options);
+  const handler: Handler<unknown, Type.Instance<Type.Any>, Tagged, unknown> = {
+    accepts: (command) => Array.some(commands, (each) => Schema.is(each)(command)),
+    on: Option.none(),
+    fromTrait: false,
+    decide,
+    inapplicable: unreachable,
+  };
   return buildRooted(
     {
-      name: root.name,
-      id,
-      state,
-      stored: options.stored ?? state,
-      events: Array.dedupe([...options.events, ...Array.flatMap(traits, (trait) => trait.events)]),
-      Repository: repositoryKey(root.name),
-      History: historyKey(root.name),
-      instanceType: Option.some(typeOf),
-      concerns: Option.some({
-        tenantOf: (instance) => Stamp.tenantOf(typeOf(instance), instance.fields),
-        isArchived: (instance) => Stamp.isArchived(typeOf(instance), instance.fields),
-        stamp: (next, previous, commit) => Stamp.apply(typeOf(next), next, previous, commit),
-      }),
-      root,
-      members,
+      ...definition,
+      concerns: Option.map(definition.concerns, (concerns) => ({ ...concerns, archiving })),
     },
-    Array.dedupe(Array.map(included, ({ command }) => command)),
-    Array.map(included, ({ handler }) => handler),
+    commands,
+    [handler],
     {},
   );
-}
+};
 
 /** The traits the types `Members` include. */
 type TraitsOf<Members extends Type.Any> = Members["traits"][number];
@@ -424,7 +477,7 @@ const traitHandlers = (
   );
 
 /** `instance` with `trait`'s fields and the statements taken from `next`. */
-const keepTraitFields = (
+export const keepTraitFields = (
   trait: Trait.Any,
   instance: Type.Instance<Type.Any>,
   next: Trait.Including<Schema.Struct.Fields>,
