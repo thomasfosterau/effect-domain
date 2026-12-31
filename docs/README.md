@@ -2,6 +2,8 @@
 
 How the kernel models a domain, what each port promises, and how the adapters fill them. Each export's doc comment is its reference.
 
+> The kernel is moving onto Alchemy Domain ([ADR-0016](adr/0016-aggregates-are-alchemy-domains-hosted-on-our-ports.md), [plan](alchemy-migration.md)). This guide describes it as it is today.
+
 ## The rules the design follows
 
 1. **The database is the source of truth.** An aggregate is loaded from and saved to the application's own tables through its `Repository`. Events are a by-product recorded in the outbox, never the record; nothing replays them to rebuild state.
