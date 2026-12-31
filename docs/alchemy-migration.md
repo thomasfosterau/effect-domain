@@ -28,7 +28,7 @@ Three trials on `@alchemy.run/domain` 2.0.0-beta.88. None stops the move.
 - **The browser: no real cost, with one rule.** A small aggregate that decides offline is 38.9 KB gzipped with Alchemy and 38.6 KB with today's kernel. `Domain.Model` takes it to 125 KB, and destructuring `Domain` to 164 KB, so a model is declared in a server-only file and `Domain` is used as `Domain.Aggregate`. A bundle-size test holds the kernel's own modules to this.
 - **Handlers the prover can read: found.** It reads handler helpers from another file, and `Type.patch`, when a helper takes the names of the types it accepts, not the `Type` values, and the kernel's errors are exported `Domain.Rejection` classes. `Type.refine` was not tried in this form; the trial built the refined instance as a literal. A rule that depends on a list is checked only for lists of up to two items.
 
-### 2. The platform
+### 2. The platform (done)
 
 In the kernel: the platform over `Transaction`, `Repository` and `Outbox`, and a new port for what Alchemy stores beside the state (each instance's event count, its events, command receipts and view snapshots), filled in memory and over Effect's SQL client.
 
@@ -37,6 +37,14 @@ In the kernel: the platform over `Transaction`, `Repository` and `Outbox`, and a
 - Invariants and transitions, declared in Alchemy's own fields and checked before each save.
 - One contract suite of Alchemy models, run on Alchemy's in-memory platform and on ours over SQLite, PostgreSQL and the staged in-memory backend.
 - Every part of `Platform` not yet supported fails when the model is built, never at the first call.
+
+The [guide](README.md#alchemy-domain-models-experimental) describes it, with its limits. What building it settled or showed:
+
+- `@alchemy.run/domain` is an optional peer until step 6, so an application that hosts no Alchemy model doesn't install it.
+- Alchemy does not tell a platform which commands are scheduled, or that a model is imported to or rewritten, so those three fail at the first call.
+- A model's own invariants, over every instance, can't be checked on a save. Only Alchemy's prover and stories check them.
+- A view added to a model with recorded events is refused. Filling it from history has to come before an application can add one to a live model, so before step 5.
+- Command ids are not scoped to a tenant or actor, as `SqlIdempotency`'s keys are. That belongs with tenancy in step 3.
 
 ### 3. The ontology
 
@@ -63,7 +71,7 @@ A guide with before and after code, then pulpit, effect-auth, effect-biz, effect
 
 ### 6. Remove the old API
 
-Once a code search finds no user: `Aggregate.make`, `Aggregate.forRoot`, `Decision`, `Policy.on` and `effect-domain-alchemy`, in one breaking release. The boundary rules in `AGENTS.md`, `fallow-rules.json` and the docs change in step 2, when the first module imports Alchemy.
+Once a code search finds no user: `Aggregate.make`, `Aggregate.forRoot`, `Decision`, `Policy.on` and `effect-domain-alchemy`, in one breaking release. `@alchemy.run/domain` then becomes a required peer.
 
 ### Later
 

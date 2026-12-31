@@ -15,7 +15,9 @@ class BrowserCheckFailed extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("BrowserCheckFailed", { cause: Schema.Defect() }) {}
 
-const entry = `${import.meta.dirname}/fixtures/browser.ts`;
+/** A page's main module that runs a transaction, and the whole root barrel. */
+const page = `${import.meta.dirname}/fixtures/browser.ts`;
+const barrel = `${import.meta.dirname}/../src/index.ts`;
 
 /** The web-platform globals a page has and the sandbox lends; never `process`, `Buffer` or `require`. */
 const webGlobals = {
@@ -33,25 +35,26 @@ const webGlobals = {
   crypto,
 };
 
-const bundle = Effect.tryPromise({
-  try: () =>
-    build({
-      configFile: false,
-      logLevel: "silent",
-      build: {
-        write: false,
-        minify: false,
-        lib: { entry, formats: ["iife"], name: "browserCheck", fileName: "browser-check" },
-      },
-    }),
-  catch: (cause) => new BrowserCheckFailed({ cause }),
-}).pipe(
-  Effect.map((result) =>
-    Array.ensure(result)
-      .flatMap((built) => ("output" in built ? built.output : []))
-      .flatMap((chunk) => (chunk.type === "chunk" ? [chunk.code] : [])),
-  ),
-);
+const bundle = (entry: string) =>
+  Effect.tryPromise({
+    try: () =>
+      build({
+        configFile: false,
+        logLevel: "silent",
+        build: {
+          write: false,
+          minify: false,
+          lib: { entry, formats: ["iife"], name: "browserCheck", fileName: "browser-check" },
+        },
+      }),
+    catch: (cause) => new BrowserCheckFailed({ cause }),
+  }).pipe(
+    Effect.map((result) =>
+      Array.ensure(result)
+        .flatMap((built) => ("output" in built ? built.output : []))
+        .flatMap((chunk) => (chunk.type === "chunk" ? [chunk] : [])),
+    ),
+  );
 
 /** The sandbox's global object, where the bundle leaves its outcome. */
 interface Sandbox extends Readonly<typeof webGlobals> {
@@ -71,12 +74,20 @@ const runInSandbox = (code: string) => {
 describe("in a browser", () => {
   it.effect("bundles with no Node built-in and runs a transaction on web globals alone", () =>
     Effect.gen(function* () {
-      const chunks = yield* bundle;
+      const chunks = yield* bundle(page);
       expect(chunks).toHaveLength(1);
-      const code = chunks.join("\n");
+      const code = chunks.map((chunk) => chunk.code).join("\n");
       // Vite stubs a Node built-in a browser bundle imports, even one never called.
       expect(code).not.toContain("externalized for browser compatibility");
       expect(yield* runInSandbox(code)).toEqual(["Order/o-1", "Stock/apple"]);
+    }),
+  );
+
+  it.effect("bundles the whole barrel without Alchemy, which hosts models on a server", () =>
+    Effect.gen(function* () {
+      const modules = (yield* bundle(barrel)).flatMap(({ moduleIds }) => moduleIds);
+      expect(modules).toContainEqual(expect.stringContaining("/src/DomainStore.ts"));
+      expect(modules).not.toContainEqual(expect.stringMatching(/alchemy/u));
     }),
   );
 });

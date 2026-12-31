@@ -16,12 +16,12 @@ import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Schedule from "effect/Schedule";
 import * as SqlClient from "effect/sql/SqlClient";
 import { describe, expect } from "vite-plus/test";
 import { Counter, counterTable, Increment, Open } from "../fixtures/SqlCounter.ts";
 import { suite } from "../Sql.suite.ts";
 import { client } from "./client.ts";
+import { awaitBlockedWriter } from "./locks.ts";
 
 describe("on PostgreSQL", () => {
   suite({ client, jsonType: "JSONB", uniqueTitle: "counters_title_unique" });
@@ -45,20 +45,6 @@ describe("the concurrent-writer race", () => {
 
   const send = (command: Open | Increment) =>
     Transaction.atomically(Aggregate.send(Counter, "raced", command));
-
-  /** Succeeds once another backend in this database waits on a lock, polling for up to ten seconds. */
-  const awaitBlockedWriter = Effect.flatMap(
-    SqlClient.SqlClient,
-    (sql) => sql<{ readonly n: number }>`
-      SELECT count(*)::int AS n FROM pg_stat_activity
-      WHERE datname = current_database() AND wait_event_type = 'Lock'`,
-  ).pipe(
-    Effect.filterOrFail(
-      (rows) => Option.exists(Option.fromNullishOr(rows[0]), ({ n: count }) => count > 0),
-      () => "no writer is blocked on a lock" as const,
-    ),
-    Effect.retry({ schedule: Schedule.spaced("5 millis"), times: 2_000 }),
-  );
 
   /**
    * Runs `first` on one connection and holds its transaction open, starts

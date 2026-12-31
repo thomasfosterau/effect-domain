@@ -1,6 +1,6 @@
 # @thomasfosterau/effect-domain
 
-The domain-driven design kernel: aggregates, commands decided by pure Effects, declared reads, and the `Transaction`, `Repository`, `Outbox` and read ports an adapter fills. It imports only `effect` and effect-ext's `Query` and `Langtag`, so it runs in the browser as well as on the server.
+The domain-driven design kernel: aggregates, commands decided by pure Effects, declared reads, and the `Transaction`, `Repository`, `Outbox` and read ports an adapter fills. It imports only `effect` and effect-ext's `Query` and `Langtag`, so it runs in the browser as well as on the server; `./DomainPlatform` alone also needs the optional peer `@alchemy.run/domain`.
 
 > [!CAUTION]
 > Experimental and pre-1.0. The API may change in any release.
@@ -11,7 +11,7 @@ Its model of commands, events, rejections and pure `decide` functions follows [A
 
 | Import | What it is |
 | --- | --- |
-| `@thomasfosterau/effect-domain` | Every module below except `Testing`, as a namespace. |
+| `@thomasfosterau/effect-domain` | Every module below except `DomainPlatform` and `Testing`, as a namespace. |
 | `./Aggregate` | `make`, `.creates`, `.handles`, `.onConstraint`, `send`, `revert`. |
 | `./Type` | `make`, `of`, `refine`, `isSubtypeOf`: the types of an ontology and their instances. |
 | `./Ontology` | `make`: a closed set of types, with each type's extent, its instance schema, and its relationships and inverses. |
@@ -35,7 +35,10 @@ Its model of commands, events, rejections and pure `decide` functions follows [A
 | `./Outbox` | The outbox port and its `Entry`. |
 | `./Errors` | `AggregateNotFound`, `AggregateAlreadyExists`, `VersionConflict`, `ConstraintViolated`, `TransientFailure`, `DeclarationError`, `InvalidRefinement`, `RelationshipOutOfRange`. |
 | `./Testing` | An in-memory backend for every port, in either transaction mode (`layer`, `layerStaged`), reads over it (`reads`), and the read conformance suite (`readConformance`, `verifyReads`). |
-| `./Errors` | `AggregateNotFound`, `AggregateAlreadyExists`, `VersionConflict`, `ConstraintViolated`, `TransientFailure`, `DeclarationError`, `InvalidRefinement`, `RelationshipOutOfRange`, `CrossTenantAccess`, `IdempotencyConflict`, `InstanceArchived`, `StaleVersion`, `VersionNotFound`. |
+| `./DomainPlatform` | `layer`, `aggregate`, `surfaceFailures`: hosts models declared with `@alchemy.run/domain` on the kernel's ports, each command in one transaction with its views and policies ([guide](../../docs/README.md#alchemy-domain-models-experimental); experimental, ADR-0016). |
+| `./DomainStore` | The port for what a hosted model keeps beside its state: event counts, events, receipts and view snapshots (experimental). |
+| `./SqlDomainStore` | `layer()`: `DomainStore` on four tables over the `SqlClient` in context. `createTables()` creates them for a migration (experimental). |
+| `./Errors` | `AggregateNotFound`, `AggregateAlreadyExists`, `VersionConflict`, `ConstraintViolated`, `TransientFailure`, `DeclarationError`, `InvalidRefinement`, `RelationshipOutOfRange`, `CrossTenantAccess`, `IdempotencyConflict`, `InstanceArchived`, `StaleVersion`, `VersionNotFound`, `ModelNotHostable`, `RuleBroken`. |
 | `./SqlTransaction` | `layer`: `Transaction` over the `SqlClient` in context, one transaction per `atomically` and a SAVEPOINT for a nested one. `fromSqlError` maps a driver failure to `TransientFailure` (retryable) or a defect. |
 | `./SqlRepository` | `layer(aggregate, { table, columns })`: the aggregate's repository on one table, a row per instance with a `version` column as the concurrency token. A taken id, a moved version or a concurrent writer is `VersionConflict`; a named constraint violation is `ConstraintViolated`. Without `columns`, the state is stored as JSON in one `state` column. A save invalidates `keys(aggregate, id)` on the `Reactivity` in context, deferred to the commit. |
 | `./SqlOutbox` | `layer()`: `Outbox` on the `effect_domain_outbox` table, a row per event. `createTable()` creates it for a migration. |

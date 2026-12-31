@@ -63,6 +63,9 @@
     "./SqlQueueOutbox": "./src/SqlQueueOutbox.ts",
     "./SqlRepository": "./src/SqlRepository.ts",
     "./SqlTransaction": "./src/SqlTransaction.ts",
+    "./DomainPlatform": "./src/DomainPlatform.ts",
+    "./DomainStore": "./src/DomainStore.ts",
+    "./SqlDomainStore": "./src/SqlDomainStore.ts",
     "./Testing": "./src/Testing.ts"
   },
   "publishConfig": {
@@ -191,6 +194,18 @@
         "types": "./dist/SqlTransaction.d.ts",
         "default": "./dist/SqlTransaction.js"
       },
+      "./DomainPlatform": {
+        "types": "./dist/DomainPlatform.d.ts",
+        "default": "./dist/DomainPlatform.js"
+      },
+      "./DomainStore": {
+        "types": "./dist/DomainStore.d.ts",
+        "default": "./dist/DomainStore.js"
+      },
+      "./SqlDomainStore": {
+        "types": "./dist/SqlDomainStore.d.ts",
+        "default": "./dist/SqlDomainStore.js"
+      },
       "./Testing": {
         "types": "./dist/Testing.d.ts",
         "default": "./dist/Testing.js"
@@ -201,6 +216,7 @@
     "@thomasfosterau/effect-ext": "catalog:"
   },
   "devDependencies": {
+    "@alchemy.run/domain": "catalog:",
     "@effect/docgen": "catalog:",
     "@effect/language-service": "catalog:",
     "@effect/sql-pg": "catalog:",
@@ -208,10 +224,17 @@
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "@vitest/coverage-istanbul": "catalog:",
+    "alchemy": "catalog:",
     "effect": "catalog:"
   },
   "peerDependencies": {
+    "@alchemy.run/domain": "catalog:peers",
     "effect": "catalog:peers"
+  },
+  "peerDependenciesMeta": {
+    "@alchemy.run/domain": {
+      "optional": true
+    }
   },
   "engines": {
     "node": ">=22"

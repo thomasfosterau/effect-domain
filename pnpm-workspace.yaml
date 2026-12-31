@@ -42,7 +42,8 @@ catalog:
 # Published peer ranges (the adapters peer on the kernel with `workspace:^`).
 catalogs:
   peers:
-    # Pre-1.0 betas change their API in any release, so the adapter names the one it is built on.
+    # Pre-1.0 betas change their API in any release, so the adapter and the kernel
+    # (an optional peer, for `./DomainPlatform`) name the one they are built on.
     "@alchemy.run/domain": 2.0.0-beta.88
     # effect-ext, the kernel's `Query`, peers on effect ^4.2.0.
     effect: ^4.2.0
