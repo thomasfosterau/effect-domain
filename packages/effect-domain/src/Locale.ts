@@ -280,7 +280,10 @@ export function patch(
             ...Option.match(facet, { onNone: () => ({}), onSome: ({ fields }) => fields }),
             ...own,
           },
-          revision: Option.match(facet, { onNone: () => 0, onSome: (f) => f.revision + 1 }),
+          revision: Option.match(facet, {
+            onNone: () => 0,
+            onSome: (field) => field.revision + 1,
+          }),
           lineage,
         }),
       },

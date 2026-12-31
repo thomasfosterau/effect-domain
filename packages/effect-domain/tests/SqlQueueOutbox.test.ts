@@ -122,7 +122,7 @@ describe("QueueOutbox", () => {
 
   it.effect("fails TransientFailure when the store's driver failure is retryable", () =>
     Effect.map(offer(new SqlError({ reason: new DeadlockError({ cause: "deadlock" }) })), (exit) =>
-      expect(Exit.findErrorOption(exit).pipe(Option.map((e) => e._tag))).toEqual(
+      expect(Exit.findErrorOption(exit).pipe(Option.map((failure) => failure._tag))).toEqual(
         Option.some("TransientFailure"),
       ),
     ),

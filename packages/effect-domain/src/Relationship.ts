@@ -279,7 +279,7 @@ export const rejectOutOfRange = <Types extends Type.Any>(
   ): Aggregate<Name, Id, State, Event, Command, Rejection | RelationshipOutOfRange> {
     const relationships = Array.dedupeWith(
       Array.flatMap(ontology.extent(type), (member) => ontology.relationships(member)),
-      (a: Relationship, b: Relationship) => a.constraint === b.constraint,
+      (left: Relationship, right: Relationship) => left.constraint === right.constraint,
     );
     const start: Aggregate<Name, Id, State, Event, Command, Rejection | RelationshipOutOfRange> =
       aggregate;

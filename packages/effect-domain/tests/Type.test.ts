@@ -43,25 +43,30 @@ describe("Type.make", () => {
   });
 
   it("rejects a field two supertypes declare with different schemas", () => {
-    const A = Type.make("A", { fields: { code: Schema.String } });
-    const B = Type.make("B", { fields: { code: Schema.Boolean } });
-    expect(() => Type.make("C", { supertypes: [A, B] })).toThrow(/inherits code from A and B/);
+    const firstType = Type.make("A", { fields: { code: Schema.String } });
+    const secondType = Type.make("B", { fields: { code: Schema.Boolean } });
+    expect(() => Type.make("C", { supertypes: [firstType, secondType] })).toThrow(
+      /inherits code from A and B/,
+    );
   });
 
   it("accepts the conflict when the subtype declares the field itself", () => {
-    const A = Type.make("A", { fields: { code: Schema.String } });
-    const B = Type.make("B", {
+    const firstType = Type.make("A", { fields: { code: Schema.String } });
+    const secondType = Type.make("B", {
       fields: { code: Schema.String.pipe(Schema.check(Schema.isMinLength(1))) },
     });
-    const C = Type.make("C", { supertypes: [A, B], fields: { code: Schema.NonEmptyString } });
-    expect(C.fields.code).toBe(Schema.NonEmptyString);
+    const thirdType = Type.make("C", {
+      supertypes: [firstType, secondType],
+      fields: { code: Schema.NonEmptyString },
+    });
+    expect(thirdType.fields.code).toBe(Schema.NonEmptyString);
   });
 
   it("rejects a cycle through a supertype that already descends from the type's name", () => {
-    const A = Type.make("A");
-    const B = Type.make("B", { supertypes: [A] });
-    expect(() => Type.make("A", { supertypes: [B] })).toThrow(/already descends from A/);
-    expect(() => Type.make("B", { supertypes: [B] })).toThrow(/already descends from B/);
+    const firstType = Type.make("A");
+    const secondType = Type.make("B", { supertypes: [firstType] });
+    expect(() => Type.make("A", { supertypes: [secondType] })).toThrow(/already descends from A/);
+    expect(() => Type.make("B", { supertypes: [secondType] })).toThrow(/already descends from B/);
   });
 
   it("answers subtyping by ancestry", () => {

@@ -48,8 +48,8 @@ describe("Locale.patch", () => {
 
   it.effect("keeps a facet's lineage when it is edited without one", () =>
     Effect.gen(function* () {
-      const note = yield* Effect.flatMap(translate(), (n) =>
-        Locale.patch(Note, n, fr, { title: "Thé vert" }),
+      const note = yield* Effect.flatMap(translate(), (node) =>
+        Locale.patch(Note, node, fr, { title: "Thé vert" }),
       );
       expect(note.localisation?.facets[fr]?.revision).toBe(1);
       expect(Option.isSome(note.localisation?.facets[fr]?.lineage ?? Option.none())).toBe(true);

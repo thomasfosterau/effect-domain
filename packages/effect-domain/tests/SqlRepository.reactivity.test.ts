@@ -46,7 +46,7 @@ describe("Reactivity", () => {
 
       const reads = yield* Ref.make(0);
       const read = Effect.andThen(
-        Ref.update(reads, (n) => n + 1),
+        Ref.update(reads, (count) => count + 1),
         Transaction.atomically(Counter.Repository.use((repo) => repo.load("c-1"))),
       );
       const counts = yield* Reactivity.query(

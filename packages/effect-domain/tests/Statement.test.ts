@@ -95,28 +95,31 @@ describe("Statement.trait", () => {
 });
 
 describe("Statement.best", () => {
-  const s = (value: string, rank: Statement.Rank) => ({ value, rank });
+  const callback = (value: string, rank: Statement.Rank) => ({ value, rank });
 
   it("takes every preferred statement when there is one", () => {
     expect(
       Statement.best([
-        s("a", "normal"),
-        s("b", "preferred"),
-        s("c", "preferred"),
-        s("d", "deprecated"),
+        callback("a", "normal"),
+        callback("b", "preferred"),
+        callback("c", "preferred"),
+        callback("d", "deprecated"),
       ]),
-    ).toEqual([s("b", "preferred"), s("c", "preferred")]);
+    ).toEqual([callback("b", "preferred"), callback("c", "preferred")]);
   });
 
   it("falls back to every normal statement, never a deprecated one", () => {
-    expect(Statement.best([s("a", "deprecated"), s("b", "normal"), s("c", "normal")])).toEqual([
-      s("b", "normal"),
-      s("c", "normal"),
-    ]);
+    expect(
+      Statement.best([
+        callback("a", "deprecated"),
+        callback("b", "normal"),
+        callback("c", "normal"),
+      ]),
+    ).toEqual([callback("b", "normal"), callback("c", "normal")]);
   });
 
   it("returns nothing when every statement is deprecated", () => {
-    expect(Statement.best([s("a", "deprecated")])).toEqual([]);
+    expect(Statement.best([callback("a", "deprecated")])).toEqual([]);
     expect(Statement.best([])).toEqual([]);
   });
 });

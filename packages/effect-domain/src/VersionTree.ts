@@ -351,10 +351,10 @@ export const define = <const S extends Spec<S, C>, C = unknown>(
   );
   Array.forEach(leaves, (leaf) => {
     const path = [...Array.flatMap(ancestors(leaf), unkeyed), ...own(leaf)];
-    Array.forEach(path, (later, i) =>
+    Array.forEach(path, (later, index) =>
       Option.map(
         Array.findFirst(
-          Array.take(path, i),
+          Array.take(path, index),
           (earlier) => earlier.key === later.key || earlier.column === later.column,
         ),
         (earlier) =>
@@ -439,7 +439,7 @@ const treeParent = (
  * @example
  * ```ts
  * import { Ontology, Type, VersionTree } from "@thomasfosterau/effect-domain"
- * import * as R from "effect/Record"
+ * import * as Record from "effect/Record"
  * import * as Schema from "effect/Schema"
  * import { deepStrictEqual } from "node:assert"
  *
@@ -448,7 +448,7 @@ const treeParent = (
  * const ontology = Ontology.make([Work, Book])
  *
  * const tree = VersionTree.fromOntology(ontology, {
- *   columns: (_type, fields) => R.map(fields, () => "text"),
+ *   columns: (_type, fields) => Record.map(fields, () => "text"),
  * })
  *
  * deepStrictEqual(tree.leaves, ["Work", "Book"])

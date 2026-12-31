@@ -54,7 +54,7 @@ describe("the concurrent-writer race", () => {
       WHERE datname = current_database() AND wait_event_type = 'Lock'`,
   ).pipe(
     Effect.filterOrFail(
-      (rows) => Option.exists(Option.fromNullishOr(rows[0]), ({ n }) => n > 0),
+      (rows) => Option.exists(Option.fromNullishOr(rows[0]), ({ n: count }) => count > 0),
       () => "no writer is blocked on a lock" as const,
     ),
     Effect.retry({ schedule: Schedule.spaced("5 millis"), times: 2_000 }),

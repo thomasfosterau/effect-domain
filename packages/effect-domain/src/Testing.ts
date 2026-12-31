@@ -827,48 +827,67 @@ const byHeadline = named<{ readonly headline: string }>();
 const readCases: ReadonlyArray<ReadCase> = [
   readCase("every instance", People, {}, () => ({}), ["u-1", "u-2", "u-3"]),
   readCase("the extent", Works, {}, () => ({}), ["w-1", "w-2", "a-1", "a-2"]),
-  readCase("eq", Works, {}, (w) => ({ filter: w.eq("title", "Notes") }), ["w-2"]),
-  readCase("ne", Works, {}, (w) => ({ filter: w.ne("rating", 3) }), ["w-1", "a-1"]),
-  readCase("gte", Works, {}, (w) => ({ filter: w.gte("rating", 4) }), ["w-1", "a-1"]),
-  readCase("lt", Works, {}, (w) => ({ filter: w.lt("rating", 4) }), ["w-2", "a-2"]),
-  readCase("oneOf", Works, {}, (w) => ({ filter: w.oneOf("rating", [3, 5]) }), [
+  readCase("eq", Works, {}, (fields) => ({ filter: fields.eq("title", "Notes") }), ["w-2"]),
+  readCase("ne", Works, {}, (fields) => ({ filter: fields.ne("rating", 3) }), ["w-1", "a-1"]),
+  readCase("gte", Works, {}, (fields) => ({ filter: fields.gte("rating", 4) }), ["w-1", "a-1"]),
+  readCase("lt", Works, {}, (fields) => ({ filter: fields.lt("rating", 4) }), ["w-2", "a-2"]),
+  readCase("oneOf", Works, {}, (fields) => ({ filter: fields.oneOf("rating", [3, 5]) }), [
     "w-1",
     "w-2",
     "a-2",
   ]),
-  readCase("contains", Works, {}, (w) => ({ filter: w.contains("title", "n") }), ["w-1", "a-1"]),
-  readCase("startsWith", Works, {}, (w) => ({ filter: w.startsWith("title", "B") }), ["a-2"]),
-  readCase("endsWith", Works, {}, (w) => ({ filter: w.endsWith("title", "es") }), ["w-1", "w-2"]),
-  readCase("eq on an Option", People, {}, (p) => ({ filter: p.eq("nickname", "Countess") }), [
-    "u-1",
+  readCase("contains", Works, {}, (fields) => ({ filter: fields.contains("title", "n") }), [
+    "w-1",
+    "a-1",
   ]),
+  readCase("startsWith", Works, {}, (fields) => ({ filter: fields.startsWith("title", "B") }), [
+    "a-2",
+  ]),
+  readCase("endsWith", Works, {}, (fields) => ({ filter: fields.endsWith("title", "es") }), [
+    "w-1",
+    "w-2",
+  ]),
+  readCase(
+    "eq on an Option",
+    People,
+    {},
+    (fields) => ({ filter: fields.eq("nickname", "Countess") }),
+    ["u-1"],
+  ),
   readCase(
     "ne never matches None",
     People,
     {},
-    (p) => ({ filter: p.ne("nickname", "Countess") }),
+    (fields) => ({ filter: fields.ne("nickname", "Countess") }),
     [],
   ),
-  readCase("isSome", People, {}, (p) => ({ filter: p.isSome("nickname") }), ["u-1"]),
-  readCase("isNone", People, {}, (p) => ({ filter: p.isNone("nickname") }), ["u-2", "u-3"]),
-  readCase("a nested path", People, {}, (p) => ({ filter: p.eq("address.city", "Paris") }), [
+  readCase("isSome", People, {}, (fields) => ({ filter: fields.isSome("nickname") }), ["u-1"]),
+  readCase("isNone", People, {}, (fields) => ({ filter: fields.isNone("nickname") }), [
     "u-2",
+    "u-3",
   ]),
+  readCase(
+    "a nested path",
+    People,
+    {},
+    (fields) => ({ filter: fields.eq("address.city", "Paris") }),
+    ["u-2"],
+  ),
   readCase(
     "an Option inside a path",
     People,
     {},
-    (p) => ({ filter: p.isSome("address.postcode") }),
+    (fields) => ({ filter: fields.isSome("address.postcode") }),
     ["u-3"],
   ),
   readCase(
     "and, or and not",
     Works,
     {},
-    (w) => ({
+    (fields) => ({
       filter: Query.or(
-        Query.and(w.eq("rating", 3), Query.not(w.eq("title", "Brief"))),
-        w.eq("title", "Engines"),
+        Query.and(fields.eq("rating", 3), Query.not(fields.eq("title", "Brief"))),
+        fields.eq("title", "Engines"),
       ),
     }),
     ["w-1", "w-2"],
@@ -908,16 +927,21 @@ const readCases: ReadonlyArray<ReadCase> = [
     () => ({ filter: Query.exists("cites", Query.exists("author", byName.eq("name", "Ada"))) }),
     ["a-1", "a-2"],
   ),
-  readCase("a computed field", Works, {}, (w) => ({ filter: w.eq("shouted", "NOTES") }), ["w-2"]),
-  readCase("a trait's computed field", Works, {}, (w) => ({ filter: w.eq("isPublished", true) }), [
-    "w-1",
-    "a-1",
+  readCase("a computed field", Works, {}, (fields) => ({ filter: fields.eq("shouted", "NOTES") }), [
+    "w-2",
   ]),
+  readCase(
+    "a trait's computed field",
+    Works,
+    {},
+    (fields) => ({ filter: fields.eq("isPublished", true) }),
+    ["w-1", "a-1"],
+  ),
   readCase(
     "sorted, ties broken",
     Works,
     {},
-    (w) => ({ sort: [w.desc("rating"), w.asc("title")] }),
+    (fields) => ({ sort: [fields.desc("rating"), fields.asc("title")] }),
     ["w-1", "a-1", "a-2", "w-2"],
     true,
   ),
@@ -925,7 +949,7 @@ const readCases: ReadonlyArray<ReadCase> = [
     "None sorts first",
     People,
     {},
-    (p) => ({ sort: [p.asc("nickname"), p.asc("name")] }),
+    (fields) => ({ sort: [fields.asc("nickname"), fields.asc("name")] }),
     ["u-2", "u-3", "u-1"],
     true,
   ),
@@ -933,7 +957,7 @@ const readCases: ReadonlyArray<ReadCase> = [
     "a window",
     Works,
     {},
-    (w) => ({ sort: [w.asc("title")], offset: 1, limit: 2 }),
+    (fields) => ({ sort: [fields.asc("title")], offset: 1, limit: 2 }),
     ["a-2", "w-1"],
     true,
   ),
@@ -941,7 +965,7 @@ const readCases: ReadonlyArray<ReadCase> = [
     "sorted by a computed field",
     Articles,
     {},
-    (a) => ({ sort: [a.desc("minutes")] }),
+    (fields) => ({ sort: [fields.desc("minutes")] }),
     ["a-1", "a-2"],
     true,
   ),
@@ -950,7 +974,7 @@ const readCases: ReadonlyArray<ReadCase> = [
     "parameters and a query",
     ByAuthor,
     { author: "u-1" },
-    (w) => ({ filter: w.lt("rating", 5) }),
+    (fields) => ({ filter: fields.lt("rating", 5) }),
     ["a-1"],
   ),
   readCase("a read's own filter", PublishedWorks, {}, () => ({}), ["w-1", "a-1"]),
@@ -959,7 +983,7 @@ const readCases: ReadonlyArray<ReadCase> = [
     "a supertype read's computed field",
     Articles,
     {},
-    (a) => ({ filter: a.eq("shouted", "BRIEF") }),
+    (fields) => ({ filter: fields.eq("shouted", "BRIEF") }),
     ["a-2"],
   ),
   readCase(
@@ -984,7 +1008,7 @@ const readCases: ReadonlyArray<ReadCase> = [
     "the base locale when no preference matches",
     Notices,
     {},
-    (n) => ({ sort: [n.asc("headline")] }),
+    (fields) => ({ sort: [fields.asc("headline")] }),
     ["n-1", "n-2", "n-3"],
     true,
     { locales: ["ja"] },
@@ -993,7 +1017,7 @@ const readCases: ReadonlyArray<ReadCase> = [
     "sorted in the served locale",
     Notices,
     {},
-    (n) => ({ sort: [n.desc("headline")] }),
+    (fields) => ({ sort: [fields.desc("headline")] }),
     ["n-3", "n-2", "n-1"],
     true,
     { locales: ["en"] },
@@ -1025,10 +1049,10 @@ type AnyRow = Read.RowOf<Read.Any>;
 const idsOf = (rows: ReadonlyArray<AnyRow>): ReadonlyArray<string> =>
   Array.map(rows, (row) => (Predicate.isString(row["id"]) ? row["id"] : "?"));
 
-const sameRows = (ordered: boolean, a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
+const sameRows = (ordered: boolean, left: ReadonlyArray<string>, right: ReadonlyArray<string>) =>
   ordered
-    ? Array.makeEquivalence(Equal.asEquivalence<string>())(a, b)
-    : a.length === b.length && Array.every(a, (id) => Array.contains(b, id));
+    ? Array.makeEquivalence(Equal.asEquivalence<string>())(left, right)
+    : left.length === right.length && Array.every(left, (id) => Array.contains(right, id));
 
 /**
  * Runs every case of {@link readConformance} through `run` (a backend's read
@@ -1095,9 +1119,9 @@ export const verifyReads = <E, Rq>(
                   Option.zipWith(
                     Array.findFirst(rows, byId),
                     Array.findFirst(expected, byId),
-                    (a, b) => [a, b] as const,
+                    (left, right) => [left, right] as const,
                   ),
-                  ([a, b]) => !Equal.equals(a, b),
+                  ([first, second]) => !Equal.equals(first, second),
                 ),
               );
             });

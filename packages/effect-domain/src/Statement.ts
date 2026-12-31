@@ -640,5 +640,8 @@ export const typeFor = (
   iri: string,
 ): Option.Option<Type.Any> =>
   Array.findFirst(ontology.types, (type) =>
-    Array.some(type.correspondences, (c) => c.strength === "reifies" && c.iri === iri),
+    Array.some(
+      type.correspondences,
+      (correspondence) => correspondence.strength === "reifies" && correspondence.iri === iri,
+    ),
   );
