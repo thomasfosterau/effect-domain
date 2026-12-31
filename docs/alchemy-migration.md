@@ -65,16 +65,26 @@ The [guide](README.md#an-ontology-as-an-alchemy-aggregate) describes it, with it
 - Every adapter's peer range is `^0.2.0`. The release that carries these modules is 0.3.0, so each adapter must widen its range before an application can install both.
 - Locales were not tried on an Alchemy aggregate.
 
-### 4. The adapters
+### 4. The adapters (written; the example waits for their release)
 
-Each in its own library's repository, released after the kernel has step 3:
+Each is in its own library's repository:
 
-- effect-drizzle-ext: the new storage port over Drizzle. Its repositories don't change.
-- effect-jsonapi: writes sent through the Alchemy client. Today it calls the kernel directly, which would skip policies and views.
-- legation: the same on the server, with the client deciding through Alchemy's `predict`.
-- effect-rdf: nothing expected, since it reads types.
+- effect-drizzle-ext: `DomainStore.makeTables`, the store's four tables for drizzle-kit to migrate. The new storage port over Drizzle wasn't needed: `SqlDomainStore` runs on the client Drizzle's transaction is opened on, so its statements join that transaction. The repositories don't change.
+- effect-jsonapi: `Commands.service` takes a `client`, the Alchemy aggregate, and sends each write through it.
+- legation: `Commands.make` takes the same `client` for its server handlers. A browser already decides through Alchemy's `predict`, since `DomainOntology.aggregate` does.
+- effect-rdf: nothing but the wider peer range, since it reads types.
 
-`examples/website` rejoins the workspace here and moves first, as the proof that the adapters fit together.
+Without `client`, an adapter still calls the kernel directly and skips policies and views, so an application moves one aggregate at a time.
+
+What is left is `examples/website`, whose works move onto `Domain.Aggregate` once effect-domain 0.3.0 and the adapters are on npm. The move is written and was run against packed builds of them on PostgreSQL 16. The example's 12 tests pass, changed only in how they build commands and host the model, and a new one shows a view counting the JSON:API's writes and leaving out an atomic request that rolled back. People, concepts and citations stayed kernel aggregates beside the hosted works.
+
+What building it settled or showed:
+
+- No adapter serves a `Domain.View` yet, so there is nowhere to check a view's tenant. Whichever one first serves a view must do it.
+- What the platform refuses and a command doesn't declare (another tenant, an archived instance, a lost race) reaches an adapter as a defect. Both adapters answer it as they answer the kernel's own failure, matching the tag and fields, since `DomainErrors` are other classes than `Errors`.
+- legation writes a command's rows only for the instance the command is for. An instance that a policy or a `Domain.Decision` changes instead reaches no client until a command on it runs. That has to be settled before step 5 for an application that syncs either.
+- An action outside `Commands.service`, like the example's `publish`, is the application's own `send`, with `DomainPlatform.surfaceFailures` for a lost race.
+- The store's tables go in a PostgreSQL schema by naming it in the prefix: `SqlDomainStore.layer({ prefix: "website.effect_domain_" })`.
 
 ### 5. The applications
 
