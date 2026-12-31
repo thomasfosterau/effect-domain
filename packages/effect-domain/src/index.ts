@@ -17,6 +17,15 @@ export * as Aggregate from "./Aggregate.ts";
 export * as Decision from "./Decision.ts";
 
 /**
+ * What an Alchemy Domain model's platform stores beside each aggregate's
+ * state. Experimental. The platform, `@thomasfosterau/effect-domain/DomainPlatform`,
+ * is a subpath only: it imports the optional peer `@alchemy.run/domain`.
+ *
+ * @since 0.3.0
+ */
+export * as DomainStore from "./DomainStore.ts";
+
+/**
  * @since 0.1.0
  */
 export * as Errors from "./Errors.ts";
@@ -135,6 +144,13 @@ export * as Stamp from "./Stamp.ts";
  * @since 0.1.0
  */
 export * as Tenancy from "./Tenancy.ts";
+
+/**
+ * `DomainStore` over Effect's SQL client. Experimental.
+ *
+ * @since 0.3.0
+ */
+export * as SqlDomainStore from "./SqlDomainStore.ts";
 
 /**
  * @since 0.1.0

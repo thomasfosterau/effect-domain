@@ -2,13 +2,13 @@
 
 How the kernel models a domain, what each port promises, and how the adapters fill them. Each export's doc comment is its reference.
 
-> The kernel is moving onto Alchemy Domain ([ADR-0016](adr/0016-aggregates-are-alchemy-domains-hosted-on-our-ports.md), [plan](alchemy-migration.md)). This guide describes it as it is today.
+> The kernel is moving onto Alchemy Domain ([ADR-0016](adr/0016-aggregates-are-alchemy-domains-hosted-on-our-ports.md), [plan](alchemy-migration.md)). This guide describes it as it is today; what is already there is [Alchemy Domain models](#alchemy-domain-models-experimental).
 
 ## The rules the design follows
 
 1. **The database is the source of truth.** An aggregate is loaded from and saved to the application's own tables through its `Repository`. Events are a by-product recorded in the outbox, never the record; nothing replays them to rebuild state.
 2. **The consistency boundary is a transaction, not an actor.** `Transaction.atomically(work)` is all or nothing (`TX-001`) and has no change tracking: on a backend with interactive transactions every write goes straight to it inside the open transaction, and on one without (Cloudflare D1) the staged-batch mode commits the writes as one version-guarded batch ([below](#staged-batches)). One command per transaction is the default; a JSON:API `atomic:operations` request or a legation push batch runs all its commands in one.
-3. **The kernel is backend-free.** It imports only `effect` and effect-ext's `Query` and `Langtag` ([ADR-0010](adr/0010-adapters-live-in-their-library-repositories.md)), so `decide` runs in the browser against a client replica and again on the server against the database.
+3. **The kernel is backend-free.** It imports only `effect` and effect-ext's `Query` and `Langtag` ([ADR-0010](adr/0010-adapters-live-in-their-library-repositories.md)), except that `./DomainPlatform` imports `@alchemy.run/domain` ([ADR-0016](adr/0016-aggregates-are-alchemy-domains-hosted-on-our-ports.md)), so `decide` runs in the browser against a client replica and again on the server against the database.
 4. **JSON:API is a transfer layer.** Resources stay hand-written; an adapter maps them to commands and an aggregate's state back to a resource.
 5. **A library's core never depends on the kernel.** Each adapter is a package in the repository of the library it adapts, and only that package depends on effect-domain ([ADR-0010](adr/0010-adapters-live-in-their-library-repositories.md)). A command is one more way to write a legation mutation.
 6. **Versioned, hierarchical models are first-class.** `VersionTree.define` declares a tree of levels whose every change appends a version (`VersionTree.fromOntology` derives it from an ontology, so the hierarchy is stated once); an adapter stores it (effect-drizzle-ext's version chains, effect-orm's `effect-orm-domain`), and an aggregate can live on one, with the chain's head version as its concurrency token.
@@ -151,9 +151,61 @@ const placeOrder = Transaction.atomically(
 
 Every reaction's rejections join the run's typed error channel, so the first one fails the run and the transaction rolls back every step (`TX-001`). A cascade deeper than `maxDepth` (16 by default) fails `ReactionDepthExceeded`, which catches a cycle. An Alchemy Domain policy runs after its event commits instead, so its rejections never undo the command that caused it. The module is experimental: its API may change in any release.
 
+## Alchemy Domain models (experimental)
+
+`@thomasfosterau/effect-domain/DomainPlatform` hosts a model declared with [Alchemy Domain](https://alchemy.run/domain) itself on the kernel's ports ([ADR-0016](adr/0016-aggregates-are-alchemy-domains-hosted-on-our-ports.md)). The model is the one Alchemy's own platforms run; here a command, every view it feeds and every policy it triggers commit in one transaction (`TX-001`). Install `@alchemy.run/domain` and `alchemy` at the exact version the peer range names.
+
+```ts
+import * as Domain from "@alchemy.run/domain";
+import * as DomainPlatform from "@thomasfosterau/effect-domain/DomainPlatform";
+
+// `Account` is a `Domain.Aggregate`, and `Bank` the `Domain.Model` that lists it.
+const Accounts = DomainPlatform.aggregate(Account);
+
+const BankLive = Bank.layer(FeesLive).pipe(
+  Layer.provideMerge(DomainPlatform.layer([Accounts])),
+  Layer.provide([
+    SqlTransaction.layer,
+    SqlOutbox.layer(),
+    SqlDomainStore.layer(),
+    SqlRepository.layer(Accounts, { table: "accounts" }),
+  ]),
+  Layer.provide(PgClient.layer({ url })),
+);
+
+const program = Effect.gen(function* () {
+  const accounts = yield* Account;
+  yield* Transaction.atomically(
+    Effect.gen(function* () {
+      yield* accounts.send(new Deposit({ id: "a-1", amount: 30 }));
+      yield* accounts.send(new Withdraw({ id: "a-1", amount: 12 }));
+    }),
+  );
+});
+```
+
+`DomainPlatform.aggregate` makes the kernel's side of an Alchemy aggregate, which any repository stores, so the state stays in a table you define. What Alchemy keeps beside it (each instance's event count, its events, the receipts of the commands it accepted, and each view's state) goes to the `DomainStore` port. An instance stored before the model was hosted keeps its row, and its first command starts its event count at 1.
+
+- **Transactions.** Each `send` opens a transaction, or a savepoint inside yours, so a read after it sees the views it fed. Open yours with the `Transaction` the platform provides, which replaces the one you gave it: on a [staged-batch](#staged-batches) backend that is what lets a second command see the first one's writes (`TX-004`), and any other dies.
+- **Policies** run before the commit, so one that dies undoes the command that caused it. One that catches a rejection carries on. More than `maxDepth` deliveries in a row (16 by default) is a `ReactionDepthExceeded` defect. Don't call an external system from one: the transaction may still roll back.
+- **Decisions.** `Domain.Decision` reads several instances. Each one it read is unchanged when it commits, including those it did not write (`READ-002`).
+- **Rules.** An aggregate's `invariants` and `transitions` and a decision's `transitions` are checked before each save, and a broken one is a `RuleBroken` defect (`RULE-001`). Stored state that already breaks an invariant refuses every command until one repairs it. A model's own `invariants` range over every instance, so they are checked only by Alchemy's prover and stories.
+- **Command ids.** A command sent again with the same `commandId` answers with its first receipt and does nothing (`IDEM-002`).
+- **Conflicts.** The platform runs a transaction it opened again when another writer got in first, `attempts` times at most (3 by default). Alchemy's clients have no typed error for what is left, or for a conflict in a transaction you opened, so it arrives as a defect: `DomainPlatform.surfaceFailures` around the whole transaction turns it back into `VersionConflict` or `TransientFailure`.
+- **Constraints.** Chain `.onConstraint` on the kernel's side to turn a database constraint into one of the command's declared rejections (`AGG-003`).
+
+Limits, for now:
+
+- Sagas, projections, streams, compactions and [stamped fields](#tenancy-audit-stamps-and-archiving) are refused with `ModelNotHostable` when the model's Layer is built, and so is a view or policy that is new to a model with recorded events, since filling it from history is not there yet.
+- Alchemy does not tell a platform about scheduled commands, imports and rewrites, so those die when they are first used.
+- One model hosts an aggregate at a time, and every write must go through it. A write straight to the repository, or by an adapter that calls `Aggregate.send`, feeds no view and triggers no policy.
+- Watching a view or an instance polls it (`pollInterval`, one second by default).
+- Inside a policy, waiting for a view with `atLeast` can time out, because the view may be fed after the policy ends.
+- A `Domain.Model` is large, so declare it in a file only the server imports.
+
 ## In the browser
 
-The kernel and `./Testing` import only `effect` and effect-ext's `Query` and `Langtag`, so aggregates, `decide`, `send` and transactions across aggregates run in a page or a worker; `tests/browser.test.ts` bundles one for the browser and runs it with web-platform globals alone. `Testing.layer` is a complete in-memory backend there (a client replica's working copy, say). A persistent browser backend fills the same ports: SQLite in WebAssembly through an interactive-transaction adapter, or IndexedDB, whose transactions close when they wait on anything else, through `Transaction.staged`.
+The kernel, less `./DomainPlatform`, imports only `effect` and effect-ext's `Query` and `Langtag`, so aggregates, `decide`, `send` and transactions across aggregates run in a page or a worker; `tests/browser.test.ts` bundles one for the browser and runs it with web-platform globals alone, and checks that the root barrel carries no Alchemy. `Testing.layer` is a complete in-memory backend there (a client replica's working copy, say). A persistent browser backend fills the same ports: SQLite in WebAssembly through an interactive-transaction adapter, or IndexedDB, whose transactions close when they wait on anything else, through `Transaction.staged`.
 
 ## The ports
 
@@ -163,9 +215,10 @@ The kernel and `./Testing` import only `effect` and effect-ext's `Query` and `La
 | `Repository` (one per aggregate, `aggregate.Repository`) | `load(id)` returns the state and version, or `none`, passing them through `Aggregate.scopeLoaded`, so an instance of a tenant-scoped type in another tenant (or with none in scope) fails `CrossTenantAccess` (`TENANT-001`). It decodes what it read with `aggregate.stored` and fails `StoredStateInvalid { aggregate, id, message, cause }` when that fails, never a defect. `save({ id, expected, state, change })` writes the next version (`0n` for a new instance), failing `VersionConflict` when the stored version is not `expected`, and `ConstraintViolated { constraint, table, detail }` when the state breaks another constraint the backend enforces. Both require `InTransaction` (`TX-002`). |
 | `History` (one per aggregate, `aggregate.History`; only a backend that keeps versions) | `entries(id, { before, limit })` lists an instance's versions and their changes, newest first; `at(id, version)` returns one with its state, or `none` when it isn't held in full. Both check the tenant with `Aggregate.scopeLoaded` (`TENANT-001`), decode with `aggregate.stored` and require `InTransaction`. |
 | `Read.Implementation` (one per read, `read.Implementation`) | `run(params, query, options)` returns the rows of the read's extent that match `query`, sorted and windowed by it, as `Read.evaluate` does. `Read.run` hands it the query `Read.narrow` builds, which already holds the read's own filter for `params` and the tenant scope (`options.tenant`), so it runs that query as given; backend failures are `TransientFailure`. It needs no transaction. `Testing.verifyReads` is its conformance suite. |
+| `DomainStore` (experimental; only for [Alchemy Domain models](#alchemy-domain-models-experimental)) | Keeps a **stream** for each instance, view key and decision: `open(address)` reads one to write it or decide on it, holding it until the transaction ends where the database can lock; `head` reads it without; `save` writes its version, snapshot and new entries at the `revision` it was opened at, or fails `VersionConflict`; `confirm(address, revision)` commits only if it is still at that revision (`READ-002`). `receipt` and `recordReceipt` keep each accepted command's result once (`IDEM-002`). All require `InTransaction`. |
 | `Outbox` | `record(entry)` stores one command's encoded events in the open transaction. A drain publishes entries in version order per stream; consumers dedupe on `(aggregate, id, version, index)`. |
 
-`@thomasfosterau/effect-domain/Testing` fills them in memory: `Testing.layer` provides `Transaction` and `Outbox` (`Testing.layerStaged` in the staged-batch mode), `Testing.repository(aggregate, { given, givenStored, unique })` provides a repository and its history (`givenStored` seeds instances in their stored JSON form, `unique` names the state fields each simulated unique constraint covers), and `Testing.recorded` reads the outbox. Like a database, the in-memory repository holds each state encoded as JSON and decodes it on load, so a state that doesn't round-trip fails there too.
+`@thomasfosterau/effect-domain/Testing` fills them in memory: `Testing.layer` provides `Transaction` and `Outbox` (`Testing.layerStaged` in the staged-batch mode), `Testing.repository(aggregate, { given, givenStored, unique })` provides a repository and its history (`givenStored` seeds instances in their stored JSON form, `unique` names the state fields each simulated unique constraint covers), `Testing.domainStore` provides the `DomainStore`, and `Testing.recorded` reads the outbox. Like a database, the in-memory repository holds each state encoded as JSON and decodes it on load, so a state that doesn't round-trip fails there too.
 
 ### Evolving a state schema
 
@@ -180,7 +233,7 @@ An instance that neither decodes fails `StoredStateInvalid`, naming the aggregat
 
 A database without interactive transactions, such as Cloudflare D1 (which effect-biz and effect-auth run on), fills `Transaction` with `Transaction.staged({ backend, journal, commit, attempts })` (`TX-003`). `atomically(work)` runs `work` against committed state with a fresh buffer: the adapter's repositories and outbox `Transaction.stage` version-guarded writes into its `Transaction.makeJournal` journal instead of applying them, and when `work` succeeds `commit` applies the whole batch, in order, or none of it. A nested `atomically` stages into a buffer of its own, joined to the outer one only on success, so it is still a savepoint. A guard that fails at commit (another writer committed first) writes nothing and runs `work` again from its loads, up to `attempts` times (3 by default); a conflict on the last attempt is `TransientFailure`. A failure of `work` itself is never retried.
 
-There is no read-your-writes: a load inside the transaction sees committed state, so run two commands on one instance in separate transactions. `send` has returned by the time the batch commits, so a repository reports the constraints it can check against committed state from `save`, where `onConstraint` maps them to typed rejections (`AGG-003`); a violation found only at commit is retried like a conflict, so a concurrent commit's duplicate is reported typed on the retry, and one still found on the last attempt is a defect. `Testing.layerStaged({ attempts })` is the in-memory backend in this mode.
+There is no read-your-writes, except through a hosted [Alchemy Domain model](#alchemy-domain-models-experimental): a load inside the transaction sees committed state, so run two commands on one instance in separate transactions. `send` has returned by the time the batch commits, so a repository reports the constraints it can check against committed state from `save`, where `onConstraint` maps them to typed rejections (`AGG-003`); a violation found only at commit is retried like a conflict, so a concurrent commit's duplicate is reported typed on the retry, and one still found on the last attempt is a defect. `Testing.layerStaged({ attempts })` is the in-memory backend in this mode.
 
 ## Adapters
 

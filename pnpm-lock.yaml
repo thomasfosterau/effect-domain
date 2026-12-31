@@ -139,6 +139,9 @@ importers:
         specifier: 'catalog:'
         version: 0.16.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(effect@4.2.1)
     devDependencies:
+      '@alchemy.run/domain':
+        specifier: 'catalog:'
+        version: 2.0.0-beta.88(@alchemy.run/cloudflare@2.0.0-beta.88(@cloudflare/workers-types@5.20261217.1)(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@types/node@26.6.12)(@typescript/typescript6@6.0.2)(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(@typescript/typescript6@6.0.2)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(alchemy@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(@typescript/typescript6@6.0.2)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(effect@4.2.1)(ws@8.23.4))(effect@4.2.1))(@distilled.cloud/cloudflare@1.0.0-rc.23(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(alchemy@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(@typescript/typescript6@6.0.2)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(effect@4.2.1)(ws@8.23.4))(effect@4.2.1)
       '@effect/docgen':
         specifier: 'catalog:'
         version: 4.2.1(@typescript/typescript6@6.0.2)(redis@6.3.1)(tsx@4.23.15)
@@ -160,6 +163,9 @@ importers:
       '@vitest/coverage-istanbul':
         specifier: 'catalog:'
         version: 5.1.2(vitest@5.1.2)
+      alchemy:
+        specifier: 'catalog:'
+        version: 2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(@typescript/typescript6@6.0.2)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(effect@4.2.1)(ws@8.23.4)
       effect:
         specifier: 4.2.1
         version: 4.2.1

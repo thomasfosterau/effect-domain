@@ -117,6 +117,11 @@ Aggregate, instance, command, event, rejection, decide, receipt, send, version a
 | **Relation** is a rule that holds between instances | A **Relationship** is a field that links them |
 | **UnexpectedVersion** refuses an import made against another version | `StaleVersion` refuses a command, and `VersionConflict` a save that lost a race |
 
+The kernel also hosts models declared with Alchemy Domain itself ([ADR-0016](docs/adr/0016-aggregates-are-alchemy-domains-hosted-on-our-ports.md)). In such a model **Decision**, **View**, **Version** and **Envelope** have Alchemy's meaning, and a **Policy** runs inside the open transaction, as here. Two words are for hosting them:
+
+- **Platform**: What hosts an Alchemy Domain model: the kernel's runs a command, the views it feeds and the policies it triggers in one transaction. _Avoid_: Host, runtime, backend
+- **Stream**: What the platform keeps for one instance, view key or decision beside the application's tables: its event count, entries and receipts. _Avoid_: Log, journal
+
 ## Example dialogue
 
 > **Dev:** "The `articles` resource has a `slug` attribute the entity doesn't. Do I add it to the resource?"

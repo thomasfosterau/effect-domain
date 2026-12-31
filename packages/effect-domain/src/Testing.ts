@@ -13,6 +13,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
 import * as HashMap from "effect/HashMap";
+import * as HashSet from "effect/HashSet";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
@@ -22,6 +23,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { type Aggregate, scopeLoaded, type Tagged } from "./Aggregate.ts";
+import * as DomainStore from "./DomainStore.ts";
 import { ConstraintViolated, StoredStateInvalid, VersionConflict } from "./Errors.ts";
 import * as FieldRole from "./FieldRole.ts";
 import * as History from "./History.ts";
@@ -532,6 +534,132 @@ export const repository = <
     }),
   );
 };
+
+/** What {@link domainStore} holds, each map keyed by a stream's address. */
+interface Streams {
+  readonly heads: HashMap.HashMap<string, DomainStore.Head>;
+  readonly entries: HashMap.HashMap<string, ReadonlyArray<DomainStore.Entry>>;
+  /** Keyed by the address and the command's id. */
+  readonly receipts: HashMap.HashMap<string, Schema.Json>;
+  /** The `source`s, by model, with an entry. */
+  readonly recorded: HashSet.HashSet<string>;
+  readonly consumers: HashMap.HashMap<string, ReadonlyArray<string>>;
+}
+
+const addressKey = (...parts: ReadonlyArray<string>) =>
+  Array.join(Array.map(parts, encodeURIComponent), "/");
+
+/**
+ * The `DomainStore` port in memory, on the backend {@link layer} or
+ * {@link layerStaged} provides. Experimental.
+ *
+ * @category layers
+ * @since 0.3.0
+ */
+export const domainStore: Layer.Layer<DomainStore.DomainStore, never, MemoryBackend> = Layer.effect(
+  DomainStore.DomainStore,
+  Effect.gen(function* () {
+    const memory = yield* MemoryBackend;
+    const streams = yield* Ref.make<Streams>({
+      heads: HashMap.empty(),
+      entries: HashMap.empty(),
+      receipts: HashMap.empty(),
+      recorded: HashSet.empty(),
+      consumers: HashMap.empty(),
+    });
+    yield* memory.register(snapshotOf(streams));
+
+    const keyOf = ({ model, source, key }: DomainStore.Address) => addressKey(model, source, key);
+    const headOf = ({ heads }: Streams, address: DomainStore.Address) =>
+      Option.getOrElse(HashMap.get(heads, keyOf(address)), () => DomainStore.emptyHead);
+    const conflict = ({ source, key }: DomainStore.Address) =>
+      new VersionConflict({ aggregate: source, id: key });
+    /** Fails unless `address` is at `revision` when the write applies. */
+    const guard = (address: DomainStore.Address, revision: number) =>
+      Effect.flatMap(Ref.get(streams), (stored) =>
+        headOf(stored, address).revision === revision
+          ? Effect.void
+          : Effect.fail(conflict(address)),
+      );
+    /** A write to the store breaks no constraint, so only a conflict is a failure of it. */
+    const write = (apply: Effect.Effect<void, VersionConflict>) =>
+      Effect.catchTag(memory.write(apply), "ConstraintViolated", Effect.die);
+    const head = (address: DomainStore.Address) =>
+      Effect.map(Ref.get(streams), (stored) => headOf(stored, address));
+
+    return DomainStore.DomainStore.of({
+      open: head,
+      head,
+      save: Effect.fn("Testing.domainStore.save")(function* (save) {
+        const { address, expected, version, snapshot, entries } = save;
+        const revision = expected + 1;
+        const key = keyOf(address);
+        yield* write(
+          Effect.andThen(
+            guard(address, expected),
+            Ref.update(streams, (stored) => ({
+              ...stored,
+              heads: HashMap.set(stored.heads, key, { revision, version, snapshot }),
+              entries: HashMap.set(stored.entries, key, [
+                ...Option.getOrElse(HashMap.get(stored.entries, key), () => []),
+                ...entries,
+              ]),
+              recorded: Array.match(entries, {
+                onEmpty: () => stored.recorded,
+                onNonEmpty: () =>
+                  HashSet.add(stored.recorded, addressKey(address.model, address.source)),
+              }),
+            })),
+          ),
+        );
+
+        return revision;
+      }),
+      confirm: (address, revision) => write(guard(address, revision)),
+      entries: (address, range) =>
+        Effect.map(Ref.get(streams), (stored) =>
+          DomainStore.inRange(
+            Option.getOrElse(HashMap.get(stored.entries, keyOf(address)), () => []),
+            range,
+          ),
+        ),
+      receipt: ({ model, source, key }, commandId) =>
+        Effect.map(Ref.get(streams), ({ receipts }) =>
+          HashMap.get(receipts, addressKey(model, source, key, commandId)),
+        ),
+      recordReceipt: (address, commandId, result) => {
+        const id = addressKey(address.model, address.source, address.key, commandId);
+        return write(
+          Effect.flatMap(Ref.get(streams), ({ receipts }) =>
+            HashMap.has(receipts, id)
+              ? Effect.fail(conflict(address))
+              : Ref.update(streams, (stored) => ({
+                  ...stored,
+                  receipts: HashMap.set(stored.receipts, id, result),
+                })),
+          ),
+        );
+      },
+      hasEntries: (model, source) =>
+        Effect.map(Ref.get(streams), ({ recorded: sources }) =>
+          HashSet.has(sources, addressKey(model, source)),
+        ),
+      consumers: (model) =>
+        Effect.map(Ref.get(streams), ({ consumers }) =>
+          Option.getOrElse(HashMap.get(consumers, model), () => []),
+        ),
+      setConsumers: (model, consumers) =>
+        Effect.orDie(
+          write(
+            Ref.update(streams, (stored) => ({
+              ...stored,
+              consumers: HashMap.set(stored.consumers, model, consumers),
+            })),
+          ),
+        ),
+    });
+  }),
+);
 
 /**
  * Every outbox entry committed (or not yet rolled back) so far, oldest first.

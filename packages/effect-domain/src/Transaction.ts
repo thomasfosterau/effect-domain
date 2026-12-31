@@ -55,6 +55,13 @@ export class Transaction extends Context.Service<
     readonly atomically: <A, E, R>(
       work: Effect.Effect<A, E, R>,
     ) => Effect.Effect<A, E | TransientFailure, Exclude<R, InTransaction>>;
+    /**
+     * Set on a {@link staged} transaction: a read inside it sees committed
+     * state, never the transaction's own writes.
+     *
+     * @since 0.3.0
+     */
+    readonly staged?: true;
   }
 >()("effect-domain/Transaction") {}
 
@@ -224,6 +231,7 @@ export const staged = <W>(options: StagedOptions<W>): Transaction["Service"] => 
       ),
     );
   return Transaction.of({
+    staged: true,
     atomically: <A, E, R>(
       work: Effect.Effect<A, E, R>,
     ): Effect.Effect<A, E | TransientFailure, Exclude<R, InTransaction>> =>

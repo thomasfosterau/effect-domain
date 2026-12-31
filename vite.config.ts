@@ -84,11 +84,12 @@ export default defineConfig({
     },
     overrides: [
       // `no-service-constructor-imports` misfires on the kernel's own definition
-      // constructors: `Trait.make`, `Type.make`, `Ontology.make` and `Read.make`
+      // constructors: `Aggregate.make`, `Trait.make`, `Type.make`, `Ontology.make` and `Read.make`
       // build plain declarations (schemas and metadata), not Effect services, so
       // there is no layer to provide instead.
       {
         files: [
+          "packages/effect-domain/src/DomainPlatform.ts",
           "packages/effect-domain/src/Identifiers.ts",
           "packages/effect-domain/src/Matches.ts",
           "packages/effect-domain/src/Statement.ts",
@@ -161,6 +162,23 @@ export default defineConfig({
           "effect/avoid-any": "off",
           "effect/casting-awareness": "off",
           "effect/no-chained-type-assertions": "off",
+          "typescript/no-unsafe-type-assertion": "off",
+        },
+      },
+      // The platform holds aggregates with their types erased, and stores what
+      // Alchemy's kernel hands it as JSON typed `unknown`, reading its own rows
+      // back under Alchemy's types, so it restates types where the two meet.
+      // Each assertion carries a SAFETY comment, which stays required.
+      {
+        files: [
+          "packages/effect-domain/src/DomainPlatform.ts",
+          "packages/effect-domain/src/internal/platform/**/*.ts",
+        ],
+        rules: {
+          "effect/avoid-any": "off",
+          "effect/casting-awareness": "off",
+          "effect/no-chained-type-assertions": "off",
+          "effect/no-unknown-parameters": "off",
           "typescript/no-unsafe-type-assertion": "off",
         },
       },

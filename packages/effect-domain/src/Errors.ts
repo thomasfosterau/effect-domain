@@ -338,3 +338,40 @@ export class VersionNotFound extends Schema.TaggedError<
   id: Schema.String,
   version: Schema.BigInt,
 }) {}
+
+/**
+ * A model asks for something the experimental `DomainPlatform` does not host
+ * yet, or was given without what it needs. A defect while the model's Layer
+ * is built, so a deploy fails rather than a later command.
+ *
+ * @category errors
+ * @since 0.3.0
+ */
+export class ModelNotHostable extends Schema.TaggedError<
+  ModelNotHostable,
+  { readonly brand: unique symbol }
+>()("ModelNotHostable", {
+  model: Schema.String,
+  message: Schema.String,
+}) {}
+
+/**
+ * A command would have left an instance in a state one of its invariants
+ * forbids, or taken a step one of its transitions forbids (`RULE-001`). It is
+ * a defect, as `decide` should have refused the command with a rejection, and
+ * nothing the command wrote survives (`TX-001`).
+ *
+ * @category errors
+ * @since 0.3.0
+ */
+export class RuleBroken extends Schema.TaggedError<RuleBroken, { readonly brand: unique symbol }>()(
+  "RuleBroken",
+  {
+    /** The aggregate or decision that declares the rule. */
+    declaredBy: Schema.String,
+    /** The instance's stream, or every stream a decision read. */
+    streams: Schema.Array(Schema.String),
+    kind: Schema.Literals(["invariant", "transition"]),
+    rule: Schema.String,
+  },
+) {}

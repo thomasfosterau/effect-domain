@@ -40,6 +40,18 @@
       "severity": "error"
     },
     {
+      "id": "alchemy-stays-in-the-platform",
+      "kind": "banned-import",
+      "specifiers": ["@alchemy.run/domain", "@alchemy.run/domain/*", "alchemy", "alchemy/*"],
+      "files": [
+        "packages/effect-domain/src/*.ts",
+        "packages/effect-domain/src/internal/aggregate/**"
+      ],
+      "exclude": ["packages/effect-domain/src/DomainPlatform.ts"],
+      "message": "Only DomainPlatform.ts and src/internal/platform/** import Alchemy (ADR-0016), an optional peer that must not reach the root barrel or a browser bundle. See packages/effect-domain/AGENTS.md → Boundary.",
+      "severity": "error"
+    },
+    {
       "id": "aggregate-declaration-stays-off-the-ports",
       "kind": "banned-import",
       "specifiers": [
