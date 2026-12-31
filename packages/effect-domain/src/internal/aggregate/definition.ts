@@ -14,13 +14,13 @@ import * as Type from "../../Type.ts";
 import type {
   Aggregate,
   ConstraintRejection,
-  HandlerContext,
+  DecideContext,
   MessageSchema,
   Tagged,
 } from "../../Aggregate.ts";
 
-/** What `execute` hands a handler: the id, and the names errors carry. */
-export interface DispatchContext<Id> extends HandlerContext<Id> {
+/** What `send` hands a handler: the id, and the names errors carry. */
+export interface DispatchContext<Id> extends DecideContext<Id> {
   readonly name: string;
   readonly encodedId: string;
 }
@@ -76,7 +76,7 @@ export const creating = <Id, State, Event extends Tagged, C extends Tagged, R>(
   command: MessageSchema<C>,
   decide: (
     command: C,
-    context: HandlerContext<Id>,
+    context: DecideContext<Id>,
   ) => Effect.Effect<Decision.Accepted<State, Event>, R>,
 ): Handler<Id, State, Event, R> => {
   const is = Schema.is(command);
@@ -116,7 +116,7 @@ export const updating = <
   decide: (
     state: Narrowed,
     command: C,
-    context: HandlerContext<Id>,
+    context: DecideContext<Id>,
   ) => Effect.Effect<Decision.Decision<State, Event>, R>,
   inapplicable: (
     command: Tagged,

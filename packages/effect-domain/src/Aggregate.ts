@@ -21,7 +21,7 @@ import type * as Repository from "./Repository.ts";
 import type * as Stamp from "./Stamp.ts";
 import * as Type from "./Type.ts";
 import { build, type Handler, historyKey, repositoryKey } from "./internal/aggregate/definition.ts";
-import * as Execution from "./internal/aggregate/execute.ts";
+import * as Sending from "./internal/aggregate/send.ts";
 import * as Partitioning from "./internal/aggregate/partition.ts";
 import type { InExtent } from "./internal/aggregate/partition.ts";
 
@@ -49,11 +49,20 @@ export type MessageSchema<T extends Tagged> = Schema.Codec<T, unknown>;
  * What every handler receives beside the command.
  *
  * @category models
- * @since 0.1.0
+ * @since 0.2.2
  */
-export interface HandlerContext<out Id> {
+export interface DecideContext<out Id> {
   readonly id: Id;
 }
+
+/**
+ * The former name of {@link DecideContext}.
+ *
+ * @deprecated Use `DecideContext`.
+ * @category models
+ * @since 0.1.0
+ */
+export type HandlerContext<Id> = DecideContext<Id>;
 
 /**
  * What a constraint rejection receives beside the violation: the instance and
@@ -137,7 +146,7 @@ export interface Aggregate<
    * Only a backend that keeps every version provides it.
    */
   readonly History: Context.Service<History.For<Name>, History.History<Id, State>>;
-  /** The registered handlers; see {@link execute} for which one runs. */
+  /** The registered handlers; see {@link send} for which one runs. */
   readonly handlers: ReadonlyArray<Handler<Id, State, Event, Rejection>>;
   /**
    * The instance type of a stored state, for an aggregate declared on a root
@@ -160,7 +169,7 @@ export interface Aggregate<
     command: MessageSchema<C>,
     decide: (
       command: C,
-      context: HandlerContext<Id>,
+      context: DecideContext<Id>,
     ) => Effect.Effect<Decision.Accepted<State, Event>, R>,
   ): Aggregate<Name, Id, State, Event, Command | C, Rejection | R>;
 
@@ -173,14 +182,14 @@ export interface Aggregate<
     decide: (
       state: State,
       command: C,
-      context: HandlerContext<Id>,
+      context: DecideContext<Id>,
     ) => Effect.Effect<Decision.Decision<State, Event>, R>,
   ): Aggregate<Name, Id, State, Event, Command | C, Rejection | R>;
 
   /**
    * Declare the rejection for a database constraint, named as the backend
    * reports it. When a save fails `ConstraintViolated` for `constraint`,
-   * `execute` fails with what `reject` builds instead; a violation of an
+   * `send` fails with what `reject` builds instead; a violation of an
    * undeclared constraint is a defect. A later declaration for the same
    * constraint replaces an earlier one.
    */
@@ -437,7 +446,7 @@ export interface Rooted<
     command: MessageSchema<C>,
     decide: (
       command: C,
-      context: HandlerContext<Id>,
+      context: DecideContext<Id>,
     ) => Effect.Effect<Decision.Accepted<Type.Instance<Members>, Event>, R>,
   ): Rooted<Root, Members, Id, Event, Command | C, Rejection | R>;
 
@@ -447,7 +456,7 @@ export interface Rooted<
     decide: (
       state: Type.Instance<Members>,
       command: C,
-      context: HandlerContext<Id>,
+      context: DecideContext<Id>,
     ) => Effect.Effect<Decision.Decision<Type.Instance<Members>, Event>, R>,
   ): Rooted<Root, Members, Id, Event, Command | C, Rejection | R>;
 
@@ -466,7 +475,7 @@ export interface Rooted<
       decide: (
         instance: InExtent<Members, T>,
         command: C,
-        context: HandlerContext<Id>,
+        context: DecideContext<Id>,
       ) => Effect.Effect<Decision.Decision<Type.Instance<Members>, Event>, R>,
     ): Rooted<Root, Members, Id, Event, Command | C, Rejection | R | CommandNotApplicable>;
   };
@@ -512,18 +521,28 @@ export interface Rooted<
 export const forRoot: typeof Partitioning.forRoot = Partitioning.forRoot;
 
 /**
- * The outcome of an executed command.
+ * What an accepted command returns: the state and version it left the
+ * instance at, and the events it recorded.
  *
  * @category models
- * @since 0.1.0
+ * @since 0.2.2
  */
-export interface Executed<out Id, out State, out Event> {
+export interface Receipt<out Id, out State, out Event> {
   readonly id: Id;
   readonly state: State;
   readonly version: Repository.Version;
   /** The events recorded; empty when the decision was `Unchanged`. */
   readonly events: ReadonlyArray<Event>;
 }
+
+/**
+ * The former name of {@link Receipt}.
+ *
+ * @deprecated Use `Receipt`.
+ * @category models
+ * @since 0.1.0
+ */
+export type Executed<Id, State, Event> = Receipt<Id, State, Event>;
 
 /**
  * The time, actor and tenant a command commits with, which {@link decide}
@@ -537,7 +556,7 @@ export type Commit = Omit<Stamp.Commit, "archiving">;
 
 /**
  * Decide one command against one instance's current state, with no
- * repository, outbox or transaction: the handler {@link execute} would run,
+ * repository, outbox or transaction: the handler {@link send} would run,
  * behind the same tenant and archive checks (`TENANT-001`, `ARCHIVE-001`),
  * with the accepted state stamped for `commit` (`STAMP-001`). `current` is
  * `none` for an instance that does not exist yet. Use it where another host
@@ -575,10 +594,10 @@ export type Commit = Omit<Stamp.Commit, "archiving">;
  * @category execution
  * @since 0.1.0
  */
-export const decide: typeof Execution.decide = Execution.decide;
+export const decide: typeof Sending.decide = Sending.decide;
 
 /**
- * Run one command against one instance, inside the caller's transaction:
+ * Send one command to one instance, inside the caller's transaction:
  * load the instance, {@link decide}, save at the expected version, and record
  * the events in the outbox (`AGG-001`, `AGG-002`). On an aggregate declared on
  * a root type, the saved state carries the commit's stamps (`STAMP-001`): its
@@ -618,18 +637,27 @@ export const decide: typeof Execution.decide = Execution.decide;
  *   events: [Opened],
  * }).creates(Open, ({ owner }) => Effect.succeed(Decision.accept({ owner }, [new Opened({ owner })])))
  *
- * const program = Transaction.atomically(Aggregate.execute(Account, "a-1", new Open({ owner: "ada" })))
+ * const program = Transaction.atomically(Aggregate.send(Account, "a-1", new Open({ owner: "ada" })))
  *
- * const executed = Effect.runSync(
+ * const receipt = Effect.runSync(
  *   program.pipe(Effect.provide(Testing.repository(Account).pipe(Layer.provideMerge(Testing.layer)))),
  * )
- * strictEqual(executed.version, 0n)
+ * strictEqual(receipt.version, 0n)
  * ```
  *
  * @category execution
+ * @since 0.2.2
+ */
+export const send: typeof Sending.send = Sending.send;
+
+/**
+ * The former name of {@link send}.
+ *
+ * @deprecated Use `send`.
+ * @category execution
  * @since 0.1.0
  */
-export const execute: typeof Execution.execute = Execution.execute;
+export const execute: typeof send = send;
 
 /**
  * How {@link revert} takes an instance back.
@@ -647,9 +675,9 @@ export interface Revert<Id, State, Event extends Tagged, Rejects> {
   readonly decide: (
     current: State,
     past: State,
-    context: HandlerContext<Id>,
+    context: DecideContext<Id>,
   ) => Effect.Effect<Decision.Decision<State, Event>, Rejects>;
-  /** As in {@link execute}'s options: the version the caller saw. */
+  /** As in {@link send}'s options: the version the caller saw. */
   readonly expected?: Repository.Version;
 }
 
@@ -657,7 +685,7 @@ export interface Revert<Id, State, Event extends Tagged, Rejects> {
  * Take an instance back to a past version, as a new version, inside the
  * caller's transaction. The past state comes from the aggregate's `History`
  * port, never from the caller (`HISTORY-001`), and `decide` makes the next
- * state from it. Everything else is as in {@link execute}: the tenant and
+ * state from it. Everything else is as in {@link send}: the tenant and
  * archive checks, the stamps, the save at the loaded version, the declared
  * constraint rejections and the outbox. A version the history does not hold
  * fails `VersionNotFound`; an archived instance fails `InstanceArchived`, so
@@ -678,7 +706,7 @@ export interface Revert<Id, State, Event extends Tagged, Rejects> {
  *
  * const program = Transaction.atomically(
  *   Effect.gen(function* () {
- *     yield* Aggregate.execute(Notes, "n-1", new Write({ text: "second" }))
+ *     yield* Aggregate.send(Notes, "n-1", new Write({ text: "second" }))
  *     return yield* Aggregate.revert(Notes, "n-1", {
  *       version: 0n,
  *       decide: (_current, past) => Effect.succeed(Decision.accept(past)),
@@ -695,18 +723,18 @@ export interface Revert<Id, State, Event extends Tagged, Rejects> {
  * @category execution
  * @since 0.2.0
  */
-export const revert: typeof Execution.revert = Execution.revert;
+export const revert: typeof Sending.revert = Sending.revert;
 
 /**
  * The commit a command made now would carry: the time from `Clock`, and the
  * ids of `Audit.CurrentActor` and `Tenancy.CurrentTenant` when they are
- * provided. {@link execute} decides with it; a host that keeps its own clock
+ * provided. {@link send} decides with it; a host that keeps its own clock
  * replaces `at`.
  *
  * @category execution
  * @since 0.1.0
  */
-export const currentCommit: typeof Execution.currentCommit = Execution.currentCommit;
+export const currentCommit: typeof Sending.currentCommit = Sending.currentCommit;
 
 /**
  * What a repository read for `id`, checked against `Tenancy.CurrentTenant`
@@ -738,4 +766,4 @@ export const currentCommit: typeof Execution.currentCommit = Execution.currentCo
  * @category execution
  * @since 0.1.0
  */
-export const scopeLoaded: typeof Execution.scopeLoaded = Execution.scopeLoaded;
+export const scopeLoaded: typeof Sending.scopeLoaded = Sending.scopeLoaded;

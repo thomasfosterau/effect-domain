@@ -102,14 +102,14 @@ describe("Type.make with traits", () => {
   });
 });
 
-describe("execute a trait's command", () => {
+describe("send a trait's command", () => {
   it.effect("commits it through each including type's own aggregate", () =>
     Effect.gen(function* () {
       const article = yield* Transaction.atomically(
-        Aggregate.execute(Articles, "a-1", new Publish({ at: "2026-11-28" })),
+        Aggregate.send(Articles, "a-1", new Publish({ at: "2026-11-28" })),
       );
       const album = yield* Transaction.atomically(
-        Aggregate.execute(Albums, "al-1", new Publish({ at: "2026-11-29" })),
+        Aggregate.send(Albums, "al-1", new Publish({ at: "2026-11-29" })),
       );
       expect(article.state).toEqual(
         Type.of(Article, { title: "Hello", publishedAt: "2026-11-28" }),
@@ -129,13 +129,13 @@ describe("execute a trait's command", () => {
   it.effect("keeps the type's own commands beside the trait's", () =>
     Effect.gen(function* () {
       yield* Transaction.atomically(
-        Aggregate.execute(Articles, "a-1", new Publish({ at: "2026-11-28" })),
+        Aggregate.send(Articles, "a-1", new Publish({ at: "2026-11-28" })),
       );
       const retitled = yield* Transaction.atomically(
-        Aggregate.execute(Articles, "a-1", new Retitle({ title: "Hi" })),
+        Aggregate.send(Articles, "a-1", new Retitle({ title: "Hi" })),
       );
       const withdrawn = yield* Transaction.atomically(
-        Aggregate.execute(Articles, "a-1", new Withdraw()),
+        Aggregate.send(Articles, "a-1", new Withdraw()),
       );
       expect(retitled.state.fields).toEqual({ title: "Hi", publishedAt: "2026-11-28" });
       expect(withdrawn.state.fields).toEqual({ title: "Hi" });
@@ -146,7 +146,7 @@ describe("execute a trait's command", () => {
   it.effect("runs a handler the nearer type declares itself instead", () =>
     Effect.gen(function* () {
       const live = yield* Transaction.atomically(
-        Aggregate.execute(Albums, "al-2", new Publish({ at: "2026-11-30" })),
+        Aggregate.send(Albums, "al-2", new Publish({ at: "2026-11-30" })),
       );
       expect(live.events).toEqual([new Pressed({ at: "2026-11-30" })]);
     }).pipe(Effect.provide(withLibrary)),
@@ -161,7 +161,7 @@ describe("execute a trait's command", () => {
     }).handles(Publish, () => Effect.succeed(Decision.unchanged));
     return Effect.gen(function* () {
       const kept = yield* Transaction.atomically(
-        Aggregate.execute(drafts, "d-1", new Publish({ at: "2026-11-28" })),
+        Aggregate.send(drafts, "d-1", new Publish({ at: "2026-11-28" })),
       );
       expect(kept.version).toBe(0n);
       expect(kept.state.fields).toEqual({});
@@ -189,10 +189,10 @@ describe("execute a trait's command", () => {
       events: [],
     });
     return Effect.gen(function* () {
-      const executed = yield* Transaction.atomically(
-        Aggregate.execute(notes, "n-1", new Publish({ at: "2026-11-28" })),
+      const receipt = yield* Transaction.atomically(
+        Aggregate.send(notes, "n-1", new Publish({ at: "2026-11-28" })),
       );
-      expect(executed.state.fields).toEqual({ title: "Mine", flag: true });
+      expect(receipt.state.fields).toEqual({ title: "Mine", flag: true });
     }).pipe(
       Effect.provide(
         Testing.repository(notes, { given: [["n-1", Type.of(Note, { title: "Mine" })]] }).pipe(
@@ -212,11 +212,11 @@ describe("execute a trait's command", () => {
     });
     return Effect.gen(function* () {
       const error = yield* Transaction.atomically(
-        Aggregate.execute(works, "w-1", new Publish({ at: "2026-11-28" })),
+        Aggregate.send(works, "w-1", new Publish({ at: "2026-11-28" })),
       ).pipe(Effect.flip);
       expect(error).toMatchObject({ _tag: "CommandNotApplicable", type: "Work" });
       const book = yield* Transaction.atomically(
-        Aggregate.execute(works, "b-1", new Publish({ at: "2026-11-28" })),
+        Aggregate.send(works, "b-1", new Publish({ at: "2026-11-28" })),
       );
       expect(book.state.fields).toEqual({ title: "Emma", publishedAt: "2026-11-28" });
     }).pipe(

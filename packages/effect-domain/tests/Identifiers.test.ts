@@ -39,7 +39,7 @@ const withPeople = Testing.repository(Agents, {
 }).pipe(Layer.provideMerge(Testing.layer));
 
 const run = (id: string, command: Aggregate.CommandOf<typeof Agents>) =>
-  Transaction.atomically(Aggregate.execute(Agents, id, command));
+  Transaction.atomically(Aggregate.send(Agents, id, command));
 
 describe("Identifiers.trait", () => {
   it("gives subtypes the identifiers field and its commands' events", () => {

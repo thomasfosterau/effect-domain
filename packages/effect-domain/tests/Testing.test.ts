@@ -34,10 +34,10 @@ describe("Testing.repository", () => {
       expect(yield* loadNote("n-1")).toEqual(
         Option.some({ state: { tags: ["old"], at: 0n }, version: 0n }),
       );
-      const executed = yield* Transaction.atomically(
-        Aggregate.execute(Note, "n-1", new Retag({ tags: ["new"] })),
+      const receipt = yield* Transaction.atomically(
+        Aggregate.send(Note, "n-1", new Retag({ tags: ["new"] })),
       );
-      expect(executed.state).toEqual({ tags: ["new"], at: 0n });
+      expect(receipt.state).toEqual({ tags: ["new"], at: 0n });
     }).pipe(Effect.provide(notes([["n-1", { tags: ["old"] }]]))),
   );
 
@@ -46,16 +46,16 @@ describe("Testing.repository", () => {
       const failure = yield* Effect.flip(loadNote("n-2"));
       expect(failure).toBeInstanceOf(StoredStateInvalid);
       expect(failure).toMatchObject({ aggregate: "Note", id: "n-2" });
-      const executed = yield* Effect.flip(
-        Transaction.atomically(Aggregate.execute(Note, "n-2", new Retag({ tags: ["new"] }))),
+      const refused = yield* Effect.flip(
+        Transaction.atomically(Aggregate.send(Note, "n-2", new Retag({ tags: ["new"] }))),
       );
-      expect(executed._tag).toBe("StoredStateInvalid");
+      expect(refused._tag).toBe("StoredStateInvalid");
     }).pipe(Effect.provide(notes([["n-2", { tags: 3 }]]))),
   );
 
   it.effect("stores the encoded state, so one that doesn't round-trip fails on load", () =>
     Effect.gen(function* () {
-      yield* Transaction.atomically(Aggregate.execute(Gauge, "g-1", new SetGauge({ n: 1.5 })));
+      yield* Transaction.atomically(Aggregate.send(Gauge, "g-1", new SetGauge({ n: 1.5 })));
       const failure = yield* Effect.flip(
         Transaction.atomically(Gauge.Repository.use((repository) => repository.load("g-1"))),
       );

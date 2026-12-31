@@ -13,7 +13,7 @@ import { Ledger, Ledgers, Open, Rename } from "./fixtures/Ledgers.ts";
 const withLedgers = Testing.repository(Ledgers).pipe(Layer.provideMerge(Testing.layer));
 
 const run = (id: string, command: Aggregate.CommandOf<typeof Ledgers>) =>
-  Transaction.atomically(Aggregate.execute(Ledgers, id, command)).pipe(Tenancy.withTenant("acme"));
+  Transaction.atomically(Aggregate.send(Ledgers, id, command)).pipe(Tenancy.withTenant("acme"));
 
 const tags = Effect.map(Testing.recorded, (entries) =>
   entries.flatMap((entry) => entry.events.map((event) => event._tag)),

@@ -59,8 +59,8 @@ describe("Transaction.staged", () => {
       yield* Transaction.atomically(
         Effect.all(
           [
-            Aggregate.execute(SharedList, l1, new AddMember({ userId: "u-2" })),
-            Aggregate.execute(SharedList, l2, new CreateList({ owner: "u-3" })),
+            Aggregate.send(SharedList, l1, new AddMember({ userId: "u-2" })),
+            Aggregate.send(SharedList, l2, new CreateList({ owner: "u-3" })),
           ],
           { concurrency: 1 },
         ),
@@ -75,7 +75,7 @@ describe("Transaction.staged", () => {
     Effect.gen(function* () {
       const seen = yield* Transaction.atomically(
         Effect.gen(function* () {
-          yield* Aggregate.execute(SharedList, l1, new AddMember({ userId: "u-2" }));
+          yield* Aggregate.send(SharedList, l1, new AddMember({ userId: "u-2" }));
           // No read-your-writes: the transaction still sees the committed state.
           return yield* SharedList.Repository.use((repository) => repository.load(l1));
         }),
@@ -83,8 +83,8 @@ describe("Transaction.staged", () => {
       expect(seen).toMatchObject({ _tag: "Some", value: { version: 0n } });
       const failed = yield* Transaction.atomically(
         Effect.andThen(
-          Aggregate.execute(SharedList, l1, new AddMember({ userId: "u-3" })),
-          Aggregate.execute(SharedList, l1, new AddMember({ userId: "u-1" })),
+          Aggregate.send(SharedList, l1, new AddMember({ userId: "u-3" })),
+          Aggregate.send(SharedList, l1, new AddMember({ userId: "u-1" })),
         ),
       ).pipe(Effect.flip);
       expect(failed._tag).toBe("AlreadyMember");
@@ -100,10 +100,10 @@ describe("Transaction.staged", () => {
     Effect.gen(function* () {
       yield* Transaction.atomically(
         Effect.gen(function* () {
-          yield* Aggregate.execute(SharedList, l2, new CreateList({ owner: "u-3" }));
+          yield* Aggregate.send(SharedList, l2, new CreateList({ owner: "u-3" }));
           const inner = yield* Transaction.atomically(
             Effect.andThen(
-              Aggregate.execute(SharedList, l1, new AddMember({ userId: "u-2" })),
+              Aggregate.send(SharedList, l1, new AddMember({ userId: "u-2" })),
               Effect.fail("abandon"),
             ),
           ).pipe(Effect.flip);
@@ -123,10 +123,10 @@ describe("Transaction.staged", () => {
         Transaction.atomically(
           Effect.gen(function* () {
             yield* Ref.update(runs, (count) => count + 1);
-            const executed = yield* Aggregate.execute(SharedList, l1, new AddMember({ userId }));
+            const receipt = yield* Aggregate.send(SharedList, l1, new AddMember({ userId }));
             yield* barrier.arrive;
 
-            return executed.version;
+            return receipt.version;
           }),
         );
       const versions = yield* Effect.all([add("u-2"), add("u-3")], { concurrency: 2 });
@@ -146,7 +146,7 @@ describe("Transaction.staged", () => {
       const ensure = (userId: string) =>
         Transaction.atomically(
           Effect.andThen(
-            Aggregate.execute(SharedList, l1, new EnsureMember({ userId })),
+            Aggregate.send(SharedList, l1, new EnsureMember({ userId })),
             barrier.arrive,
           ),
         );
@@ -168,7 +168,7 @@ describe("Transaction.staged", () => {
   it.effect("reports a constraint the repository checks from save, typed", () =>
     Effect.gen(function* () {
       const taken = yield* Transaction.atomically(
-        Aggregate.execute(SharedList, l2, new CreateList({ owner: "u-1" })),
+        Aggregate.send(SharedList, l2, new CreateList({ owner: "u-1" })),
       ).pipe(Effect.flip);
       expect(taken._tag).toBe("OwnerTaken");
       expect(yield* load(l2)).toMatchObject({ _tag: "None" });
@@ -181,7 +181,7 @@ describe("Transaction.staged", () => {
       const create = (id: ListId) =>
         Transaction.atomically(
           Effect.andThen(
-            Aggregate.execute(SharedList, id, new CreateList({ owner: "u-9" })),
+            Aggregate.send(SharedList, id, new CreateList({ owner: "u-9" })),
             barrier.arrive,
           ),
         );
@@ -200,7 +200,7 @@ describe("Transaction.staged", () => {
       const fiber = yield* Effect.forkChild(
         Transaction.atomically(
           Effect.gen(function* () {
-            yield* Aggregate.execute(SharedList, l1, new AddMember({ userId: "u-2" }));
+            yield* Aggregate.send(SharedList, l1, new AddMember({ userId: "u-2" }));
             yield* Deferred.succeed(started, undefined);
             return yield* Effect.never;
           }),

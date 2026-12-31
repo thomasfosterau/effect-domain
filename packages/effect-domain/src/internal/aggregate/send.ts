@@ -29,7 +29,7 @@ import type {
   Aggregate,
   Commit,
   Concerns,
-  Executed,
+  Receipt,
   MessageSchema,
   Revert,
   Tagged,
@@ -195,7 +195,7 @@ type Failure<Rejection> =
   | StoredStateInvalid
   | TransientFailure;
 
-export function execute<
+export function send<
   Name extends string,
   Id,
   State,
@@ -208,12 +208,12 @@ export function execute<
   command: Command,
   options: { readonly expected: Repository.Version },
 ): Effect.Effect<
-  Executed<Id, State, Event>,
+  Receipt<Id, State, Event>,
   Failure<Rejection> | StaleVersion,
   Repository.For<Name> | Outbox | InTransaction
 >;
-// Last, so that `ReturnType<typeof execute>` is the form without `StaleVersion`.
-export function execute<
+// Last, so that `ReturnType<typeof send>` is the form without `StaleVersion`.
+export function send<
   Name extends string,
   Id,
   State,
@@ -225,11 +225,11 @@ export function execute<
   id: Id,
   command: Command,
 ): Effect.Effect<
-  Executed<Id, State, Event>,
+  Receipt<Id, State, Event>,
   Failure<Rejection>,
   Repository.For<Name> | Outbox | InTransaction
 >;
-export function execute<
+export function send<
   Name extends string,
   Id,
   State,
@@ -242,7 +242,7 @@ export function execute<
   command: Command,
   options?: { readonly expected: Repository.Version },
 ): Effect.Effect<
-  Executed<Id, State, Event>,
+  Receipt<Id, State, Event>,
   Failure<Rejection> | StaleVersion,
   Repository.For<Name> | Outbox | InTransaction
 > {
@@ -279,7 +279,7 @@ export const revert = <
   id: Id,
   options: Revert<Id, State, Event, Rejects>,
 ): Effect.Effect<
-  Executed<Id, State, Event>,
+  Receipt<Id, State, Event>,
   | Rejection
   | Rejects
   | AggregateNotFound

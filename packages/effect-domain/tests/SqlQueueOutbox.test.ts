@@ -48,9 +48,9 @@ describe("QueueOutbox", () => {
     provide(
       Effect.gen(function* () {
         yield* Transaction.atomically(
-          Aggregate.execute(Counter, "c-1", new Open({ title: "Visitors" })),
+          Aggregate.send(Counter, "c-1", new Open({ title: "Visitors" })),
         );
-        yield* Transaction.atomically(Aggregate.execute(Counter, "c-1", new Increment({ by: 2 })));
+        yield* Transaction.atomically(Aggregate.send(Counter, "c-1", new Increment({ by: 2 })));
         const queue = yield* SqlQueueOutbox.queue();
         const first = yield* queue.take(Effect.succeed);
         const second = yield* queue.take(Effect.succeed);
@@ -78,7 +78,7 @@ describe("QueueOutbox", () => {
         const exit = yield* Effect.exit(
           Transaction.atomically(
             Effect.andThen(
-              Aggregate.execute(Counter, "c-1", new Open({ title: "Visitors" })),
+              Aggregate.send(Counter, "c-1", new Open({ title: "Visitors" })),
               Effect.fail("abandoned" as const),
             ),
           ),
@@ -86,7 +86,7 @@ describe("QueueOutbox", () => {
         expect(Exit.isFailure(exit)).toBe(true);
         expect(yield* queued).toHaveLength(0);
         yield* Transaction.atomically(
-          Aggregate.execute(Counter, "c-1", new Open({ title: "Visitors" })),
+          Aggregate.send(Counter, "c-1", new Open({ title: "Visitors" })),
         );
         expect(yield* queued).toHaveLength(1);
       }),
@@ -105,7 +105,7 @@ describe("QueueOutbox", () => {
       const sql = yield* SqlClient.SqlClient;
       yield* sql`CREATE TABLE counters (id TEXT PRIMARY KEY, version INTEGER NOT NULL, title TEXT NOT NULL, count INTEGER NOT NULL)`;
       return yield* Effect.exit(
-        Transaction.atomically(Aggregate.execute(Counter, "c-1", new Open({ title: "Visitors" }))),
+        Transaction.atomically(Aggregate.send(Counter, "c-1", new Open({ title: "Visitors" }))),
       );
     }).pipe(
       Effect.provide(

@@ -49,7 +49,7 @@
     "./Read": "./src/Read.ts",
     "./Outbox": "./src/Outbox.ts",
     "./Locale": "./src/Locale.ts",
-    "./Reaction": "./src/Reaction.ts",
+    "./Policy": "./src/Policy.ts",
     "./Relationship": "./src/Relationship.ts",
     "./Repository": "./src/Repository.ts",
     "./Trait": "./src/Trait.ts",
@@ -135,9 +135,9 @@
         "types": "./dist/Locale.d.ts",
         "default": "./dist/Locale.js"
       },
-      "./Reaction": {
-        "types": "./dist/Reaction.d.ts",
-        "default": "./dist/Reaction.js"
+      "./Policy": {
+        "types": "./dist/Policy.d.ts",
+        "default": "./dist/Policy.js"
       },
       "./Relationship": {
         "types": "./dist/Relationship.d.ts",

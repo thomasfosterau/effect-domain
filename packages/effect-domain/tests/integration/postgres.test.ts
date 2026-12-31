@@ -43,8 +43,8 @@ describe("the concurrent-writer race", () => {
     ),
   );
 
-  const execute = (command: Open | Increment) =>
-    Transaction.atomically(Aggregate.execute(Counter, "raced", command));
+  const send = (command: Open | Increment) =>
+    Transaction.atomically(Aggregate.send(Counter, "raced", command));
 
   /** Succeeds once another backend in this database waits on a lock, polling for up to ten seconds. */
   const awaitBlockedWriter = Effect.flatMap(
@@ -72,12 +72,12 @@ describe("the concurrent-writer race", () => {
       const wrote = yield* Deferred.make<void>();
       const release = yield* Deferred.make<void>();
       const winner = yield* Transaction.atomically(
-        Effect.tap(Aggregate.execute(Counter, "raced", first), () =>
+        Effect.tap(Aggregate.send(Counter, "raced", first), () =>
           Effect.andThen(Deferred.succeed(wrote, undefined), Deferred.await(release)),
         ),
       ).pipe(Effect.provideContext(one), Effect.forkChild);
       yield* Deferred.await(wrote);
-      const loser = yield* execute(second).pipe(
+      const loser = yield* send(second).pipe(
         Effect.provideContext(other),
         Effect.exit,
         Effect.forkChild,
@@ -96,7 +96,7 @@ describe("the concurrent-writer race", () => {
     () =>
       Effect.gen(function* () {
         const setup = yield* connection;
-        yield* Effect.andThen(reset, execute(new Open({ title: "Race" }))).pipe(
+        yield* Effect.andThen(reset, send(new Open({ title: "Race" }))).pipe(
           Effect.provideContext(setup),
         );
         // The first updates version 0 to 1 and stays open; the second loads

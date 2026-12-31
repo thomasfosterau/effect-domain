@@ -73,14 +73,14 @@ describe("Statement.trait", () => {
   it.effect("changes the rank through the including type's aggregate", () =>
     Effect.gen(function* () {
       const preferred = yield* Transaction.atomically(
-        Aggregate.execute(Claims, "s-1", new Statement.SetRank({ rank: "preferred" })),
+        Aggregate.send(Claims, "s-1", new Statement.SetRank({ rank: "preferred" })),
       );
       expect(preferred.state.fields.rank).toBe("preferred");
       expect(preferred.events).toEqual([
         new Statement.RankChanged({ from: "normal", to: "preferred" }),
       ]);
       const again = yield* Transaction.atomically(
-        Aggregate.execute(Claims, "s-1", new Statement.SetRank({ rank: "preferred" })),
+        Aggregate.send(Claims, "s-1", new Statement.SetRank({ rank: "preferred" })),
       );
       expect(again.version).toBe(1n);
       expect(again.events).toEqual([]);

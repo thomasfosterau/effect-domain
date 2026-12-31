@@ -43,14 +43,14 @@ const load = (id: ListId) =>
     }),
   );
 
-describe("execute", () => {
+describe("send", () => {
   it.effect("creates an instance at version 0 and records its events", () =>
     Effect.gen(function* () {
-      const executed = yield* Transaction.atomically(
-        Aggregate.execute(SharedList, l1, new CreateList({ owner: "u-1" })),
+      const receipt = yield* Transaction.atomically(
+        Aggregate.send(SharedList, l1, new CreateList({ owner: "u-1" })),
       );
-      expect(executed.version).toBe(0n);
-      expect(executed.state).toEqual({ owner: "u-1", members: ["u-1"] });
+      expect(receipt.version).toBe(0n);
+      expect(receipt.state).toEqual({ owner: "u-1", members: ["u-1"] });
       expect(yield* Testing.recorded).toEqual([
         {
           aggregate: "SharedList",
@@ -66,11 +66,11 @@ describe("execute", () => {
 
   it.effect("appends the next version on an update", () =>
     Effect.gen(function* () {
-      const executed = yield* Transaction.atomically(
-        Aggregate.execute(SharedList, l1, new AddMember({ userId: "u-2" })),
+      const receipt = yield* Transaction.atomically(
+        Aggregate.send(SharedList, l1, new AddMember({ userId: "u-2" })),
       );
-      expect(executed.version).toBe(1n);
-      expect(executed.events).toEqual([new MemberAdded({ listId: l1, userId: "u-2" })]);
+      expect(receipt.version).toBe(1n);
+      expect(receipt.events).toEqual([new MemberAdded({ listId: l1, userId: "u-2" })]);
       const stored = yield* load(l1);
       expect(Option.map(stored, (loaded) => loaded.state.members)).toEqual(
         Option.some(["u-1", "u-2"]),
@@ -81,7 +81,7 @@ describe("execute", () => {
   it.effect("fails with the handler's rejection and writes nothing", () =>
     Effect.gen(function* () {
       const error = yield* Transaction.atomically(
-        Aggregate.execute(SharedList, l1, new AddMember({ userId: "u-1" })),
+        Aggregate.send(SharedList, l1, new AddMember({ userId: "u-1" })),
       ).pipe(Effect.flip);
       expect(error).toEqual(new AlreadyMember({ userId: "u-1" }));
       expect(Option.map(yield* load(l1), (loaded) => loaded.version)).toEqual(Option.some(0n));
@@ -91,21 +91,21 @@ describe("execute", () => {
 
   it.effect("writes no version and records nothing when the decision is unchanged", () =>
     Effect.gen(function* () {
-      const executed = yield* Transaction.atomically(
-        Aggregate.execute(SharedList, l1, new EnsureMember({ userId: "u-1" })),
+      const receipt = yield* Transaction.atomically(
+        Aggregate.send(SharedList, l1, new EnsureMember({ userId: "u-1" })),
       );
-      expect(executed.version).toBe(0n);
-      expect(executed.events).toEqual([]);
+      expect(receipt.version).toBe(0n);
+      expect(receipt.events).toEqual([]);
       expect(yield* Testing.recorded).toEqual([]);
     }).pipe(Effect.provide(seeded)),
   );
 
   it.effect("saves a change with no events without touching the outbox", () =>
     Effect.gen(function* () {
-      const executed = yield* Transaction.atomically(
-        Aggregate.execute(SharedList, l1, new EnsureMember({ userId: "u-2" })),
+      const receipt = yield* Transaction.atomically(
+        Aggregate.send(SharedList, l1, new EnsureMember({ userId: "u-2" })),
       );
-      expect(executed.version).toBe(1n);
+      expect(receipt.version).toBe(1n);
       expect(yield* Testing.recorded).toEqual([]);
     }).pipe(Effect.provide(seeded)),
   );
@@ -113,7 +113,7 @@ describe("execute", () => {
   it.effect("fails AggregateNotFound for an update on a missing instance", () =>
     Effect.gen(function* () {
       const error = yield* Transaction.atomically(
-        Aggregate.execute(SharedList, l2, new AddMember({ userId: "u-2" })),
+        Aggregate.send(SharedList, l2, new AddMember({ userId: "u-2" })),
       ).pipe(Effect.flip);
       expect(error._tag).toBe("AggregateNotFound");
       expect(error).toMatchObject({ aggregate: "SharedList", id: "l-2" });
@@ -123,7 +123,7 @@ describe("execute", () => {
   it.effect("fails AggregateAlreadyExists for a create on a taken id", () =>
     Effect.gen(function* () {
       const error = yield* Transaction.atomically(
-        Aggregate.execute(SharedList, l1, new CreateList({ owner: "u-9" })),
+        Aggregate.send(SharedList, l1, new CreateList({ owner: "u-9" })),
       ).pipe(Effect.flip);
       expect(error._tag).toBe("AggregateAlreadyExists");
     }).pipe(Effect.provide(seeded)),
@@ -150,11 +150,11 @@ const Account = Aggregate.make("Account", {
   ),
 );
 
-describe("execute's outbox payloads", () => {
+describe("send's outbox payloads", () => {
   it.effect("records each event's JSON encoding, whatever its fields' encoded types", () =>
     Effect.gen(function* () {
       yield* Transaction.atomically(
-        Aggregate.execute(Account, "a-1", new Deposit({ amount: 9007199254740993n })),
+        Aggregate.send(Account, "a-1", new Deposit({ amount: 9007199254740993n })),
       );
       const [entry] = yield* Testing.recorded;
       expect(entry?.events).toEqual([
@@ -171,11 +171,11 @@ describe("execute's outbox payloads", () => {
   );
 });
 
-describe("execute with a constraint", () => {
+describe("send with a constraint", () => {
   it.effect("fails with the declared rejection and writes nothing", () =>
     Effect.gen(function* () {
       const error = yield* Transaction.atomically(
-        Aggregate.execute(SharedList, l2, new CreateList({ owner: "u-1" })),
+        Aggregate.send(SharedList, l2, new CreateList({ owner: "u-1" })),
       ).pipe(Effect.flip);
       expect(error).toEqual(new OwnerTaken({ owner: "u-1" }));
       expect(yield* load(l2)).toEqual(Option.none());
@@ -186,10 +186,10 @@ describe("execute with a constraint", () => {
   it.effect("saves when no other instance holds the value", () =>
     Effect.gen(function* () {
       const created = yield* Transaction.atomically(
-        Aggregate.execute(SharedList, l2, new CreateList({ owner: "u-2" })),
+        Aggregate.send(SharedList, l2, new CreateList({ owner: "u-2" })),
       );
       const updated = yield* Transaction.atomically(
-        Aggregate.execute(SharedList, l1, new AddMember({ userId: "u-2" })),
+        Aggregate.send(SharedList, l1, new AddMember({ userId: "u-2" })),
       );
       expect([created.version, updated.version]).toEqual([0n, 1n]);
     }).pipe(Effect.provide(withUniqueOwner({ [ownerKey]: ["owner"] }))),
@@ -198,7 +198,7 @@ describe("execute with a constraint", () => {
   it.effect("dies on a constraint the aggregate does not declare", () =>
     Effect.gen(function* () {
       const exit = yield* Transaction.atomically(
-        Aggregate.execute(SharedList, l2, new CreateList({ owner: "u-1" })),
+        Aggregate.send(SharedList, l2, new CreateList({ owner: "u-1" })),
       ).pipe(Effect.exit);
       expect(Exit.hasDies(exit)).toBe(true);
       expect(yield* load(l2)).toEqual(Option.none());
@@ -211,9 +211,9 @@ describe("Transaction.atomically", () => {
     Effect.gen(function* () {
       const error = yield* Transaction.atomically(
         Effect.gen(function* () {
-          yield* Aggregate.execute(SharedList, l2, new CreateList({ owner: "u-2" }));
-          yield* Aggregate.execute(SharedList, l1, new AddMember({ userId: "u-3" }));
-          yield* Aggregate.execute(SharedList, l1, new AddMember({ userId: "u-1" }));
+          yield* Aggregate.send(SharedList, l2, new CreateList({ owner: "u-2" }));
+          yield* Aggregate.send(SharedList, l1, new AddMember({ userId: "u-3" }));
+          yield* Aggregate.send(SharedList, l1, new AddMember({ userId: "u-1" }));
         }),
       ).pipe(Effect.flip);
       expect(error._tag).toBe("AlreadyMember");
@@ -229,11 +229,11 @@ describe("Transaction.atomically", () => {
     Effect.gen(function* () {
       yield* Transaction.atomically(
         Effect.gen(function* () {
-          yield* Aggregate.execute(SharedList, l1, new AddMember({ userId: "u-2" }));
+          yield* Aggregate.send(SharedList, l1, new AddMember({ userId: "u-2" }));
           yield* Transaction.atomically(
             Effect.gen(function* () {
-              yield* Aggregate.execute(SharedList, l2, new CreateList({ owner: "u-2" }));
-              yield* Aggregate.execute(SharedList, l1, new AddMember({ userId: "u-2" }));
+              yield* Aggregate.send(SharedList, l2, new CreateList({ owner: "u-2" }));
+              yield* Aggregate.send(SharedList, l1, new AddMember({ userId: "u-2" }));
             }),
           ).pipe(Effect.ignore);
         }),
@@ -248,7 +248,7 @@ describe("Transaction.atomically", () => {
     Effect.gen(function* () {
       yield* Transaction.atomically(
         Effect.gen(function* () {
-          yield* Aggregate.execute(SharedList, l1, new AddMember({ userId: "u-2" }));
+          yield* Aggregate.send(SharedList, l1, new AddMember({ userId: "u-2" }));
           return yield* Effect.die("boom");
         }),
       ).pipe(Effect.exit);
@@ -274,12 +274,12 @@ describe("Testing.repository", () => {
   it.effect("serialises concurrent transactions, so the second decides on the first's result", () =>
     Effect.gen(function* () {
       const add = (userId: string) =>
-        Transaction.atomically(Aggregate.execute(SharedList, l1, new AddMember({ userId })));
-      const [firstExecuted, secondExecuted] = yield* Effect.all([add("u-2"), add("u-3")], {
+        Transaction.atomically(Aggregate.send(SharedList, l1, new AddMember({ userId })));
+      const [firstReceipt, secondReceipt] = yield* Effect.all([add("u-2"), add("u-3")], {
         concurrency: "unbounded",
       });
       expect(
-        [firstExecuted.version, secondExecuted.version].toSorted((length, index) =>
+        [firstReceipt.version, secondReceipt.version].toSorted((length, index) =>
           Number(length - index),
         ),
       ).toEqual([1n, 2n]);

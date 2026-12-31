@@ -13,15 +13,15 @@ The kernel. The adapter packages build on it; it never imports them. Invariant I
 - **A transaction is all or nothing, and nesting is a savepoint** (`TX-001`). Never add a write path that bypasses `Transaction.atomically`, and never add change tracking: on an interactive backend writes go to it as they happen.
 - **A staged batch commits once, guarded, after the work succeeds** (`TX-003`). `Transaction.staged` is the only deferred flush, for backends without interactive transactions: only a commit conflict re-runs the work, a bounded number of times, and the work's own failures are never retried.
 - **Ports require `InTransaction`** (`TX-002`). Every repository and outbox operation keeps it in its requirements.
-- **The expected version is the one the decision was made on** (`AGG-001`). `execute` saves with the loaded version; don't add a read between the load and the save (`revert` reads the past version first).
+- **The expected version is the one the decision was made on** (`AGG-001`). `send` saves with the loaded version; don't add a read between the load and the save (`revert` reads the past version first).
 - **Events record only an accepted change, in the same transaction** (`AGG-002`). A rejection, a conflict or `Unchanged` records nothing.
 - **Refinement moves only downward** (`TYPE-001`), and **a type keeps every inherited field** (`TYPE-002`). Never add an upward or sideways move, or a way to drop a supertype's field; a malformed declaration (including a correspondence, `TYPE-003`) throws `DeclarationError` at module load.
 - **A type belongs to at most one aggregate** (`AGG-004`). `Aggregate.partition` places every type under exactly one root or none; never let a supertype outside the aggregate contribute commands, or a rooted aggregate store a type it does not cover.
 - **Field roles hold at every boundary** (`FIELD-001` to `FIELD-004`). A kernel-managed field never comes from a payload, a write-once field never changes after create, a sensitive field never leaves the server, and a subtype keeps every role it inherits. Roles are inert annotations encodings read; never model them as `VariantSchema` variants (ADR-0013).
 - **A relationship's targets are checked at commit, never in `decide`** (`REL-001`): a backend reports a missing or out-of-range target as `ConstraintViolated` on the relationship's `<domain>.<field>` constraint, and `Relationship.rejectOutOfRange` turns it into `RelationshipOutOfRange`. Inverses are derived, never stored; a malformed relationship declaration throws `DeclarationError` (`REL-002`).
 - **A trait is never a type and never an aggregate** (`TRAIT-001`, `TRAIT-002`). Its commands join the including type's aggregate and change only the trait's fields; a field clash between traits, or with the type's own or inherited fields, throws `DeclarationError`.
-- **Stamps are filled at commit** (`STAMP-001`, `TENANT-001`, `ARCHIVE-001`). `execute` reads the clock, actor and tenant and stamps the next state after the handler decides; never pass them to a handler, and never add a hard delete.
-- **Every save carries its change, and a revert reads history, not a payload** (`HISTORY-001`). `execute` builds the `History.Change`; never let a handler or command supply one, and never add a write that alters a past version.
+- **Stamps are filled at commit** (`STAMP-001`, `TENANT-001`, `ARCHIVE-001`). `send` reads the clock, actor and tenant and stamps the next state after the handler decides; never pass them to a handler, and never add a hard delete.
+- **Every save carries its change, and a revert reads history, not a payload** (`HISTORY-001`). `send` builds the `History.Change`; never let a handler or command supply one, and never add a write that alters a past version.
 - **A stated version is checked before the handler runs** (`HISTORY-002`). `StaleVersion` is the caller's stale view; `VersionConflict` is a race. Never merge them.
 - **The SQL backend writes only in the open transaction** (`TX-001`, `TX-002`, `AGG-001`, `AGG-003`). `SqlTransaction.layer` never joins an ambient transaction; every port operation checks for one with `openClient` and dies with `NoOpenTransaction` without it, and never opens one. `SqlRepository.save` creates with `ON CONFLICT (id) DO NOTHING` and updates guarded on `version = expected`, a write returning no row is `VersionConflict`, a named constraint violation is `ConstraintViolated`, and other driver failures go through `fromSqlError`. A save invalidates only through the transaction's `Reactivity`, which the client defers to the commit.
 - **Tenant scope reaches loads and reads** (`TENANT-001`). Every `Repository.load` passes what it read through `Aggregate.scopeLoaded`; `Read.run` hands the implementation the query `Read.narrow` confines to `CurrentTenant`, and fails `CrossTenantAccess` for a tenant-scoped read with none. Never add a read path that skips `narrow`, or a load that skips `scopeLoaded`.
@@ -31,10 +31,13 @@ The kernel. The adapter packages build on it; it never imports them. Invariant I
 
 ## Terms
 
+The glossary, and how each term relates to Alchemy Domain's, is [CONTEXT.md](../../CONTEXT.md).
+
 - **Aggregate**: one consistency unit, defined by `Aggregate.make` with an id schema (encoding to a string), a state schema and its event schemas.
 - **Instance**: one aggregate value, named by its id, stored at a **version** (`0n` when created, +1 per accepted change).
 - **Command**: a tagged value an aggregate handles; **creating** (`.creates`) or **updating** (`.handles`).
 - **Decision**: a handler's result, `Accepted` (next state and events) or `Unchanged`.
+- **Receipt**: what `Aggregate.send` returns for an accepted command: the id, state, version and events.
 - **Rejection**: a handler's typed failure, a `Schema.TaggedError` of the application's.
 - **Outbox entry**: one accepted command's encoded events, keyed by aggregate, id and version.
 - **Type**: a class of the ontology, declared by `Type.make` with its own fields and its supertypes; every type is instantiable.
@@ -44,11 +47,11 @@ The kernel. The adapter packages build on it; it never imports them. Invariant I
 - **Partition**: an ontology divided into aggregates by their roots (`Aggregate.partition`), with each cross-root type's assignment.
 - **Field role**: kernel-managed, sensitive or write-once, an annotation on a declared field from `FieldRole`, which every encoding honours.
 - **Trait**: fields and commands from `Trait.make` a type includes (`Type.make`'s `traits`); its commands join the type's own aggregate, and it has no instances (ADR-0011).
-- **Stamped field**: a kernel-managed field `execute` fills at commit (`Stamp`): the tenant (`Tenancy`), the created and updated stamps (`Audit`) and `archivedAt` (`Archive`).
+- **Stamped field**: a kernel-managed field `send` fills at commit (`Stamp`): the tenant (`Tenancy`), the created and updated stamps (`Audit`) and `archivedAt` (`Archive`).
 - **Change**: what one save did (`create`, `update`, `archive` or `restore`), when, by whom and with which details (`History.withDetails`).
 - **History**: an instance's versions with their changes, a port (`aggregate.History`) that only a backend keeping versions fills (ADR-0015).
 - **Open statement**: a property and value an instance carries beyond its declared fields (`OpenStatement`), versioned with it and never interpreted.
-- **Reaction**: an experimental "when this event is recorded, run that command" from `Reaction.on`, collected in a policy that `Reaction.run` follows inside the caller's transaction.
+- **Policy**: experimental reactions, each "when this event is recorded, send that command", from `Policy.on`, which `Policy.run` follows inside the caller's transaction.
 - **Read**: a declared fetch of a type's extent (`Read.make`), rows of its fields and computed fields, filtered, sorted and windowed by effect-ext's `Query`; `Read.evaluate` is its in-memory implementation, which every backend's `read.Implementation` agrees with (`Testing.verifyReads`).
 - **Locale**: an experimental language an instance's translatable fields (`FieldRole.translatable`) are written in: its base locale in its declared fields, every other one a facet with its lineage, written by `Locale.patch` and served by `Locale.resolve` and reads given `locales` (ADR-0012).
 - **Relationship**: a declared field holding target ids (`Relationship.one` / `.many`), with a range type over its extent, a cardinality and an optional named inverse; resolved per type by `ontology.relationships`.

@@ -45,12 +45,12 @@ export * as Locale from "./Locale.ts";
 export * as Outbox from "./Outbox.ts";
 
 /**
- * Reactions ("when this event is recorded, run that command") run inside the
+ * Policies ("when this event is recorded, send that command") run inside the
  * open transaction. Experimental.
  *
- * @since 0.1.0
+ * @since 0.2.2
  */
-export * as Reaction from "./Reaction.ts";
+export * as Policy from "./Policy.ts";
 
 /**
  * Reads: declared, persistence-neutral fetches of a type's extent, filtered,

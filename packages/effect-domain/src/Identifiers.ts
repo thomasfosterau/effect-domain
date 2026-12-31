@@ -165,7 +165,7 @@ export const constraint = "Identifiers.scheme_value";
 /**
  * Turn a violation of {@link constraint} into the typed rejection
  * `IdentifierTaken`, so a command giving an instance an identifier another
- * instance holds fails in `execute`'s error channel and writes nothing.
+ * instance holds fails in `send`'s error channel and writes nothing.
  *
  * @category constraints
  * @since 0.2.0

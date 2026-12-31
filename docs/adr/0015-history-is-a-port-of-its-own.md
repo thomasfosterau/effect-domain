@@ -7,7 +7,7 @@ The kernel describes each change and reads the past through a separate port:
 - **`Repository.Save` carries a `History.Change`**: the action, the commit's time and actor, and details (a note, whether it is minor, who proposed it) the caller supplies in scope, as it does the actor.
 - **`History` is a second port per aggregate**, `aggregate.History`, with the entries of an instance and one version's state. Only a backend that keeps versions provides it, so asking for history from one that doesn't is a missing requirement at compile time.
 - **`Aggregate.revert` reads the past state itself** and gives it to a pure `decide` with the current one. The result is a new version.
-- **An expected version is an option of `execute`**, failing `StaleVersion`, which only that form adds to the error channel.
+- **An expected version is an option of `send`**, failing `StaleVersion`, which only that form adds to the error channel.
 
 ## Considered Options
 

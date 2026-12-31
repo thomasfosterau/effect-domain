@@ -267,7 +267,7 @@ export const keys = <Id>(
  *   const sql = yield* SqlClient.SqlClient;
  *   yield* sql`CREATE TABLE lists (id TEXT PRIMARY KEY, version INTEGER NOT NULL, title TEXT NOT NULL)`;
  *   yield* SqlOutbox.createTable();
- *   yield* Transaction.atomically(Aggregate.execute(List, "l-1", new Open({ title: "Groceries" })));
+ *   yield* Transaction.atomically(Aggregate.send(List, "l-1", new Open({ title: "Groceries" })));
  * });
  *
  * const Live = Layer.mergeAll(

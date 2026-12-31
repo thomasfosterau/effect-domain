@@ -148,7 +148,7 @@ const isRejection = Schema.is(Schema.Union([Untagged, Errors.InvalidRefinement])
 
 /** An action on a work: one command in its own transaction, its failures as the CRUD writes answer them. */
 const act = (workId: string, command: Aggregate.CommandOf<typeof Works>) =>
-  Transaction.atomically(Aggregate.execute(Works, workId, command)).pipe(
+  Transaction.atomically(Aggregate.send(Works, workId, command)).pipe(
     Effect.catchTag("StoredStateInvalid", Effect.die),
     Effect.mapError((failure) =>
       isRejection(failure)

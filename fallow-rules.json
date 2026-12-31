@@ -53,7 +53,7 @@
       ],
       "ignoreTypeOnly": true,
       "files": ["packages/effect-domain/src/Aggregate.ts"],
-      "message": "Aggregate.ts declares aggregates; running them against the ports (Repository, Outbox, Transaction) and the stamps lives in src/internal/aggregate/execute.ts, which it re-exports. Import a port there, or as a type.",
+      "message": "Aggregate.ts declares aggregates; running them against the ports (Repository, Outbox, Transaction) and the stamps lives in src/internal/aggregate/send.ts, which it re-exports. Import a port there, or as a type.",
       "severity": "error"
     },
     {
@@ -67,14 +67,14 @@
         "../../Repository.ts",
         "../../Tenancy.ts",
         "../../Transaction.ts",
-        "./execute.ts"
+        "./send.ts"
       ],
       "ignoreTypeOnly": true,
       "files": [
         "packages/effect-domain/src/internal/aggregate/definition.ts",
         "packages/effect-domain/src/internal/aggregate/partition.ts"
       ],
-      "message": "Defining and partitioning aggregates never runs them: the ports (Repository, Outbox, Transaction) and the commit's actor, tenant and archive intent belong to src/internal/aggregate/execute.ts. Import a port as a type only.",
+      "message": "Defining and partitioning aggregates never runs them: the ports (Repository, Outbox, Transaction) and the commit's actor, tenant and archive intent belong to src/internal/aggregate/send.ts. Import a port as a type only.",
       "severity": "error"
     }
   ]

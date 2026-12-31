@@ -2,6 +2,8 @@
 
 The language shared by effect-domain and the libraries it joins: an application's entities are defined once here, and the database, JSON:API and sync layers are encodings of them.
 
+Where [Alchemy Domain](https://alchemy.run/domain) has a word for the same thing, use its word. Where the concepts differ, keep ours and say how under [Alchemy Domain's terms](#alchemy-domains-terms).
+
 ## Language
 
 ### The model
@@ -10,6 +12,17 @@ The language shared by effect-domain and the libraries it joins: an application'
 - **Aggregate**: One consistency unit: a type hierarchy's entities plus the commands that change them, one instance per id for its whole life. _Avoid_: Actor, document
 - **Instance**: One entity value, named by its id and stored at a version.
 - **Root type**: The type an aggregate is declared on; the aggregate covers its extent, and a type reaching two roots is assigned to one. _Avoid_: Aggregate type, base type
+
+### Commands
+
+- **Command**: A request to change one instance, as a tagged value; it is **sent** to the instance. _Avoid_: Execute, dispatch, operation, mutation (outside legation)
+- **Event**: A fact an accepted command records, in the past tense. _Avoid_: Message, notification
+- **Rejection**: A typed reason a handler refuses a command. _Avoid_: Domain error, failure
+- **Decide**: What a command's handler does: from the state and the command alone, accept with events or reject. _Avoid_: Execute, apply
+- **Decision**: What a handler returns for an accepted command: the next state and its events, or no change.
+- **Receipt**: What sending an accepted command returns: the instance's id, state and version, and the events recorded. _Avoid_: Outcome, result, executed command
+- **Policy**: Standing rules of the form "when this event is recorded, send that command", run in the transaction of the command that started them. _Avoid_: Reaction (for the rules as a whole), subscriber, saga
+- **Reaction**: One rule of a **Policy**, or the commands it sends for one event. _Avoid_: Trigger, listener
 
 ### Types
 
@@ -86,6 +99,23 @@ The language shared by effect-domain and the libraries it joins: an application'
 - A **Type** includes any number of **Traits**; a trait's commands join the type's own **Aggregate**.
 - An **Instance**'s **Locale facets** share its version: a write to any locale appends one version of the whole instance.
 - A **Read** on a **Type** is the composition of the **Reads** on its **Supertypes** with its own declared fields, keyed by id.
+
+## Alchemy Domain's terms
+
+Aggregate, instance, command, event, rejection, decide, receipt, send, version and handler mean the same in both. These differ:
+
+| Alchemy Domain | Here |
+| --- | --- |
+| **Policy** reacts after the event commits, at least once, and handles every rejection itself | A **Policy** runs inside the open transaction, so a rejection rolls back the command that caused it |
+| **Decision** (`Domain.Decision`) is a command decided across several aggregates at once | Several commands in one `Transaction.atomically`; a **Decision** is what one handler returns, as Alchemy's `Aggregate.Decision` type is |
+| **Saga** is a durable process of separately committed steps, undone by compensations | No equivalent; never call one transaction a saga |
+| **Query** is a declared question across keys, with a handler that answers it | A **Read** and its **Read implementation**; **Query** is effect-ext's filter, sort and window |
+| **View** and **Projection** fold events into a read model | No equivalent: the database holds the state, and a **Read** fetches it |
+| **Version** counts an instance's events, from 1 | A **Version** counts accepted changes, from 0 |
+| **Envelope** wraps each event with its stream, sequence and time | An outbox entry holds all of one command's events, with the aggregate, id and version |
+| **Commit** is a stream and the version a command left it at | A commit is the time, actor and tenant a command is stamped with |
+| **Relation** is a rule that holds between instances | A **Relationship** is a field that links them |
+| **UnexpectedVersion** refuses an import made against another version | `StaleVersion` refuses a command, and `VersionConflict` a save that lost a race |
 
 ## Example dialogue
 

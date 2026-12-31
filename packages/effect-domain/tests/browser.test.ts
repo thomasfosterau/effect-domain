@@ -6,7 +6,7 @@ import * as Schema from "effect/Schema";
 import { runInNewContext } from "node:vm";
 import { build } from "vite-plus";
 
-// The kernel runs where `decide` runs offline: bundle a saga for the browser,
+// The kernel runs where `decide` runs offline: bundle a transaction for the browser,
 // then run it in a sandbox holding only web-platform globals, so a Node-only
 // import or global anywhere in the kernel or `effect` fails here.
 
@@ -69,7 +69,7 @@ const runInSandbox = (code: string) => {
 };
 
 describe("in a browser", () => {
-  it.effect("bundles with no Node built-in and runs a saga on web globals alone", () =>
+  it.effect("bundles with no Node built-in and runs a transaction on web globals alone", () =>
     Effect.gen(function* () {
       const chunks = yield* bundle;
       expect(chunks).toHaveLength(1);

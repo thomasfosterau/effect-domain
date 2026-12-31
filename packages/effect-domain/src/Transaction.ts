@@ -190,7 +190,7 @@ export interface StagedOptions<W> {
  * a constraint writes nothing, and `work` runs again from its loads, up to
  * `attempts` times in all. A conflict on the last attempt is a
  * `TransientFailure`, and a constraint still broken is a defect, since
- * `execute` has already returned: a repository reports the constraints it
+ * `send` has already returned: a repository reports the constraints it
  * can check against committed state from `save`, typed (`AGG-003`), and a
  * retry finds a violation a concurrent commit caused that way. There is no
  * read-your-writes: decide from what was loaded, and run commands on one

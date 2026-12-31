@@ -74,7 +74,7 @@ Three concerns cut across every type, so the kernel declares their fields once a
 - `Audit.fields` (`createdAt`, `createdBy`, `updatedAt`, `updatedBy`): stamped from `Clock` and `Audit.CurrentActor`, the creation pair once and the update pair on every accepted change (`STAMP-001`). With no actor in scope the actor stamps are empty.
 - `Archive.fields` (`archivedAt`): nothing is hard-deleted. Register `.handles(Archive.Archive, Archive.archive)` and `.handles(Archive.Restore, Archive.restore)`, and list `Archive.Archived` and `Archive.Restored` in the aggregate's events. An archived instance accepts no other command, failing `InstanceArchived` (`ARCHIVE-001`), and a default read leaves it out with `Archive.isActive` (`ARCHIVE-002`).
 
-`Aggregate.execute` fills the stamps of a rooted aggregate's next state after the handler decides, replacing anything the handler put there, so a handler needs no service and `FieldRole.create` asks only for the managed fields that are not stamped. `Stamp.stamped(kind)` stamps a field under another name.
+`Aggregate.send` fills the stamps of a rooted aggregate's next state after the handler decides, replacing anything the handler put there, so a handler needs no service and `FieldRole.create` asks only for the managed fields that are not stamped. `Stamp.stamped(kind)` stamps a field under another name.
 
 ## Aggregates
 
@@ -82,8 +82,8 @@ Three concerns cut across every type, so the kernel declares their fields once a
 
 - A **creating** handler gets the command and `{ id }` and returns `Decision.accept(state, events)`. It fails `AggregateAlreadyExists` when the id is taken.
 - An **updating** handler gets the current state, the command and `{ id }`, and returns `Decision.accept(state, events)` or `Decision.unchanged`. It fails `AggregateNotFound` when there is no instance.
-- A **rejection** is the handler's own failure: any `Schema.TaggedError`. It is part of `Aggregate.execute`'s typed error channel.
-- A **constraint rejection** is declared with `.onConstraint(name, (violation, { id, state }) => rejection)`, for a check only the database can make race-free, such as a unique slug: `decide` has no requirements, so it cannot query. When a save fails `ConstraintViolated` for `name`, `execute` fails with the aggregate's rejection instead (`AGG-003`), and it joins the typed error channel like a handler's. A violation of an undeclared constraint is a defect.
+- A **rejection** is the handler's own failure: any `Schema.TaggedError`. It is part of `Aggregate.send`'s typed error channel.
+- A **constraint rejection** is declared with `.onConstraint(name, (violation, { id, state }) => rejection)`, for a check only the database can make race-free, such as a unique slug: `decide` has no requirements, so it cannot query. When a save fails `ConstraintViolated` for `name`, `send` fails with the aggregate's rejection instead (`AGG-003`), and it joins the typed error channel like a handler's. A violation of an undeclared constraint is a defect.
 
 `decide` returns the next state and the events together, so there is no `evolve` to keep in step with it.
 
@@ -93,9 +93,9 @@ An aggregate over a hierarchy is declared on its root type ([ADR-0008](adr/0008-
 
 `Aggregate.forRoot(root, { partition, id, events })` declares the aggregate. It is named after the root, its one repository holds every instance in it, and its state is `partition.instance(root)`. `.handles(Command, decide)` declares a command on the root; `.on(Type).handles(Command, decide)` declares one on a type below it, whose handler receives only instances in that type's extent. Commands are inherited down the extent, and when one arrives the handler declared on the type nearest the instance type runs: no other applicable handler's type is a subtype of it, and between unrelated types (a diamond) the nearer in the instance type's supertypes, in declaration order, wins. A command reaching an instance outside every declaring type's extent fails `CommandNotApplicable`. Refinement is an ordinary command whose handler calls `Type.refine`, so the instance keeps its id and history; `Type.patch` changes inherited fields while keeping the instance type.
 
-## Executing a command
+## Sending a command
 
-`Aggregate.execute(aggregate, id, command)` runs inside the caller's transaction:
+`Aggregate.send(aggregate, id, command)` runs inside the caller's transaction:
 
 1. Load the instance through `aggregate.Repository`.
 2. On a rooted aggregate, check the tenant and the archive stamp (`TENANT-001`, `ARCHIVE-001`).
@@ -111,50 +111,47 @@ A caller that shows a person a version and later saves their edit passes `{ expe
 
 Every save carries its `History.Change`: the action (`create`, `update`, `archive` or `restore`), the commit's time and actor, and the details the caller gave with `History.withDetails({ note, minor, proposedBy })` (`HISTORY-001`). A backend that keeps versions stores it with each one and fills the aggregate's `History` port ([ADR-0015](adr/0015-history-is-a-port-of-its-own.md)); one that keeps only the current state ignores it.
 
-`Aggregate.revert(aggregate, id, { version, decide, expected })` takes an instance back to a past version by writing a new one. It reads the past state through the port, and `decide(current, past, { id })` returns the next state and events; `History.reapply(aggregate, current, past)` builds the usual next state, keeping the current instance type and the kernel-managed and write-once fields. The rest is as in `execute`. A version the history does not hold fails `VersionNotFound`, and an archived instance has to be restored first, which the same transaction can do.
+`Aggregate.revert(aggregate, id, { version, decide, expected })` takes an instance back to a past version by writing a new one. It reads the past state through the port, and `decide(current, past, { id })` returns the next state and events; `History.reapply(aggregate, current, past)` builds the usual next state, keeping the current instance type and the kernel-managed and write-once fields. The rest is as in `send`. A version the history does not hold fails `VersionNotFound`, and an archived instance has to be restored first, which the same transaction can do.
 
-## Sagas in one transaction
+## Several aggregates in one transaction
 
-A saga is an ordinary Effect: commands on several aggregates, each reacting to the `events` the last one returned, inside one `Transaction.atomically`. Every save and outbox entry in it commits together or not at all (`TX-001`), on whichever backend provides `Transaction`, so the same saga runs in one SQL transaction on PostgreSQL and in the in-memory backend in a story. A step that may fail without failing the saga runs in a nested `atomically` and handles its failure: only its savepoint rolls back.
+Where Alchemy Domain decides one command across several aggregates (`Domain.Decision`), the kernel sends several commands in one transaction: an ordinary Effect inside one `Transaction.atomically`, each command reacting to the `events` in the last one's receipt. Every save and outbox entry in it commits together or not at all (`TX-001`), on whichever backend provides `Transaction`, so the same Effect runs in one SQL transaction on PostgreSQL and in the in-memory backend in a test. It is not a saga, whose steps commit separately and are undone by compensations. A step that may fail without failing the rest runs in a nested `atomically` and handles its failure: only its savepoint rolls back.
 
 ```ts
 const placeOrder = (order: string, sku: string, quantity: number) =>
   Transaction.atomically(
     Effect.gen(function* () {
-      const placed = yield* Aggregate.execute(Orders, order, new Place({ sku, quantity }));
+      const placed = yield* Aggregate.send(Orders, order, new Place({ sku, quantity }));
       yield* Effect.forEach(placed.events, (event) =>
-        Aggregate.execute(Stock, event.sku, new Reserve({ order, quantity: event.quantity })),
+        Aggregate.send(Stock, event.sku, new Reserve({ order, quantity: event.quantity })),
       );
     }),
   );
 ```
 
-The outbox still records each step's events, for consumers outside the transaction. On a [staged-batch](#staged-batches) backend a saga must not run two commands on one instance, since a load sees committed state.
+The outbox still records each step's events, for consumers outside the transaction. On a [staged-batch](#staged-batches) backend a transaction must not send two commands on one instance, since a load sees committed state.
 
-### Reactions (experimental)
+### Policies (experimental)
 
-`Reaction` declares the same saga in domain terms, as "when this event is recorded, run that command". `Reaction.on(aggregate, Event, react)` starts a policy and `.on(...)` adds to it; `react` gets the event and the command's outcome (`{ id, state, version }`) and returns the commands to run next, each built with `Reaction.dispatch(aggregate, id, command)`. Like a handler it needs no service. `Reaction.run(policy, dispatch)` runs the first command and then every reaction to its events, and to theirs, depth first in the order the events were recorded, inside the caller's transaction:
+`Policy` declares the same thing in domain terms, as "when this event is recorded, send that command". `Policy.on(aggregate, Event, react)` starts a policy and `.on(...)` adds to it; `react` gets the event and its source (the instance's `{ id, state, version }`) and returns the commands to send next, each built with `Policy.send(aggregate, id, command)`. Like a handler it needs no service. `Policy.run(policy, first)` sends the first command and then every reaction to its events, and to theirs, depth first in the order the events were recorded, inside the caller's transaction:
 
 ```ts
-const fulfilment = Reaction.on(Orders, Placed, ({ sku, quantity }, { id }) =>
-  Reaction.dispatch(Stock, sku, new Reserve({ order: id, quantity })),
+const fulfilment = Policy.on(Orders, Placed, ({ sku, quantity }, { id }) =>
+  Policy.send(Stock, sku, new Reserve({ order: id, quantity })),
 ).on(Stock, Reserved, (_reserved, { id, state }) =>
-  state.available < 2 ? [Reaction.dispatch(Stock, id, new Restock({ quantity: 10 }))] : [],
+  state.available < 2 ? [Policy.send(Stock, id, new Restock({ quantity: 10 }))] : [],
 );
 
 const placeOrder = Transaction.atomically(
-  Reaction.run(
-    fulfilment,
-    Reaction.dispatch(Orders, "o-1", new Place({ sku: "apple", quantity: 4 })),
-  ),
+  Policy.run(fulfilment, Policy.send(Orders, "o-1", new Place({ sku: "apple", quantity: 4 }))),
 );
 ```
 
-Every reaction's rejections join the run's typed error channel, so the first one fails the run and the transaction rolls back every step (`TX-001`). A cascade deeper than `maxDepth` (16 by default) fails `ReactionDepthExceeded`, which catches a cycle. The module is experimental: its API may change in any release.
+Every reaction's rejections join the run's typed error channel, so the first one fails the run and the transaction rolls back every step (`TX-001`). A cascade deeper than `maxDepth` (16 by default) fails `ReactionDepthExceeded`, which catches a cycle. An Alchemy Domain policy runs after its event commits instead, so its rejections never undo the command that caused it. The module is experimental: its API may change in any release.
 
 ## In the browser
 
-The kernel and `./Testing` import only `effect` and effect-ext's `Query` and `Langtag`, so aggregates, `decide`, `execute` and whole sagas run in a page or a worker; `tests/browser.test.ts` bundles a saga for the browser and runs it with web-platform globals alone. `Testing.layer` is a complete in-memory backend there (a client replica's working copy, say). A persistent browser backend fills the same ports: SQLite in WebAssembly through an interactive-transaction adapter, or IndexedDB, whose transactions close when they wait on anything else, through `Transaction.staged`.
+The kernel and `./Testing` import only `effect` and effect-ext's `Query` and `Langtag`, so aggregates, `decide`, `send` and transactions across aggregates run in a page or a worker; `tests/browser.test.ts` bundles one for the browser and runs it with web-platform globals alone. `Testing.layer` is a complete in-memory backend there (a client replica's working copy, say). A persistent browser backend fills the same ports: SQLite in WebAssembly through an interactive-transaction adapter, or IndexedDB, whose transactions close when they wait on anything else, through `Transaction.staged`.
 
 ## The ports
 
@@ -181,7 +178,7 @@ An instance that neither decodes fails `StoredStateInvalid`, naming the aggregat
 
 A database without interactive transactions, such as Cloudflare D1 (which effect-biz and effect-auth run on), fills `Transaction` with `Transaction.staged({ backend, journal, commit, attempts })` (`TX-003`). `atomically(work)` runs `work` against committed state with a fresh buffer: the adapter's repositories and outbox `Transaction.stage` version-guarded writes into its `Transaction.makeJournal` journal instead of applying them, and when `work` succeeds `commit` applies the whole batch, in order, or none of it. A nested `atomically` stages into a buffer of its own, joined to the outer one only on success, so it is still a savepoint. A guard that fails at commit (another writer committed first) writes nothing and runs `work` again from its loads, up to `attempts` times (3 by default); a conflict on the last attempt is `TransientFailure`. A failure of `work` itself is never retried.
 
-There is no read-your-writes: a load inside the transaction sees committed state, so run two commands on one instance in separate transactions. `execute` has returned by the time the batch commits, so a repository reports the constraints it can check against committed state from `save`, where `onConstraint` maps them to typed rejections (`AGG-003`); a violation found only at commit is retried like a conflict, so a concurrent commit's duplicate is reported typed on the retry, and one still found on the last attempt is a defect. `Testing.layerStaged({ attempts })` is the in-memory backend in this mode.
+There is no read-your-writes: a load inside the transaction sees committed state, so run two commands on one instance in separate transactions. `send` has returned by the time the batch commits, so a repository reports the constraints it can check against committed state from `save`, where `onConstraint` maps them to typed rejections (`AGG-003`); a violation found only at commit is retried like a conflict, so a concurrent commit's duplicate is reported typed on the retry, and one still found on the last attempt is a defect. `Testing.layerStaged({ attempts })` is the in-memory backend in this mode.
 
 ## Adapters
 
@@ -191,7 +188,7 @@ An adapter for another library lives in that library's repository ([ADR-0010](ad
 | --- | --- |
 | [`@thomasfosterau/effect-drizzle-ext-domain`](https://github.com/thomasfosterau/effect-drizzle-ext/tree/trunk/packages/domain) (effect-drizzle-ext) | `Transaction` over effect-drizzle-ext's `transact` (SAVEPOINT nesting); repositories on version-chain leaves, where `save` appends version N+1 and a moved head or a concurrent writer's `(id, version)` collision is `VersionConflict`, and a named unique, foreign key, check or exclusion violation is `ConstraintViolated`; `Outbox` over effect-drizzle-ext-pg's outbox table. |
 | The kernel's `Sql*` modules ([README](../packages/effect-domain/README.md#sql-backend)) | All three over Effect's `SqlClient`, for any Effect SQL driver (PostgreSQL, SQLite in Node or the browser): `Transaction` over `withTransaction` (SAVEPOINT nesting); repositories on application tables, a row per instance whose `version` column guards each write (`INSERT … ON CONFLICT DO NOTHING`, `UPDATE … WHERE version = expected`), with a lost race or taken id as `VersionConflict` and a named constraint violation as `ConstraintViolated`; `Outbox` on an `effect_domain_outbox` table, or as a `PersistedQueue` (`SqlQueueOutbox`) enqueued in the same transaction. Also `SqlIdempotency`, which stores a command's result under its request's key, scoped to the tenant and actor, with a digest of the request, in the same transaction, and replays it for a retry of the same request (`IDEM-001`), and `Reactivity` invalidation of each saved instance at commit. |
-| [`@thomasfosterau/effect-domain-alchemy`](../packages/effect-domain-alchemy/README.md) | No port: converts an aggregate, its commands and events into [Alchemy Domain](https://alchemy.run/domain) ones, so Alchemy hosts it and its stories specify it. Each converted command runs `Aggregate.decide`, the same decision `execute` makes without a repository; an accepted one records its events and then `<Name>Recorded`, carrying the decided state, which is all the converted `evolve` folds. |
+| [`@thomasfosterau/effect-domain-alchemy`](../packages/effect-domain-alchemy/README.md) | No port: converts an aggregate, its commands and events into [Alchemy Domain](https://alchemy.run/domain) ones, so Alchemy hosts it and its stories specify it. Each converted command runs `Aggregate.decide`, the same decision `send` makes without a repository; an accepted one records its events and then `<Name>Recorded`, carrying the decided state, which is all the converted `evolve` folds. |
 
 ### Planned, in their libraries' repositories
 

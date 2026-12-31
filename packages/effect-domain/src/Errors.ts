@@ -1,7 +1,7 @@
 /**
  * The failures the kernel itself raises. A domain's own rejections are the
  * application's `Schema.TaggedError`s; these sit beside them in
- * {@link Aggregate.execute}'s error channel.
+ * {@link Aggregate.send}'s error channel.
  *
  * @since 0.1.0
  */
@@ -64,7 +64,7 @@ export class TransientFailure extends Schema.TaggedError<
 /**
  * The write broke a constraint the backend enforces, other than the version
  * key: a unique slug, a foreign key to a missing parent, a check. Adapters
- * translate their driver's classified errors into this. `Aggregate.execute`
+ * translate their driver's classified errors into this. `Aggregate.send`
  * turns it into the rejection the aggregate declares for `constraint` with
  * `Aggregate.onConstraint`; an undeclared constraint is a defect.
  *
@@ -305,7 +305,7 @@ export class IdentifierTaken extends Schema.TaggedError<
 
 /**
  * The caller made its change against a version that is no longer the current
- * one: the `expected` version it passed to `Aggregate.execute` or
+ * one: the `expected` version it passed to `Aggregate.send` or
  * `Aggregate.revert` is not `actual`. Nothing is decided or written. Unlike
  * {@link VersionConflict}, a race between two writers, retrying cannot help:
  * the caller has to look at the current state first.

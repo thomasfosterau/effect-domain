@@ -51,14 +51,14 @@ describe("Idempotency", () => {
           request: Increment,
         });
         yield* Transaction.atomically(
-          Aggregate.execute(Counter, "c-1", new Open({ title: "Visitors" })),
+          Aggregate.send(Counter, "c-1", new Open({ title: "Visitors" })),
         );
         const increment = Transaction.atomically(
           results.once(
             "request-1",
             new Increment({ by: 1 }),
             Effect.map(
-              Aggregate.execute(Counter, "c-1", new Increment({ by: 1 })),
+              Aggregate.send(Counter, "c-1", new Increment({ by: 1 })),
               ({ version }) => version,
             ),
           ),

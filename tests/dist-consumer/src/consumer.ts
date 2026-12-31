@@ -59,7 +59,7 @@ export const Account = Aggregate.make("Account", {
   );
 
 export const program = Transaction.atomically(
-  Aggregate.execute(Account, "a-1", new Open({ owner: "ada" })),
+  Aggregate.send(Account, "a-1", new Open({ owner: "ada" })),
 );
 
 expectTypeOf<Effect.Error<typeof program>>().toEqualTypeOf<

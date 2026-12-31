@@ -58,7 +58,7 @@ declare const StampedTypeId: unique symbol;
 
 /**
  * The compile-time mark `Stamp.stamped` leaves on a kernel-managed field that
- * `Aggregate.execute` fills at commit, so {@link ManagedValues} never asks a
+ * `Aggregate.send` fills at commit, so {@link ManagedValues} never asks a
  * handler for it.
  *
  * @category type-level
@@ -272,7 +272,7 @@ export type UpdateInput<T extends Type.Any> = Schema.Struct.Type<UpdateFields<T[
 
 /**
  * The values of `T`'s kernel-managed fields, less the stamped ones
- * `Aggregate.execute` fills at commit.
+ * `Aggregate.send` fills at commit.
  *
  * @category type-level
  * @since 0.1.0
@@ -383,7 +383,7 @@ const ownFields = (type: Type.Any, values: Values): Values =>
 
 /**
  * A new instance of `type` from a create payload and the values of its
- * kernel-managed fields; the stamped ones are left for `Aggregate.execute`
+ * kernel-managed fields; the stamped ones are left for `Aggregate.send`
  * to fill at commit. Fails `FieldRoleViolated` when the payload carries a
  * kernel-managed field (`FIELD-001`); keys that are not fields of `type`,
  * such as a command's `_tag`, are left out.
