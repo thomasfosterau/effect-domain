@@ -28,6 +28,7 @@ A trial of each, with no published change. If one fails, the ADR is revisited be
 In the kernel: the platform over `Transaction`, `Repository` and `Outbox`, and a new port for what Alchemy stores beside the state (each instance's event count, its events, command receipts and view snapshots), filled in memory and over Effect's SQL client.
 
 - Aggregates, `Domain.Decision`, views and policies, delivered inside the transaction.
+- A decision's reads confirmed at commit: an instance it read but did not write must be unchanged, by a lock where the database has one and a version check where it does not.
 - Invariants and transitions, declared in Alchemy's own fields and checked before each save.
 - One contract suite of Alchemy models, run on Alchemy's in-memory platform and on ours over SQLite and PostgreSQL.
 - Every part of `Platform` not yet supported fails when the model is built, never at the first call.
