@@ -1,5 +1,16 @@
 # @thomasfosterau/effect-domain-alchemy
 
+## 0.3.0
+
+### Patch Changes
+
+- [#146](https://github.com/thomasfosterau/effect-domain/pull/146) [`44e5826`](https://github.com/thomasfosterau/effect-domain/commit/44e5826b780602fba3433bf723731571be1bf8a1) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Use Alchemy Domain's terms where the two libraries mean the same thing. `Aggregate.send` replaces `Aggregate.execute` and returns an `Aggregate.Receipt`, formerly `Executed`; a handler's context is `Aggregate.DecideContext`, formerly `HandlerContext`. The old names still work and are deprecated.
+
+  The experimental `Reaction` module is now `Policy`, with no alias: `Reaction.on` and `Reaction.run` are `Policy.on` and `Policy.run`, `Reaction.dispatch` is `Policy.send`, the `Dispatch` type is `Policy.Send`, and a step's `executed` is its `receipt`.
+
+- Updated dependencies [[`7f08d59`](https://github.com/thomasfosterau/effect-domain/commit/7f08d597acbb259b9d3b25afc6722464ada91906), [`124475d`](https://github.com/thomasfosterau/effect-domain/commit/124475dd84e97efcb3fd27d3d38198d3665d2355), [`44e5826`](https://github.com/thomasfosterau/effect-domain/commit/44e5826b780602fba3433bf723731571be1bf8a1), [`b398872`](https://github.com/thomasfosterau/effect-domain/commit/b3988724f6ac6928a55959072ca9d2ea5e095747), [`012ccd7`](https://github.com/thomasfosterau/effect-domain/commit/012ccd79b4c9a09018e0f936420ec677bb8b9954)]:
+  - @thomasfosterau/effect-domain@0.3.0
+
 ## 0.2.1
 
 ### Patch Changes
