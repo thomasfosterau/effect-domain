@@ -43,6 +43,34 @@ describe("Relationship declarations", () => {
     expect(Schema.is(Work.schema)({ ...work.fields, creator: ["ada"] })).toBe(false);
   });
 
+  it("holds an optional relationship as an Option, with no target when it is none", () => {
+    const EventId = Schema.String.pipe(Schema.brand("EventId"));
+    const Event = Type.make("Event");
+    const Period = Type.make("Period", {
+      fields: { beginsWith: Relationship.optional("Event", { id: EventId, inverse: "begins" }) },
+    });
+    const ontology = Ontology.make([Event, Period]);
+    const begun = Type.of(Period, { beginsWith: Option.some(EventId.make("storming")) });
+
+    expect(ontology.relationships(Period).map(summary)).toEqual([
+      {
+        name: "beginsWith",
+        domain: "Period",
+        range: "Event",
+        cardinality: "one",
+        inverse: "begins",
+        constraint: "Period.beginsWith",
+      },
+    ]);
+    expect(ontology.targets(begun).map(({ ids }) => ids)).toEqual([["storming"]]);
+    expect(
+      ontology.targets(Type.of(Period, { beginsWith: Option.none() })).map(({ ids }) => ids),
+    ).toEqual([[]]);
+    expect(Schema.encodeSync(Period.schema)({ beginsWith: Option.none() })).toEqual({
+      beginsWith: null,
+    });
+  });
+
   it("resolves a type's relationships, inherited and narrowed", () => {
     expect(Catalogue.relationships(Work).map(summary)).toEqual([
       {

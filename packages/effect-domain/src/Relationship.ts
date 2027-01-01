@@ -109,6 +109,39 @@ export function one(range: string, options: Options<Schema.Codec<unknown, string
 }
 
 /**
+ * A to-one relationship whose target may be missing, as a field of its subject
+ * holding an `Option` of one target id, `null` on the wire.
+ *
+ * @example
+ * ```ts
+ * import { Ontology, Relationship, Type } from "@thomasfosterau/effect-domain"
+ * import * as Option from "effect/Option"
+ * import { deepStrictEqual } from "node:assert"
+ *
+ * const Event = Type.make("Event")
+ * const Period = Type.make("Period", { fields: { beginsWith: Relationship.optional("Event") } })
+ *
+ * const ontology = Ontology.make([Event, Period])
+ * const unknown = Type.of(Period, { beginsWith: Option.none() })
+ * deepStrictEqual(ontology.targets(unknown)[0]?.ids, [])
+ * ```
+ *
+ * @category constructors
+ * @since 0.3.0
+ */
+export function optional<S extends Schema.Codec<unknown, string> = typeof Schema.String>(
+  range: string,
+  options?: Options<S>,
+): Schema.OptionFromNullOr<S>;
+export function optional(range: string, options: Options<Schema.Codec<unknown, string>> = {}) {
+  const id = options.id ?? Schema.String;
+  return declare(
+    Schema.OptionFromNullOr(id),
+    new Declaration(range, "one", Option.fromUndefinedOr(options.inverse), id),
+  );
+}
+
+/**
  * A to-many relationship, as a field of its subject holding an array of
  * target ids.
  *

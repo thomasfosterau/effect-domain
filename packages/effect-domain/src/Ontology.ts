@@ -299,11 +299,15 @@ const resolveRelationships = (
     ),
   );
 
+/** A field's value, or what it holds when it is an `Option`. */
+const present = (value: Option.Option<unknown>): Option.Option<unknown> =>
+  Option.flatMap(value, (held) => (Option.isOption(held) ? held : Option.some(held)));
+
 const encodeTargets = (
   relationship: Relationship.Relationship,
   fields: Type.FieldsOf<Type.Any>,
 ): ReadonlyArray<string> =>
-  Option.match(Record.get(fields, relationship.name), {
+  Option.match(present(Record.get(fields, relationship.name)), {
     onNone: () => [],
     onSome: (value) =>
       relationship.cardinality === "many"
