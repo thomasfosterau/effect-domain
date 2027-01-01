@@ -34,17 +34,17 @@ catalog:
   "@thomasfosterau/effect-ext": ^0.16.0
   # examples/website's: the libraries it runs on and their effect-domain adapters
   # (ADR-0010). Drizzle's two packages are pinned together.
-  "@thomasfosterau/effect-drizzle-ext": ^0.14.0
-  "@thomasfosterau/effect-drizzle-ext-domain": ^0.14.0
-  "@thomasfosterau/effect-drizzle-ext-pg": ^0.14.0
-  "@thomasfosterau/effect-jsonapi": ^0.38.0
-  "@thomasfosterau/effect-jsonapi-domain": ^0.1.2
+  "@thomasfosterau/effect-drizzle-ext": ^0.15.0
+  "@thomasfosterau/effect-drizzle-ext-domain": ^0.15.0
+  "@thomasfosterau/effect-drizzle-ext-pg": ^0.15.0
+  "@thomasfosterau/effect-jsonapi": ^0.38.1
+  "@thomasfosterau/effect-jsonapi-domain": ^0.2.0
   "@thomasfosterau/effect-parse": ^0.11.1
-  "@thomasfosterau/effect-rdf": ^0.8.0
-  "@thomasfosterau/effect-rdf-domain": ^0.8.0
+  "@thomasfosterau/effect-rdf": ^0.9.0
+  "@thomasfosterau/effect-rdf-domain": ^0.9.0
   "@thomasfosterau/effect-xml": ^0.9.1
-  "@thomasfosterau/legation": ^0.20.0
-  "@thomasfosterau/legation-domain": ^0.20.0
+  "@thomasfosterau/legation": ^0.22.0
+  "@thomasfosterau/legation-domain": ^0.22.0
   drizzle-kit: 1.0.0-rc.6
   drizzle-orm: 1.0.0-rc.6
   fallow: 4.1.0

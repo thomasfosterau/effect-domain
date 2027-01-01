@@ -29,12 +29,13 @@ import {
   ontology,
   People,
   PublishedPosts,
+  WorkAggregate,
   Works,
 } from "./Domain.ts";
 
 const collections = Collections.make(ontology);
 
-export const works = Commands.make(Works, { collections });
+export const works = Commands.make(Works, { collections, client: WorkAggregate });
 export const people = Commands.make(People, { collections });
 export const concepts = Commands.make(Concepts, { collections });
 export const citations = Commands.make(Citations, { collections });
@@ -55,6 +56,7 @@ type Services =
   | Commands.Services<"Person">
   | Commands.Services<"Concept">
   | Commands.Services<"CreativeWork">
+  | typeof WorkAggregate.Identifier
   | Commands.Services<"Citation">;
 
 /** A sync server executing commands on `services`, and clients over in-process transports. */

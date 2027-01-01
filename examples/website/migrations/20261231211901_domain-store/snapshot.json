@@ -1,0 +1,431 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "b2b103bd-75e9-49c4-a57d-805eb6407c26",
+  "prevIds": ["27e62515-3c06-4bf2-a5cf-efc6e592f14c"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "website", "effect_domain_consumers"],
+      "writes": [
+        "s|tbl|website.effect_domain_consumers",
+        "n|tbl|website.effect_domain_consumers",
+        "e|tbl|website.effect_domain_consumers",
+        "n|rel|website.effect_domain_consumers",
+        "n|type|website.effect_domain_consumers",
+        "n|rel|website.effect_domain_consumers_pkey"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "website", "effect_domain_entries"],
+      "writes": [
+        "s|tbl|website.effect_domain_entries",
+        "n|tbl|website.effect_domain_entries",
+        "e|tbl|website.effect_domain_entries",
+        "n|rel|website.effect_domain_entries",
+        "n|type|website.effect_domain_entries",
+        "n|rel|website.effect_domain_entries_pkey"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "website", "effect_domain_receipts"],
+      "writes": [
+        "s|tbl|website.effect_domain_receipts",
+        "n|tbl|website.effect_domain_receipts",
+        "e|tbl|website.effect_domain_receipts",
+        "n|rel|website.effect_domain_receipts",
+        "n|type|website.effect_domain_receipts",
+        "n|rel|website.effect_domain_receipts_pkey"
+      ],
+      "reads": ["n|sch|website"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "website", "effect_domain_streams"],
+      "writes": [
+        "s|tbl|website.effect_domain_streams",
+        "n|tbl|website.effect_domain_streams",
+        "e|tbl|website.effect_domain_streams",
+        "n|rel|website.effect_domain_streams",
+        "n|type|website.effect_domain_streams",
+        "n|rel|website.effect_domain_streams_pkey"
+      ],
+      "reads": ["n|sch|website"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "website",
+        "name": "effect_domain_consumers",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "website",
+        "name": "effect_domain_entries",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "website",
+        "name": "effect_domain_receipts",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "website",
+        "name": "effect_domain_streams",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "website",
+        "table": "effect_domain_consumers",
+        "name": "model",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "website",
+        "table": "effect_domain_consumers",
+        "name": "consumer",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "website",
+        "table": "effect_domain_entries",
+        "name": "model",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "website",
+        "table": "effect_domain_entries",
+        "name": "source",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "website",
+        "table": "effect_domain_entries",
+        "name": "stream_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "website",
+        "table": "effect_domain_entries",
+        "name": "seq",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "website",
+        "table": "effect_domain_entries",
+        "name": "entry",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "website",
+        "table": "effect_domain_receipts",
+        "name": "model",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "website",
+        "table": "effect_domain_receipts",
+        "name": "source",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "website",
+        "table": "effect_domain_receipts",
+        "name": "stream_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "website",
+        "table": "effect_domain_receipts",
+        "name": "command_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "website",
+        "table": "effect_domain_receipts",
+        "name": "result",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "website",
+        "table": "effect_domain_streams",
+        "name": "model",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "website",
+        "table": "effect_domain_streams",
+        "name": "source",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "website",
+        "table": "effect_domain_streams",
+        "name": "stream_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "website",
+        "table": "effect_domain_streams",
+        "name": "revision",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "website",
+        "table": "effect_domain_streams",
+        "name": "version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "website",
+        "table": "effect_domain_streams",
+        "name": "snapshot",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "website",
+        "table": "effect_domain_consumers",
+        "name": "effect_domain_consumers_pkey",
+        "columns": ["model", "consumer"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "website",
+        "table": "effect_domain_entries",
+        "name": "effect_domain_entries_pkey",
+        "columns": ["model", "source", "stream_key", "seq"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "website",
+        "table": "effect_domain_receipts",
+        "name": "effect_domain_receipts_pkey",
+        "columns": ["model", "source", "stream_key", "command_id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "website",
+        "table": "effect_domain_streams",
+        "name": "effect_domain_streams_pkey",
+        "columns": ["model", "source", "stream_key"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

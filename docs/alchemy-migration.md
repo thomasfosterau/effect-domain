@@ -65,7 +65,7 @@ The [guide](README.md#an-ontology-as-an-alchemy-aggregate) describes it, with it
 - Every adapter's peer range is `^0.2.0`. The release that carries these modules is 0.3.0, so each adapter must widen its range before an application can install both.
 - Locales were not tried on an Alchemy aggregate.
 
-### 4. The adapters (written; the example waits for their release)
+### 4. The adapters (done)
 
 Each is in its own library's repository:
 
@@ -76,7 +76,7 @@ Each is in its own library's repository:
 
 Without `client`, an adapter still calls the kernel directly and skips policies and views, so an application moves one aggregate at a time.
 
-What is left is `examples/website`, whose works move onto `Domain.Aggregate` once effect-domain 0.3.0 and the adapters are on npm. The move is written and was run against packed builds of them on PostgreSQL 16. The example's 12 tests pass, changed only in how they build commands and host the model, and a new one shows a view counting the JSON:API's writes and leaving out an atomic request that rolled back. People, concepts and citations stayed kernel aggregates beside the hosted works.
+`examples/website` proves that they fit together: its works are a `Domain.Aggregate`, hosted on Drizzle's transaction, with the JSON:API and the sync server sending through its client. The tests it had pass, changed only in how they build commands and host the model. A new one shows a view counting the JSON:API's writes and leaving out an atomic request that rolled back. People, concepts and citations are still kernel aggregates beside the hosted works.
 
 What building it settled or showed:
 

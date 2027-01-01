@@ -6,7 +6,8 @@ import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { describe, expect } from "vite-plus/test";
-import { Backlinks, NotesAbout, PublishedPosts } from "../../src/Domain.ts";
+import { Backlinks, NotesAbout, PublishedPosts, WorkAggregate } from "../../src/Domain.ts";
+import { Activity } from "../../src/Model.ts";
 import { identifier, Ports, serve, unused, workData } from "./support.ts";
 
 const ids = Array.map((row: { readonly id: string }) => row.id);
@@ -61,6 +62,31 @@ describe("the REST tier", () => {
           title: "Looms II",
           body: "Looms, at length.",
         });
+      }),
+    );
+
+    it.effect("feeds the model's views in the write's own transaction", () =>
+      Effect.gen(function* () {
+        const api = yield* serve();
+        const activity = yield* Activity;
+        const ada = yield* api.person("Ada");
+        const engines = yield* api.concept("Engines");
+        const note = yield* api.work("notes", "Looms", ada.id);
+        const titled = (title: string) => ({ type: "notes", id: note.id, attributes: { title } });
+        yield* api.patch(`/notes/${note.id}`, { data: titled("Looms II") });
+        yield* api.post(`/notes/${note.id}/tag`, { concept: engines.id });
+        yield* api.post(`/notes/${note.id}/publish`, {});
+
+        const failed = yield* api.post("/operations", {
+          "atomic:operations": [
+            { op: "update", data: titled("Rolled back") },
+            { op: "add", data: workData("notes", "Orphan", yield* unused) },
+          ],
+        });
+        expect(failed.status).toBe(422);
+        expect(yield* activity.get(WorkAggregate.ref(note.id))).toEqual(
+          Option.some({ edits: 2, isPublished: true }),
+        );
       }),
     );
 

@@ -5,7 +5,7 @@
  * `vp exec drizzle-kit generate --name <slug>`.
  */
 import { makeTreeTables, makeTreeViews } from "@thomasfosterau/effect-drizzle-ext/VersionedChain";
-import { OntologyTree } from "@thomasfosterau/effect-drizzle-ext-domain";
+import { DomainStore, OntologyTree } from "@thomasfosterau/effect-drizzle-ext-domain";
 import { documentColumns } from "@thomasfosterau/effect-drizzle-ext-pg/Documents";
 import { outboxColumns, outboxConstraints } from "@thomasfosterau/effect-drizzle-ext-pg/Outbox";
 import { Relationship } from "@thomasfosterau/effect-domain";
@@ -93,6 +93,9 @@ const citationViews = makeTreeViews(citationTree, citationTables, { schema: webs
 
 export const outbox = website.table("outbox", outboxColumns(), outboxConstraints("outbox"));
 export const documents = website.table("document", documentColumns());
+/** What `SqlDomainStore` keeps for the hosted model: its events, receipts and views. */
+export const domainStore = DomainStore.makeTables({ schema: website });
+export const { streams, entries, receipts, consumers } = domainStore;
 
 // ---------------------------------------------------------------------------
 // Each aggregate's storage, and every table and view by name for drizzle-kit

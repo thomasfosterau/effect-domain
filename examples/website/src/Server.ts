@@ -3,7 +3,10 @@
  * writes and actions as commands in a `Transaction`. It names only the ports,
  * so any adapter's layers fill it.
  */
-import { Aggregate, Errors, Transaction } from "@thomasfosterau/effect-domain";
+import type * as Domain from "@alchemy.run/domain";
+import type { Aggregate, Transaction } from "@thomasfosterau/effect-domain";
+import * as DomainErrors from "@thomasfosterau/effect-domain/DomainErrors";
+import * as DomainPlatform from "@thomasfosterau/effect-domain/DomainPlatform";
 import {
   ApiError,
   Handlers,
@@ -50,6 +53,7 @@ import {
   RefineToBlogPosting,
   Tag,
   Untagged,
+  WorkAggregate,
   Works,
 } from "./Domain.ts";
 
@@ -78,7 +82,7 @@ const catalog = Service.make({
 const include = { include: catalog.include };
 
 /** Ids sort by creation, and PostgreSQL's chain keys instances by UUID. */
-const id = () => SecureRandom.use((random) => random.uuidV7());
+const newId = () => SecureRandom.use((random) => random.uuidV7());
 
 type Rejection = Aggregate.RejectionOf<typeof Works>;
 
@@ -89,11 +93,12 @@ const rejected = (rejection: Rejection) =>
       : rejection._tag,
   });
 
-const edit = (_id: string, changes: Commands.Fields<typeof Article>) =>
-  new Edit(Struct.pick(changes, ["title", "body", "author", "about"]));
+const edit = (id: string, changes: Commands.Fields<typeof Article>) =>
+  new Edit({ id, ...Struct.pick(changes, ["title", "body", "author", "about"]) });
 
-const draft = (type: "Article" | "Note") => (fields: Commands.Fields<typeof Article>) =>
+const draft = (type: "Article" | "Note") => (fields: Commands.Fields<typeof Article>, id: string) =>
   new Draft({
+    id,
     type,
     title: fields.title ?? "",
     body: fields.body ?? "",
@@ -104,38 +109,41 @@ const draft = (type: "Article" | "Note") => (fields: Commands.Fields<typeof Arti
 const articleService = Commands.service(catalog, ArticleResource, {
   type: Article,
   aggregate: Works,
-  create: { id, command: draft("Article") },
+  client: WorkAggregate,
+  create: { id: newId, command: draft("Article") },
   update: edit,
   rejection: rejected,
 });
 const noteService = Commands.service(catalog, NoteResource, {
   type: Note,
   aggregate: Works,
-  create: { id, command: draft("Note") },
+  client: WorkAggregate,
+  create: { id: newId, command: draft("Note") },
   update: edit,
   rejection: rejected,
 });
 const blogPostingService = Commands.service(catalog, BlogPostingResource, {
   type: BlogPosting,
   aggregate: Works,
+  client: WorkAggregate,
   update: edit,
   rejection: rejected,
 });
 const personService = Commands.service(catalog, PersonResource, {
   type: Person,
   aggregate: People,
-  create: { id, command: ({ name }) => new AddPerson({ name: name ?? "" }) },
+  create: { id: newId, command: ({ name }) => new AddPerson({ name: name ?? "" }) },
 });
 const conceptService = Commands.service(catalog, ConceptResource, {
   type: Concept,
   aggregate: Concepts,
-  create: { id, command: ({ label }) => new AddConcept({ label: label ?? "" }) },
+  create: { id: newId, command: ({ label }) => new AddConcept({ label: label ?? "" }) },
 });
 const citationService = Commands.service(catalog, CitationResource, {
   type: Citation,
   aggregate: Citations,
   create: {
-    id,
+    id: newId,
     command: ({ cited, citing }) => new Cite({ citing: citing ?? "", cited: cited ?? "" }),
   },
 });
@@ -144,16 +152,18 @@ const citationService = Commands.service(catalog, CitationResource, {
 // Actions
 // ---------------------------------------------------------------------------
 
-const isRejection = Schema.is(Schema.Union([Untagged, Errors.InvalidRefinement]));
+const isRejection = Schema.is(Schema.Union([Untagged, DomainErrors.InvalidRefinement]));
 
-/** An action on a work: one command in its own transaction, its failures as the CRUD writes answer them. */
-const act = (workId: string, command: Aggregate.CommandOf<typeof Works>) =>
-  Transaction.atomically(Aggregate.send(Works, workId, command)).pipe(
-    Effect.catchTag("StoredStateInvalid", Effect.die),
+type WorkCommand = Domain.Aggregate.CommandOf<typeof WorkAggregate>;
+
+/** An action on a work: one command through the model's client, its failures as the CRUD writes answer them. */
+const act = (command: WorkCommand) =>
+  Effect.flatMap(WorkAggregate, (works) => works.send(command)).pipe(
+    DomainPlatform.surfaceFailures,
     Effect.mapError((failure) =>
       isRejection(failure)
         ? rejected(failure)
-        : Commands.fromKernel(failure, workId, catalog.notFound),
+        : Commands.fromKernel(failure, command.id, catalog.notFound),
     ),
   );
 
@@ -164,10 +174,10 @@ const acting = <
   resource: Res,
 ) => {
   const { find } = catalog.service(resource);
-  return (workId: string, command: Aggregate.CommandOf<typeof Works>) =>
+  return (command: WorkCommand) =>
     Effect.andThen(
-      act(workId, command),
-      Effect.map(find(workId, {}), (work) => Handlers.data(work)),
+      act(command),
+      Effect.map(find(command.id, {}), (work) => Handlers.data(work)),
     );
 };
 const onArticle = acting(ArticleResource);
@@ -194,25 +204,27 @@ const GroupsLive = Layer.mergeAll(
     ...include,
     handlers: (handlers) =>
       handlers
-        .handle("publish", ({ params }) => onArticle(params.id, new Publish()))
-        .handle("tag", ({ params, payload }) => onArticle(params.id, new Tag(payload)))
+        .handle("publish", ({ params }) => onArticle(new Publish({ id: params.id })))
+        .handle("tag", ({ params, payload }) => onArticle(new Tag({ ...payload, id: params.id })))
         .handle("refine", ({ params, payload }) =>
-          onBlogPosting(params.id, new RefineToBlogPosting(payload)),
+          onBlogPosting(new RefineToBlogPosting({ ...payload, id: params.id })),
         ),
   }),
   ResourceService.layer(Api, "blog-postings", BlogPostingResource, blogPostingService, {
     ...include,
     handlers: (handlers) =>
       handlers
-        .handle("publish", ({ params }) => onBlogPosting(params.id, new Publish()))
-        .handle("tag", ({ params, payload }) => onBlogPosting(params.id, new Tag(payload))),
+        .handle("publish", ({ params }) => onBlogPosting(new Publish({ id: params.id })))
+        .handle("tag", ({ params, payload }) =>
+          onBlogPosting(new Tag({ ...payload, id: params.id })),
+        ),
   }),
   ResourceService.layer(Api, "notes", NoteResource, noteService, {
     ...include,
     handlers: (handlers) =>
       handlers
-        .handle("publish", ({ params }) => onNote(params.id, new Publish()))
-        .handle("tag", ({ params, payload }) => onNote(params.id, new Tag(payload))),
+        .handle("publish", ({ params }) => onNote(new Publish({ id: params.id })))
+        .handle("tag", ({ params, payload }) => onNote(new Tag({ ...payload, id: params.id }))),
   }),
   ResourceService.layer(Api, "people", PersonResource, personService, include),
   ResourceService.layer(Api, "concepts", ConceptResource, conceptService, include),

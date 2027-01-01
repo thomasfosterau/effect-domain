@@ -5,6 +5,7 @@
   "description": "A blog-and-notes slice of a website: one domain stored in PostgreSQL, served over JSON:API, synced with legation and published as RDF.",
   "type": "module",
   "dependencies": {
+    "@alchemy.run/domain": "catalog:",
     "@effect/sql-pg": "catalog:",
     "@thomasfosterau/effect-domain": "workspace:^",
     "@thomasfosterau/effect-drizzle-ext": "catalog:",

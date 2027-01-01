@@ -49,41 +49,41 @@ catalogs:
       specifier: ^0.3.2
       version: 0.3.2
     '@thomasfosterau/effect-drizzle-ext':
-      specifier: ^0.14.0
-      version: 0.14.0
+      specifier: ^0.15.0
+      version: 0.15.0
     '@thomasfosterau/effect-drizzle-ext-domain':
-      specifier: ^0.14.0
-      version: 0.14.0
+      specifier: ^0.15.0
+      version: 0.15.0
     '@thomasfosterau/effect-drizzle-ext-pg':
-      specifier: ^0.14.0
-      version: 0.14.0
+      specifier: ^0.15.0
+      version: 0.15.0
     '@thomasfosterau/effect-ext':
       specifier: ^0.16.0
       version: 0.16.0
     '@thomasfosterau/effect-jsonapi':
-      specifier: ^0.38.0
-      version: 0.38.0
+      specifier: ^0.38.1
+      version: 0.38.1
     '@thomasfosterau/effect-jsonapi-domain':
-      specifier: ^0.1.2
-      version: 0.1.2
+      specifier: ^0.2.0
+      version: 0.2.0
     '@thomasfosterau/effect-parse':
       specifier: ^0.11.1
       version: 0.11.1
     '@thomasfosterau/effect-rdf':
-      specifier: ^0.8.0
-      version: 0.8.0
+      specifier: ^0.9.0
+      version: 0.9.0
     '@thomasfosterau/effect-rdf-domain':
-      specifier: ^0.8.0
-      version: 0.8.0
+      specifier: ^0.9.0
+      version: 0.9.0
     '@thomasfosterau/effect-xml':
       specifier: ^0.9.1
       version: 0.9.1
     '@thomasfosterau/legation':
-      specifier: ^0.20.0
-      version: 0.20.0
+      specifier: ^0.22.0
+      version: 0.22.0
     '@thomasfosterau/legation-domain':
-      specifier: ^0.20.0
-      version: 0.20.0
+      specifier: ^0.22.0
+      version: 0.22.0
     '@types/node':
       specifier: ^26.6.12
       version: 26.6.12
@@ -174,6 +174,9 @@ importers:
 
   examples/website:
     dependencies:
+      '@alchemy.run/domain':
+        specifier: 'catalog:'
+        version: 2.0.0-beta.88(@alchemy.run/cloudflare@2.0.0-beta.88(@cloudflare/workers-types@5.20261217.1)(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@types/node@26.6.12)(@typescript/typescript6@6.0.2)(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(@typescript/typescript6@6.0.2)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(alchemy@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(@typescript/typescript6@6.0.2)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(effect@4.2.1)(ws@8.23.4))(effect@4.2.1))(@distilled.cloud/cloudflare@1.0.0-rc.23(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(alchemy@2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(@typescript/typescript6@6.0.2)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(effect@4.2.1)(ws@8.23.4))(effect@4.2.1)
       '@effect/sql-pg':
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)
@@ -182,40 +185,40 @@ importers:
         version: link:../../packages/effect-domain
       '@thomasfosterau/effect-drizzle-ext':
         specifier: 'catalog:'
-        version: 0.14.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-jsonapi@0.38.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
+        version: 0.15.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-jsonapi@0.38.1(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
       '@thomasfosterau/effect-drizzle-ext-domain':
         specifier: 'catalog:'
-        version: 0.14.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@thomasfosterau/effect-domain@packages+effect-domain)(@thomasfosterau/effect-jsonapi@0.38.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1)))(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
+        version: 0.15.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@thomasfosterau/effect-domain@packages+effect-domain)(@thomasfosterau/effect-jsonapi@0.38.1(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1)))(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
       '@thomasfosterau/effect-drizzle-ext-pg':
         specifier: 'catalog:'
-        version: 0.14.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@thomasfosterau/effect-jsonapi@0.38.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1)))(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
+        version: 0.15.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@thomasfosterau/effect-jsonapi@0.38.1(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1)))(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
       '@thomasfosterau/effect-ext':
         specifier: 'catalog:'
         version: 0.16.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
       '@thomasfosterau/effect-jsonapi':
         specifier: 'catalog:'
-        version: 0.38.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
+        version: 0.38.1(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
       '@thomasfosterau/effect-jsonapi-domain':
         specifier: 'catalog:'
-        version: 0.1.2(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-domain@packages+effect-domain)(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
+        version: 0.2.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-domain@packages+effect-domain)(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
       '@thomasfosterau/effect-parse':
         specifier: 'catalog:'
         version: 0.11.1(effect@4.2.1)
       '@thomasfosterau/effect-rdf':
         specifier: 'catalog:'
-        version: 0.8.0(@thomasfosterau/effect-ext@0.16.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
+        version: 0.9.0(@thomasfosterau/effect-ext@0.16.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
       '@thomasfosterau/effect-rdf-domain':
         specifier: 'catalog:'
-        version: 0.8.0(@thomasfosterau/effect-domain@packages+effect-domain)(@thomasfosterau/effect-ext@0.16.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)(redis@6.3.1)
+        version: 0.9.0(@thomasfosterau/effect-domain@packages+effect-domain)(@thomasfosterau/effect-ext@0.16.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)(redis@6.3.1)
       '@thomasfosterau/effect-xml':
         specifier: 'catalog:'
         version: 0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1)
       '@thomasfosterau/legation':
         specifier: 'catalog:'
-        version: 0.20.0(@thomasfosterau/effect-ext@0.16.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
+        version: 0.22.0(@thomasfosterau/effect-ext@0.16.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
       '@thomasfosterau/legation-domain':
         specifier: 'catalog:'
-        version: 0.20.0(@thomasfosterau/effect-domain@packages+effect-domain)(@thomasfosterau/effect-ext@0.16.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
+        version: 0.22.0(@thomasfosterau/effect-domain@packages+effect-domain)(@thomasfosterau/effect-ext@0.16.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
       drizzle-orm:
         specifier: 'catalog:'
         version: 1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1)
@@ -1838,8 +1841,8 @@ packages:
       alchemy: ^2.0.0-beta.87
       effect: 4.2.1
 
-  '@thomasfosterau/effect-drizzle-ext-domain@0.14.0':
-    resolution: {integrity: sha512-sCIbVqxuvKQrcprl1P7RSt6igCLSTU/gsq0kdQgVzTcDZoIoaDlhRrCEwlmtYis6v/w1Bp9Ys9TdRaw+9Tazig==}
+  '@thomasfosterau/effect-drizzle-ext-domain@0.15.0':
+    resolution: {integrity: sha512-4sVmaEQb9hVj/zu85sZvcZMQ81wjEojgINK+eZSEX4NToIr3GzetGKRN4fibBAFVGW4r55dbhZKsyaumVdUxig==}
     engines: {node: '>=22.18'}
     peerDependencies:
       '@effect/sql-pg': ^4.0.0
@@ -1847,8 +1850,8 @@ packages:
       drizzle-orm: '>=1.0.0-rc.5'
       effect: 4.2.1
 
-  '@thomasfosterau/effect-drizzle-ext-pg@0.14.0':
-    resolution: {integrity: sha512-u8zns8FB0e8wGRrdn1kCaeqeWHzwRiERscwH/lcw0FYfI2H1yrLtX9iEISDNdM2J7DWbkkeOZukSThKUoAvfqg==}
+  '@thomasfosterau/effect-drizzle-ext-pg@0.15.0':
+    resolution: {integrity: sha512-VU7AiwAA8XQOj8gshIO9HhfXsJcOWI8ujBQWbQwi1tkMpWvbieR7SR/FnwGEM/ESHTTFHTogpyvcZmp1YjmLfg==}
     engines: {node: '>=22.18'}
     peerDependencies:
       '@effect/sql-pg': ^4.0.0
@@ -1862,8 +1865,8 @@ packages:
       drizzle-kit:
         optional: true
 
-  '@thomasfosterau/effect-drizzle-ext@0.14.0':
-    resolution: {integrity: sha512-nX9yHm2StVku853UlHcDEJNqu7kzRwdwOS5kdmU6RQlkRKdxQ20R05u4jRy6rH5OXWXCHBFDvhdo/ycBnVb8dg==}
+  '@thomasfosterau/effect-drizzle-ext@0.15.0':
+    resolution: {integrity: sha512-Lrdd5U+CzeUl8DLqQnjRAkM2iVhdFnTzkbWty3i2IVTSvBpwdjLbsEtQSIaSbBBSfEV7oVAqa7iywIFJMvsCwg==}
     engines: {node: '>=22.18'}
     peerDependencies:
       '@thomasfosterau/effect-jsonapi': '>=0.16.0'
@@ -1890,15 +1893,15 @@ packages:
       '@thomasfosterau/effect-xml':
         optional: true
 
-  '@thomasfosterau/effect-jsonapi-domain@0.1.2':
-    resolution: {integrity: sha512-FTTESTeIWJUD+onjxaF2BcjnWvthSxJHcWiK3XtqG068whZvkhO9uq7xE9Qb1iLnDDbJgdKiKlUZP33yY42K7g==}
+  '@thomasfosterau/effect-jsonapi-domain@0.2.0':
+    resolution: {integrity: sha512-YyP+0UkyHGO/BveAXQCjtIoG8r08eoUzpwqeDwro53Lo3qkf8YMBuYxKyNTHul6e2kbgf8XH1KlyxVKnArM71w==}
     engines: {node: '>=22'}
     peerDependencies:
       '@thomasfosterau/effect-domain': workspace:*
       effect: 4.2.1
 
-  '@thomasfosterau/effect-jsonapi@0.38.0':
-    resolution: {integrity: sha512-mEuYB6/1qHv+9Xex7A088RuoOhJDfEopdGB5Mq/ufObU5JzwazC9Yv/l+sqyhqNZ2JPU5O5ZYWviyb2gdwtfCg==}
+  '@thomasfosterau/effect-jsonapi@0.38.1':
+    resolution: {integrity: sha512-e9ZjBwgEZLKq0tk6JTCddghIE9tStce6xuhh4QDeW0yMO4ITmM9OBlQRB0kUM2Mo72ho68Nz9g1NwyM3tzOC4g==}
     engines: {node: '>=22'}
     peerDependencies:
       effect: 4.2.1
@@ -1909,8 +1912,8 @@ packages:
     peerDependencies:
       effect: 4.2.1
 
-  '@thomasfosterau/effect-rdf-domain@0.8.0':
-    resolution: {integrity: sha512-isSPwEh2TuGWF0HUkiWGTlLYp+WEo9AwLiXM6AwdbrFrLUDYbNaaUbphDYvANFsqxbDiKh6W3vGrvMrgg03hcA==}
+  '@thomasfosterau/effect-rdf-domain@0.9.0':
+    resolution: {integrity: sha512-cAcc03JMVHyMD259AdFrl6S0nIc91ZwK/PlmoGddqOZRmCSYDi243ubsxfTygUIWMyVQM8ghK7Qb8V9WoDlkRA==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -1919,8 +1922,8 @@ packages:
       '@thomasfosterau/effect-xml': ^0.9.0
       effect: 4.2.1
 
-  '@thomasfosterau/effect-rdf@0.8.0':
-    resolution: {integrity: sha512-fDU6/DmOG96mCqnB8j8J3Jo2ajsnBIOyXYmn+7ttUiPwRTOsW9Ug7yADx9PyzEH9CK78dGWejdclzJt3ADyS5Q==}
+  '@thomasfosterau/effect-rdf@0.9.0':
+    resolution: {integrity: sha512-Z9p4fyhAMX+kks+HH0ssKbooINzCnDXKXFurOP1NcpREdJe44tng1B7wc77xa7i3usRSIVzC2pA/ndygQ9V9Rw==}
     engines: {node: '>=22'}
     peerDependencies:
       '@thomasfosterau/effect-ext': ^0.2.0 || ^0.3.0 || ^0.4.0 || ^0.5.0 || ^0.6.0 || ^0.7.0 || ^0.8.0 || ^0.13.0
@@ -1942,15 +1945,15 @@ packages:
       '@thomasfosterau/effect-parse': ^0.7.0 || ^0.8.0 || ^0.9.0 || ^0.10.0 || ^0.11.0
       effect: 4.2.1
 
-  '@thomasfosterau/legation-domain@0.20.0':
-    resolution: {integrity: sha512-zQvpEWjgw14Xu+YWxlX4Ug42jd1xK+2PYOMu/x+UT6g9I7zT048m5Xn47hr3e6Jrv3Go9PC5241MW4E9vomLhQ==}
+  '@thomasfosterau/legation-domain@0.22.0':
+    resolution: {integrity: sha512-8U/n8tz6bZeU47CcEDrO6wxKEYfeBEL4S79EFyy9gsIQsL0Mt1Kax8FKEjbG78lBD+vc/u+1UkUxNQ+8upSRJg==}
     peerDependencies:
       '@thomasfosterau/effect-domain': workspace:*
       '@thomasfosterau/effect-ext': '>=0.6.0 <0.18.0'
       effect: 4.2.1
 
-  '@thomasfosterau/legation@0.20.0':
-    resolution: {integrity: sha512-4chsIxCaNRRP27tPMTXR9KviJ8+VbKpj8Ylr+6wgy5sosV77fATtxyKKBPCpXMAZtfcITISUUaLL6fNjlQ/n0g==}
+  '@thomasfosterau/legation@0.22.0':
+    resolution: {integrity: sha512-pvRQ1KNhwCPsplVt/pEN83qGBAQdUPOziCxJMISlaB67QcKKkO27jbvNZEseDxNMiA0QLmLMbIPW9JzaSFB5zA==}
     peerDependencies:
       '@thomasfosterau/effect-ext': '>=0.6.0 <0.18.0'
       effect: 4.2.1
@@ -4488,12 +4491,12 @@ snapshots:
       alchemy: 2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(@typescript/typescript6@6.0.2)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(effect@4.2.1)(ws@8.23.4)
       effect: 4.2.1
 
-  ? '@thomasfosterau/effect-drizzle-ext-domain@0.14.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@thomasfosterau/effect-domain@packages+effect-domain)(@thomasfosterau/effect-jsonapi@0.38.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1)))(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)'
+  ? '@thomasfosterau/effect-drizzle-ext-domain@0.15.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@thomasfosterau/effect-domain@packages+effect-domain)(@thomasfosterau/effect-jsonapi@0.38.1(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1)))(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)'
   : dependencies:
       '@effect/sql-pg': 4.2.1(effect@4.2.1)
       '@thomasfosterau/effect-domain': link:packages/effect-domain
-      '@thomasfosterau/effect-drizzle-ext': 0.14.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-jsonapi@0.38.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
-      '@thomasfosterau/effect-drizzle-ext-pg': 0.14.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@thomasfosterau/effect-jsonapi@0.38.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1)))(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
+      '@thomasfosterau/effect-drizzle-ext': 0.15.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-jsonapi@0.38.1(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
+      '@thomasfosterau/effect-drizzle-ext-pg': 0.15.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@thomasfosterau/effect-jsonapi@0.38.1(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1)))(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
       '@thomasfosterau/effect-ext': 0.16.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
       drizzle-orm: 1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1)
       effect: 4.2.1
@@ -4505,10 +4508,10 @@ snapshots:
       - '@thomasfosterau/effect-xml'
       - drizzle-kit
 
-  '@thomasfosterau/effect-drizzle-ext-pg@0.14.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@thomasfosterau/effect-jsonapi@0.38.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1)))(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)':
+  '@thomasfosterau/effect-drizzle-ext-pg@0.15.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@thomasfosterau/effect-jsonapi@0.38.1(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1)))(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)':
     dependencies:
       '@effect/sql-pg': 4.2.1(effect@4.2.1)
-      '@thomasfosterau/effect-drizzle-ext': 0.14.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-jsonapi@0.38.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
+      '@thomasfosterau/effect-drizzle-ext': 0.15.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-jsonapi@0.38.1(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
       drizzle-orm: 1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1)
       effect: 4.2.1
     optionalDependencies:
@@ -4519,13 +4522,13 @@ snapshots:
       - '@thomasfosterau/effect-parse'
       - '@thomasfosterau/effect-xml'
 
-  '@thomasfosterau/effect-drizzle-ext@0.14.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-jsonapi@0.38.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)':
+  '@thomasfosterau/effect-drizzle-ext@0.15.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-jsonapi@0.38.1(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(drizzle-orm@1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)':
     dependencies:
       '@thomasfosterau/effect-ext': 0.16.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
       drizzle-orm: 1.0.0-rc.6(@cloudflare/workers-types@5.20261217.1)(@effect/sql-d1@4.2.1(effect@4.2.1))(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-sqlite-node@4.2.1(effect@4.2.1))(effect@4.2.1)
       effect: 4.2.1
     optionalDependencies:
-      '@thomasfosterau/effect-jsonapi': 0.38.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
+      '@thomasfosterau/effect-jsonapi': 0.38.1(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
     transitivePeerDependencies:
       - '@effect/platform-node'
       - '@thomasfosterau/effect-parse'
@@ -4539,18 +4542,18 @@ snapshots:
       '@thomasfosterau/effect-parse': 0.11.1(effect@4.2.1)
       '@thomasfosterau/effect-xml': 0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1)
 
-  '@thomasfosterau/effect-jsonapi-domain@0.1.2(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-domain@packages+effect-domain)(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)':
+  '@thomasfosterau/effect-jsonapi-domain@0.2.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-domain@packages+effect-domain)(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)':
     dependencies:
       '@thomasfosterau/effect-domain': link:packages/effect-domain
       '@thomasfosterau/effect-ext': 0.16.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
-      '@thomasfosterau/effect-jsonapi': 0.38.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
+      '@thomasfosterau/effect-jsonapi': 0.38.1(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
       effect: 4.2.1
     transitivePeerDependencies:
       - '@effect/platform-node'
       - '@thomasfosterau/effect-parse'
       - '@thomasfosterau/effect-xml'
 
-  '@thomasfosterau/effect-jsonapi@0.38.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)':
+  '@thomasfosterau/effect-jsonapi@0.38.1(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)':
     dependencies:
       '@thomasfosterau/effect-ext': 0.16.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
       effect: 4.2.1
@@ -4563,12 +4566,12 @@ snapshots:
     dependencies:
       effect: 4.2.1
 
-  '@thomasfosterau/effect-rdf-domain@0.8.0(@thomasfosterau/effect-domain@packages+effect-domain)(@thomasfosterau/effect-ext@0.16.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)(redis@6.3.1)':
+  '@thomasfosterau/effect-rdf-domain@0.9.0(@thomasfosterau/effect-domain@packages+effect-domain)(@thomasfosterau/effect-ext@0.16.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)(redis@6.3.1)':
     dependencies:
       '@effect/platform-node': 4.2.1(effect@4.2.1)(redis@6.3.1)
       '@thomasfosterau/effect-domain': link:packages/effect-domain
       '@thomasfosterau/effect-parse': 0.11.1(effect@4.2.1)
-      '@thomasfosterau/effect-rdf': 0.8.0(@thomasfosterau/effect-ext@0.16.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
+      '@thomasfosterau/effect-rdf': 0.9.0(@thomasfosterau/effect-ext@0.16.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
       '@thomasfosterau/effect-xml': 0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1)
       effect: 4.2.1
     transitivePeerDependencies:
@@ -4577,7 +4580,7 @@ snapshots:
       - redis
       - utf-8-validate
 
-  '@thomasfosterau/effect-rdf@0.8.0(@thomasfosterau/effect-ext@0.16.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)':
+  '@thomasfosterau/effect-rdf@0.9.0(@thomasfosterau/effect-ext@0.16.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)':
     dependencies:
       effect: 4.2.1
     optionalDependencies:
@@ -4590,14 +4593,14 @@ snapshots:
       '@thomasfosterau/effect-parse': 0.11.1(effect@4.2.1)
       effect: 4.2.1
 
-  '@thomasfosterau/legation-domain@0.20.0(@thomasfosterau/effect-domain@packages+effect-domain)(@thomasfosterau/effect-ext@0.16.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)':
+  '@thomasfosterau/legation-domain@0.22.0(@thomasfosterau/effect-domain@packages+effect-domain)(@thomasfosterau/effect-ext@0.16.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)':
     dependencies:
       '@thomasfosterau/effect-domain': link:packages/effect-domain
       '@thomasfosterau/effect-ext': 0.16.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
-      '@thomasfosterau/legation': 0.20.0(@thomasfosterau/effect-ext@0.16.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
+      '@thomasfosterau/legation': 0.22.0(@thomasfosterau/effect-ext@0.16.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
       effect: 4.2.1
 
-  '@thomasfosterau/legation@0.20.0(@thomasfosterau/effect-ext@0.16.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)':
+  '@thomasfosterau/legation@0.22.0(@thomasfosterau/effect-ext@0.16.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)':
     dependencies:
       '@thomasfosterau/effect-ext': 0.16.0(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.3.1))(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(@thomasfosterau/effect-xml@0.9.1(@thomasfosterau/effect-parse@0.11.1(effect@4.2.1))(effect@4.2.1))(effect@4.2.1)
       effect: 4.2.1

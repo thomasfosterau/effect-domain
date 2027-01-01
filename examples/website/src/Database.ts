@@ -13,6 +13,8 @@ import { makeDocumentStore } from "@thomasfosterau/effect-drizzle-ext-pg/Documen
 import { makeOutbox } from "@thomasfosterau/effect-drizzle-ext-pg/Outbox";
 import { makePgDatabase } from "@thomasfosterau/effect-drizzle-ext-pg/PgDatabase";
 import { OpenStatement } from "@thomasfosterau/effect-domain";
+import * as DomainPlatform from "@thomasfosterau/effect-domain/DomainPlatform";
+import * as SqlDomainStore from "@thomasfosterau/effect-domain/SqlDomainStore";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import {
@@ -25,6 +27,7 @@ import {
   PublishedPosts,
   Works,
 } from "./Domain.ts";
+import { Website } from "./Model.ts";
 import { citations, concepts, documents, outbox, people, works } from "./schema.ts";
 
 export const database = makePgDatabase({ relations: {}, key: "Website/Database" });
@@ -78,9 +81,17 @@ const reads = Layer.mergeAll(
 );
 
 /** Every port the domain needs, over the database client. */
-export const DomainLive = Layer.mergeAll(
+const ports = Layer.mergeAll(
   Transaction.layer(database),
   Outbox.layer({ outbox: makeOutbox({ table: outbox, CurrentTransaction }), CurrentTransaction }),
   repositories,
   reads,
+  // On the client the database is built on, so its statements join the open transaction.
+  SqlDomainStore.layer({ prefix: "website.effect_domain_" }),
+);
+
+/** The ports, and the works' model hosted on them. */
+export const DomainLive = Website.layer(Layer.empty).pipe(
+  Layer.provideMerge(DomainPlatform.layer([Works])),
+  Layer.provideMerge(ports),
 );
