@@ -4,9 +4,12 @@ One domain, declared once in [`src/Domain.ts`](src/Domain.ts), and everything a 
 
 The domain is a blog with notes. A `CreativeWork` is an `Article`, a `BlogPosting` (which is an `Article`) or a `Note`; works have a `Person` as author, are about `Concept`s, and cite each other through `Citation`s. Works are drafted, edited, tagged, published and refined: `RefineToBlogPosting` turns an article into a blog post without changing its id, and a blog post overrides `Publish` to refuse one that is about nothing.
 
+The works are an [Alchemy Domain](../../docs/README.md#alchemy-domain-models-experimental) aggregate, `WorkAggregate`, so a view counts their edits in each write's own transaction. People, concepts and citations are kernel aggregates, and both kinds commit together.
+
 | Module | What it adds | Adapter |
 | --- | --- | --- |
 | [`Domain.ts`](src/Domain.ts) | Types, their Schema.org and SKOS correspondences, commands and reads |  |
+| [`Model.ts`](src/Model.ts) | The Alchemy model the server hosts, and its view. A browser needs only `Domain.ts` |  |
 | [`schema.ts`](src/schema.ts), [`Database.ts`](src/Database.ts) | Tables, views, foreign keys and every port over PostgreSQL | `effect-drizzle-ext-domain` |
 | [`Api.ts`](src/Api.ts), [`Server.ts`](src/Server.ts) | Resources, CRUD, actions, atomic operations and `ETag`s | `effect-jsonapi-domain` |
 | [`Sync.ts`](src/Sync.ts) | Collections, commands decided offline, named queries | `legation-domain` |

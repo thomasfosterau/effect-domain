@@ -1,5 +1,6 @@
 /** The synced tier: commands decided offline on a client, then again on the server. */
 import { it } from "@effect/vitest";
+import * as DomainPlatform from "@thomasfosterau/effect-domain/DomainPlatform";
 import * as Testing from "@thomasfosterau/effect-domain/Testing";
 import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
@@ -19,18 +20,30 @@ import {
   Tag,
   Works,
 } from "../src/Domain.ts";
+import { Website } from "../src/Model.ts";
 import * as Sync from "../src/Sync.ts";
 
-const Services = Layer.mergeAll(
-  Testing.repository(People),
-  Testing.repository(Concepts),
-  Testing.repository(Works),
-  Testing.repository(Citations),
-).pipe(Layer.provideMerge(Testing.layer));
+const Services = Website.layer(Layer.empty).pipe(
+  Layer.provideMerge(DomainPlatform.layer([Works])),
+  Layer.provideMerge(
+    Layer.mergeAll(
+      Testing.repository(People),
+      Testing.repository(Concepts),
+      Testing.repository(Works),
+      Testing.repository(Citations),
+    ),
+  ),
+  Layer.provideMerge(Testing.domainStore),
+  Layer.provideMerge(Testing.layer),
+);
 
 const { citations, concepts, people, works } = Sync;
-const draft = (type: "Article" | "Note", title: string, about: ReadonlyArray<string> = []) =>
-  new Draft({ type, title, body: title, author: "ada", about });
+const draft = (
+  id: string,
+  type: "Article" | "Note",
+  title: string,
+  about: ReadonlyArray<string> = [],
+) => new Draft({ id, type, title, body: title, author: "ada", about });
 
 const world = Effect.fn("world")(function* () {
   const { client } = yield* Sync.make(yield* Layer.build(Services));
@@ -66,9 +79,9 @@ describe("the synced tier", () => {
     Effect.gen(function* () {
       const { issue, reads, writer } = yield* world();
       yield* issue(
-        works.issue("w-1", draft("Article", "On engines", ["engines"])),
-        works.issue("w-1", new RefineToBlogPosting({ slug: "on-engines" })),
-        works.issue("w-1", new Publish()),
+        works.issue("w-1", draft("w-1", "Article", "On engines", ["engines"])),
+        works.issue("w-1", new RefineToBlogPosting({ id: "w-1", slug: "on-engines" })),
+        works.issue("w-1", new Publish({ id: "w-1" })),
       );
       expect(ids(yield* writer.queryNamed("PublishedPosts", {}))).toEqual(["w-1"]);
       yield* writer.push;
@@ -80,16 +93,16 @@ describe("the synced tier", () => {
     Effect.gen(function* () {
       const { issue, reads, writer } = yield* world();
       yield* issue(
-        works.issue("w-1", draft("Article", "On engines")),
-        works.issue("w-1", new RefineToBlogPosting({ slug: "on-engines" })),
-        works.issue("w-1", new Publish()),
-        works.issue("w-1", new Edit({ title: "On engines, again" })),
+        works.issue("w-1", draft("w-1", "Article", "On engines")),
+        works.issue("w-1", new RefineToBlogPosting({ id: "w-1", slug: "on-engines" })),
+        works.issue("w-1", new Publish({ id: "w-1" })),
+        works.issue("w-1", new Edit({ id: "w-1", title: "On engines, again" })),
       );
       yield* writer.push;
       expect(yield* reads("PublishedPosts")).toEqual([]);
       yield* issue(
-        works.issue("w-1", new Tag({ concept: "engines" })),
-        works.issue("w-1", new Publish()),
+        works.issue("w-1", new Tag({ id: "w-1", concept: "engines" })),
+        works.issue("w-1", new Publish({ id: "w-1" })),
       );
       expect(ids(yield* writer.queryNamed("PublishedPosts", {}))).toEqual(["w-1"]);
     }).pipe(Effect.scoped),
@@ -99,9 +112,9 @@ describe("the synced tier", () => {
     Effect.gen(function* () {
       const { issue, reads, writer } = yield* world();
       yield* issue(
-        works.issue("w-1", draft("Article", "On engines")),
-        works.issue("w-2", draft("Note", "Read this")),
-        works.issue("w-3", draft("Note", "Unrelated")),
+        works.issue("w-1", draft("w-1", "Article", "On engines")),
+        works.issue("w-2", draft("w-2", "Note", "Read this")),
+        works.issue("w-3", draft("w-3", "Note", "Unrelated")),
         citations.issue("c-1", new Cite({ citing: "w-2", cited: "w-1" })),
       );
       yield* writer.push;
@@ -113,9 +126,9 @@ describe("the synced tier", () => {
     Effect.gen(function* () {
       const { issue, reads, writer } = yield* world();
       yield* issue(
-        works.issue("w-1", draft("Note", "Both", ["looms", "engines"])),
-        works.issue("w-2", draft("Note", "Looms", ["looms"])),
-        works.issue("w-3", draft("Article", "Not a note", ["engines"])),
+        works.issue("w-1", draft("w-1", "Note", "Both", ["looms", "engines"])),
+        works.issue("w-2", draft("w-2", "Note", "Looms", ["looms"])),
+        works.issue("w-3", draft("w-3", "Article", "Not a note", ["engines"])),
       );
       yield* writer.push;
       const rows = [...(yield* reads("AllNotes")), ...(yield* reads("AllConcepts"))];

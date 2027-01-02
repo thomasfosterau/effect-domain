@@ -5,8 +5,9 @@
  * rules. A field's `dbColumn` names its PostgreSQL column; everything else
  * here imports only `effect` and effect-domain.
  */
+import * as Domain from "@alchemy.run/domain";
 import * as Array from "effect/Array";
-import * as Clock from "effect/Clock";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -22,6 +23,8 @@ import {
   Statement,
   Type,
 } from "@thomasfosterau/effect-domain";
+import * as DomainErrors from "@thomasfosterau/effect-domain/DomainErrors";
+import * as DomainOntology from "@thomasfosterau/effect-domain/DomainOntology";
 import { dbColumn } from "@thomasfosterau/effect-drizzle-ext/Annotation";
 import * as Query from "@thomasfosterau/effect-ext/Query";
 
@@ -133,116 +136,127 @@ const partition = Aggregate.partition(ontology, {
 // Works
 // ---------------------------------------------------------------------------
 
-class Drafted extends Schema.TaggedClass<Drafted, { readonly brand: unique symbol }>()("Drafted", {
-  type: Schema.String,
-  title: Schema.String,
-}) {}
-class Published extends Schema.TaggedClass<Published, { readonly brand: unique symbol }>()(
-  "Published",
-  { type: Schema.String },
-) {}
-class Refined extends Schema.TaggedClass<Refined, { readonly brand: unique symbol }>()("Refined", {
-  to: Schema.String,
-}) {}
+const extent = DomainOntology.on("CreativeWork", { partition });
+const {
+  AggregateAlreadyExists,
+  AggregateNotFound,
+  CommandNotApplicable,
+  InvalidRefinement,
+  RelationshipOutOfRange,
+} = DomainErrors;
 
-export class Draft extends Schema.TaggedClass<Draft, { readonly brand: unique symbol }>()("Draft", {
+const input = { id: Schema.String };
+const drafted = {
   type: Schema.Literals(["Article", "Note"]),
   title: Schema.String,
   body: Schema.String,
   author: Schema.String,
   about: Schema.Array(Schema.String),
-}) {}
-export class Edit extends Schema.TaggedClass<Edit, { readonly brand: unique symbol }>()("Edit", {
+};
+const edited = {
   title: Schema.optionalKey(Schema.String),
   body: Schema.optionalKey(Schema.String),
   author: Schema.optionalKey(Schema.String),
   about: Schema.optionalKey(Schema.Array(Schema.String)),
-}) {}
-export class Tag extends Schema.TaggedClass<Tag, { readonly brand: unique symbol }>()("Tag", {
-  concept: Schema.String,
-}) {}
-export class Publish extends Schema.TaggedClass<Publish, { readonly brand: unique symbol }>()(
-  "Publish",
-  {},
-) {}
-export class RefineToBlogPosting extends Schema.TaggedClass<
-  RefineToBlogPosting,
-  { readonly brand: unique symbol }
->()("RefineToBlogPosting", { slug: Schema.String }) {}
+};
+
+class Drafted extends Domain.Event("Drafted", drafted) {}
+class Edited extends Domain.Event("Edited", edited) {}
+class Published extends Domain.Event("Published", {}) {}
+class Refined extends Domain.Event("Refined", { slug: Schema.String }) {}
 
 /** A blog post is published only once it is about something. */
-export class Untagged extends Schema.TaggedError<Untagged, { readonly brand: unique symbol }>()(
-  "Untagged",
-  { slug: Schema.String },
-) {}
+export class Untagged extends Domain.Rejection("Untagged", { slug: Schema.String }) {}
 
-type AnyWork = Type.Instance<
-  typeof CreativeWork | typeof Article | typeof BlogPosting | typeof Note
->;
+export class Draft extends Domain.Command("Draft", {
+  input: { ...input, ...drafted },
+  events: [Drafted],
+  rejects: [AggregateAlreadyExists, RelationshipOutOfRange],
+}) {}
+export class Edit extends Domain.Command("Edit", {
+  input: { ...input, ...edited },
+  events: [Edited],
+  rejects: [AggregateNotFound, RelationshipOutOfRange],
+}) {}
+export class Tag extends Domain.Command("Tag", {
+  input: { ...input, concept: Schema.String },
+  events: [Edited],
+  rejects: [AggregateNotFound],
+}) {}
+export class Publish extends Domain.Command("Publish", {
+  input,
+  events: [Published],
+  rejects: [AggregateNotFound, Untagged],
+}) {}
+export class RefineToBlogPosting extends Domain.Command("RefineToBlogPosting", {
+  input: { ...input, slug: Schema.String },
+  events: [Refined],
+  rejects: [AggregateNotFound, CommandNotApplicable, InvalidRefinement],
+}) {}
 
-/** Publishes any work: once, stamped with the time; again, nothing changes. */
-const publish = (work: AnyWork) =>
-  work.fields.status === "published"
-    ? Effect.succeed(Decision.unchanged)
-    : Effect.map(Clock.currentTimeMillis, (now) =>
-        Decision.accept(Type.patch(work, { status: "published", publishedAt: Option.some(now) }), [
-          new Published({ type: work.type }),
-        ]),
-      );
+/** The fields an edit names, without the id or the tag that carries them. */
+const changes = <C extends { readonly [K in keyof typeof edited]?: unknown }>(edit: C) =>
+  Struct.pick(edit, ["title", "body", "author", "about"]);
 
+/** The works, as Alchemy Domain declares an aggregate: its rules decide offline and on the server. */
+export class WorkAggregate extends Domain.Aggregate("CreativeWork", {
+  id: Schema.String,
+  state: extent.state,
+  initial: extent.initial,
+  commands: [Draft, Edit, Tag, Publish, RefineToBlogPosting],
+  keyOf: ({ id }) => id,
+  decide: {
+    Draft: extent.creates(({ type, title, body, author, about }) => [
+      new Drafted({ type, title, body, author, about }),
+    ]),
+    Edit: extent.handles(["CreativeWork", "Article", "BlogPosting", "Note"], (_, edit) => [
+      new Edited(changes(edit)),
+    ]),
+    Tag: extent.handles(
+      ["CreativeWork", "Article", "BlogPosting", "Note"],
+      ({ fields }, { concept }) =>
+        Array.contains(fields.about, concept)
+          ? []
+          : [new Edited({ about: [...fields.about, concept] })],
+    ),
+    // Publishing again changes nothing. A blog post has a rule of its own.
+    Publish: extent.handles(
+      ["BlogPosting"],
+      ({ fields }) =>
+        Array.isReadonlyArrayEmpty(fields.about)
+          ? new Untagged({ slug: fields.slug })
+          : fields.status === "published"
+            ? []
+            : [new Published({})],
+      extent.handles(["CreativeWork", "Article", "Note"], ({ fields }) =>
+        fields.status === "published" ? [] : [new Published({})],
+      ),
+    ),
+    RefineToBlogPosting: extent.handles(["Article", "BlogPosting"], (article, { slug }) =>
+      Type.refine(article, BlogPosting, { slug }).pipe(Effect.as([new Refined({ slug })])),
+    ),
+  },
+  evolve: {
+    Drafted: extent.created(({ type, title, body, author, about }) => ({
+      type,
+      fields: { title, body, author, about, status: "draft", publishedAt: Option.none() },
+    })),
+    Edited: extent.evolved((work, edit) => Type.patch(work, changes(edit))),
+    Published: extent.evolved((work, _, { at }) =>
+      Type.patch(work, {
+        status: "published",
+        publishedAt: Option.some(DateTime.toEpochMillis(at)),
+      }),
+    ),
+    Refined: extent.refined(["Article"], "BlogPosting", (_, { slug }) => ({ slug })),
+  },
+}) {}
+
+/** The works as the adapters take them: their types, their ids and which constraint is which rejection. */
 export const Works = Relationship.rejectOutOfRange(
   ontology,
   CreativeWork,
-)(
-  Aggregate.forRoot(CreativeWork, {
-    partition,
-    id: Schema.String,
-    events: [Drafted, Published, Refined],
-  })
-    .creates(Draft, ({ type, ...given }) => {
-      const fields = {
-        title: given.title,
-        body: given.body,
-        author: given.author,
-        about: given.about,
-        status: "draft",
-        publishedAt: Option.none(),
-      } as const;
-      return Effect.succeed(
-        Decision.accept(type === "Note" ? Type.of(Note, fields) : Type.of(Article, fields), [
-          new Drafted({ type, title: given.title }),
-        ]),
-      );
-    })
-    .handles(Edit, (work, changes) =>
-      Effect.succeed(
-        Decision.accept(
-          Type.patch(work, Struct.pick(changes, ["title", "body", "author", "about"])),
-          [],
-        ),
-      ),
-    )
-    .handles(Tag, (work, { concept }) =>
-      Effect.succeed(
-        Array.contains(work.fields.about, concept)
-          ? Decision.unchanged
-          : Decision.accept(Type.patch(work, { about: [...work.fields.about, concept] }), []),
-      ),
-    )
-    .handles(Publish, publish)
-    .on(BlogPosting)
-    .handles(Publish, (post) =>
-      Array.isReadonlyArrayEmpty(post.fields.about)
-        ? Effect.fail(new Untagged({ slug: post.fields.slug }))
-        : publish(post),
-    )
-    .on(Article)
-    .handles(RefineToBlogPosting, (article, { slug }) =>
-      Effect.map(Type.refine(article, BlogPosting, { slug }), (post) =>
-        Decision.accept(post, [new Refined({ to: post.type })]),
-      ),
-    ),
-);
+)(DomainOntology.aggregate(WorkAggregate, { partition }));
 
 // ---------------------------------------------------------------------------
 // People, concepts and citations
