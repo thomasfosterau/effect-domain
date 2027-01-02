@@ -1,5 +1,27 @@
 # @thomasfosterau/effect-domain
 
+## 0.3.0
+
+### Minor Changes
+
+- [#150](https://github.com/thomasfosterau/effect-domain/pull/150) [`7f08d59`](https://github.com/thomasfosterau/effect-domain/commit/7f08d597acbb259b9d3b25afc6722464ada91906) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Declare an ontology as an Alchemy Domain aggregate (experimental). `DomainOntology.on` makes a root type's extent the state of a `Domain.Aggregate`, with handlers that name the types they accept, and `DomainOntology.aggregate` checks them when the module loads and makes the kernel's side for a repository, the platform and the adapters. `DomainTrait.make` declares a trait with Alchemy commands and events, and `DomainErrors` has the kernel's failures as `Domain.Rejection`s.
+
+  `DomainPlatform` fills the tenant, audit and archive stamps of such an aggregate, keeps an instance to its tenant and refuses changes to an archived one. `DomainPlatform.expecting` sends a command only at the version the caller saw, and `DomainPlatform.revert` takes an instance back to a past version from its history. A command id is now kept apart for each tenant and actor. Nothing outside the experimental modules changes.
+
+- [#149](https://github.com/thomasfosterau/effect-domain/pull/149) [`124475d`](https://github.com/thomasfosterau/effect-domain/commit/124475dd84e97efcb3fd27d3d38198d3665d2355) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Host models written with Alchemy Domain on the kernel's ports (experimental). `@thomasfosterau/effect-domain/DomainPlatform` provides Alchemy's `Platform` over `Transaction`, `Repository` and `Outbox`, so a command, the views it feeds and the policies it triggers commit in one transaction, with each aggregate's state in your own table. It hosts aggregates, decisions, views and policies, and checks invariants and transitions before each save. Sagas, projections, streams and compactions are refused when the model is built.
+
+  The new `DomainStore` port keeps what Alchemy stores beside the state. `SqlDomainStore` fills it over Effect's SQL client, and `Testing.domainStore` in memory. `@alchemy.run/domain` is an optional peer, which only `DomainPlatform` imports. Nothing existing changes.
+
+### Patch Changes
+
+- [#146](https://github.com/thomasfosterau/effect-domain/pull/146) [`44e5826`](https://github.com/thomasfosterau/effect-domain/commit/44e5826b780602fba3433bf723731571be1bf8a1) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Use Alchemy Domain's terms where the two libraries mean the same thing. `Aggregate.send` replaces `Aggregate.execute` and returns an `Aggregate.Receipt`, formerly `Executed`; a handler's context is `Aggregate.DecideContext`, formerly `HandlerContext`. The old names still work and are deprecated.
+
+  The experimental `Reaction` module is now `Policy`, with no alias: `Reaction.on` and `Reaction.run` are `Policy.on` and `Policy.run`, `Reaction.dispatch` is `Policy.send`, the `Dispatch` type is `Policy.Send`, and a step's `executed` is its `receipt`.
+
+- [#153](https://github.com/thomasfosterau/effect-domain/pull/153) [`b398872`](https://github.com/thomasfosterau/effect-domain/commit/b3988724f6ac6928a55959072ca9d2ea5e095747) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `Relationship.optional(range, { inverse, id })` declares a to-one relationship whose target may be missing. Its field holds an `Option` of the id, `null` on the wire, and `Ontology.targets` gives no ids when it is none.
+
+- [#139](https://github.com/thomasfosterau/effect-domain/pull/139) [`012ccd7`](https://github.com/thomasfosterau/effect-domain/commit/012ccd79b4c9a09018e0f936420ec677bb8b9954) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Spell out the one-letter parameter names in the declarations and doc comments, so an editor shows what each argument is. Behaviour is unchanged.
+
 ## 0.2.1
 
 ### Patch Changes
